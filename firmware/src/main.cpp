@@ -9,7 +9,6 @@
 #include "can/CanBus.h"
 #include "Config.h"
 #include "control/ControlTask.h"
-#include "est/GravityFilter.h"
 #include "imu/Lsm6dsv16x.h"
 
 void setup()
@@ -43,9 +42,12 @@ void setup()
             Serial.printf("EST: mounting offset %+.2f deg (from NVS)\n", mount * 57.29578f);
 
             // Geometry check (spec §7.1): do the wheels reach the floor at all?
-            const RingShape ring(kRingHalfWidthM, kRingHalfHeightM, kAxleToRingCentreM,
-                                 0.5f * kRingCutDiameterM);
-            const float thetaC = wheelContactLimit(ring, kAxleToRingCentreM, kWheelRadiusM);
+            bool profileOk     = true;
+            const float thetaC = ControlTask::robotWheelContactLimit(&profileOk);
+            if (!profileOk) {
+                Serial.println("EST: GEOMETRY ERROR: the ring flats in Config.h don't fit "
+                               "(spec 7.1); modelling the rings as plain ellipses");
+            }
             if (thetaC > 0.0f) {
                 Serial.printf("EST: wheels touch the floor for |theta| < %.1f deg\n",
                               thetaC * 57.29578f);

@@ -38,7 +38,7 @@ Last updated 2026-11-25.
 The robot has **two rings in the pitch plane** (one each side, outboard of the wheels; see the user's CAD). Their centre is close to the centre of mass, **well above the wheel axle**. Consequences:
 
 - **On its wheels** (near upright) the robot is an ordinary inverted pendulum: the CoM sits a distance l ≈ d_c above the axle, where d_c is the axle-to-ring-centre distance.
-- **On its rings** (every other pose, including upside down) the wheels are in the air and work as reaction wheels. The rings are **ellipses**, 156 mm tall (body z) × 140.4 mm wide (body x) when upright, so the ring centre rides at h(θ) = √(a²·sin²θ + b²·cos²θ) above the floor (a = 70.2 mm, b = 78 mm): 78 mm on the ring ends (upright, inverted), 70.2 mm lying on the front or back. A 66 mm circle about the axle is cut out of the rings (may be enlarged later), so near upright the ring rests on the two cut corners instead of the ellipse bottom; h(θ) is the support function of what remains. Gravity therefore pulls through the CoM height change as well as the small CoM offset ε: the robot settles lying on its front or back, standing on the ring ends (inverted included) is an unstable balance point, and holding a pose in between needs a steady torque of up to about m·g·7.8 mm.
+- **On its rings** (every other pose, including upside down) the wheels are in the air and work as reaction wheels. The rings are **ellipses**, 156 mm tall (body z) × 140.4 mm wide (body x) when upright, so the ring centre rides at h(θ) = √(a²·sin²θ + b²·cos²θ) above the floor (a = 70.2 mm, b = 78 mm): 78 mm on the ring ends (upright, inverted), 70.2 mm lying on the front or back. A 66 mm circle about the axle is cut out of the rings, and a **flat** on each side of the bottom, on the floor line at 25° tilt and tangent to the tyre, removes the rest of the ellipse bottom (§7.1). So the wheels touch for |θ| < 25°, and at ±25° the robot rests on flat and tyre together. h(θ) is the support function of the remaining outline. Gravity therefore pulls through the CoM height change as well as the small CoM offset ε. Past the flat the ring centre rises 1.7 mm (peak at 40.2°) before falling to lying on the front or back (70.2 mm). The robot therefore settles either on flat and tyre at ±25° or lying on its front or back. Standing on the ring ends (inverted included) is an unstable balance point, and holding a pose in between needs a steady torque of up to about m·g·12.9 mm.
 - **Self-righting** means rolling on the rings from a pose such as 90° (lying on its front or back) up onto the wheels. That's ring mode plus the hand-over to wheel mode (Stage 9).
 
 The firmware must balance upright on the wheels, hold poses on the rings (upside down included), and eventually move between the two (§7).
@@ -328,15 +328,16 @@ Config values from CAD (the user will supply them, §12):
 | Value | Meaning |
 |---|---|
 | a, b | Ring ellipse semi-axes along body x and z: 70.2 mm and 78 mm |
+| Ring cut and flats | Circle cut about the axle; a flat each side at the floor line for tilt ±θ_F, its distance from the axle, inner fillet into the cut, outer blend into the ellipse |
 | r_w | Wheel radius |
 | d_c | Axle to ring centre along body +z (positive: ring centre above the axle) |
 | b | Track width |
 
 The CoM is at the ring centre plus a small unknown offset ε.
 
-The wheels touch the ground when their lowest point is at or below the ring's: d_c·cos θ + r_w ≥ h(θ). That holds for |θ| ≤ θ_c (solved numerically at start-up), on the upright side only. If the wheels don't reach below the lowest point of the (cut) ring when upright, they never touch: stop and ask.
+The wheels touch the ground when their lowest point is at or below the ring's: d_c·cos θ + r_w ≥ h(θ). That holds for |θ| ≤ θ_c (solved numerically at start-up), on the upright side only. If the wheels don't reach below the lowest point of the (cut, flattened) ring when upright, they never touch: stop and ask.
 
-The robot (CAD; ring corrected 2026-12-10): r_imu = (0, 0, 56.5 mm), d_c = 48 mm, r_w = 29 mm (58 mm wheels, approximate), a = 70.2 mm, b = 78 mm. Ring cut: 66 mm diameter about the axle. The uncut ellipse's bottom is 30 mm below the axle, 1 mm lower than the wheels, so the wheels reach the floor **only because of the cut**: its corners are 27.2 mm below the axle, and θ_c ≈ 6.1°. A larger cut widens this (70 mm: 10.0°, 78 mm: 15.7°, 86 mm: 20.2°, 90 mm: 22.3°). Track width b_track: not given yet (needed in Stage 6).
+The robot (CAD; ring from `cad/STEP Files/Roll Ring.step`, 2026-12-10): r_imu = (0, 0, 56.5 mm), d_c = 48 mm, r_w = 29 mm (58 mm wheels, approximate), a = 70.2 mm, b = 78 mm. Ring cut: 66 mm diameter about the axle. Flats: θ_F = 25°, 29 mm from the axle (tangent to the tyre), R3 fillet into the cut, R25 blend into the ellipse. Each flat is 8.3 mm long; the ellipse takes over beyond 49.3°. The plain ellipse's bottom would be 30 mm below the axle, 1 mm lower than the wheels; the cut and flats remove it (the inner fillets are 16.0 mm below the axle), so the wheels touch for **|θ| < θ_c = 25°**, and at ±25° the robot rests on flat and tyre together. θ_c is sensitive to the real tyre radius: about 2.2° less per mm under 29 mm (28.5 mm: 23.9°), because the inner fillets then touch first. Track width b_track: not given yet (needed in Stage 6).
 
 | Mode | Pose | Plant | Controller |
 |---|---|---|---|
@@ -371,8 +372,8 @@ The robot (CAD; ring corrected 2026-12-10): r_imu = (0, 0, 56.5 mm), d_c = 48 mm
 ### 7.3 Ring mode: model and controller
 
 **Model:**
-- The body and rings roll without slipping, so the ring centre moves h(θ)·θ̇ along h and h′(θ)·θ̇ vertically (§1.1, §6.1). Pose and position are tied: rolling the ellipse's perimeter (about 466 mm) turns the robot over once.
-- Gravity torque comes from the ring-centre height h(θ) (up to about m·g·7.8 mm, pulling towards lying on the front or back) plus m·g·ε·sin θ. **To be reworked for the ellipse in Stage 9**, including what poses can be held (a steady torque spins the reaction wheels up).
+- The body and rings roll without slipping, so the ring centre moves h(θ)·θ̇ along h and h′(θ)·θ̇ vertically (§1.1, §6.1). Pose and position are tied: rolling once round the ring outline (about 458 mm) turns the robot over once.
+- Gravity torque comes from the ring-centre height h(θ) plus m·g·ε·sin θ. On the ellipse it is up to about m·g·7.8 mm, pulling towards lying on the front or back; on the R25 blend just past the flat it is up to m·g·12.9 mm, pulling back onto the flat (§1.1). **To be reworked for the ellipse in Stage 9**, including what poses can be held (a steady torque spins the reaction wheels up).
 - The wheels are free rotors: motor torque τ = K_t·i accelerates them and pushes back on the body.
 - Equations of motion: (I_body+rings about contact + m·R²)·θ̈ = −2τ_eff + m·g·ε·sin θ, and I_w·(θ̈ + φ̈_rel) = τ. Derive exactly in tools/model.
 
@@ -627,7 +628,7 @@ The user will mark these; check the overview doc for the latest answers.
 | Decision | Default | Needed before |
 |---|---|---|
 | IMU position `r_imu` relative to the axle | Given: (0, 0, 56.5 mm) | Done (Stage 3) |
-| Geometry: r_imu, ring ellipse, r_w, d_c given 2026-11-25 (§7.1); track width b still open | From CAD | Stage 6 |
+| Geometry: r_imu, r_w, d_c given 2026-11-25; ring ellipse corrected and flats added 2026-12-10 (`Roll Ring.step`, §7.1); track width b still open | From CAD | Stage 6 |
 | CoM offset ε from the ring centre | ≈ 0 by design; checked in Stage 6 | Stage 6 |
 | Saturation priority | Plain per-wheel clamp | Stage 7 |
 | Command source beyond serial | Serial only | Stage 8 |

@@ -75,6 +75,12 @@ struct WhoAmIResult {
 // rule 1). Call after the IMU is configured.
 bool start(float mountPitch);
 
+// The robot's wheels-touch limit from Config.h (spec §7.1), rad: the wheels
+// touch the floor for |theta| < this; 0 if they never do. profileOk: false if
+// the ring flats in Config.h can't be built (the ring is then modelled as a
+// plain ellipse).
+float robotWheelContactLimit(bool *profileOk = nullptr);
+
 // Latest snapshot. False if none yet.
 bool read(Snapshot &out);
 

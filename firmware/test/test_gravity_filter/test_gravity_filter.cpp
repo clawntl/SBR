@@ -16,35 +16,78 @@ constexpr float kPi    = 3.14159265358979f;
 constexpr float kG     = GravityFilter::kG;
 constexpr float kDeg   = kPi / 180.0f;
 
-// The robot's geometry (Config.h): elliptical rings 140.4 x 156 mm.
+// The robot's geometry (Config.h): elliptical rings 140.4 x 156 mm with a 66 mm
+// cut about the axle and 25 deg flats (R3 fillet into the cut, R25 blend into
+// the ellipse).
 constexpr float kRingA = 0.0702f;  // semi-axis along body x
 constexpr float kRingB = 0.078f;   // semi-axis along body z
 constexpr float kDc    = 0.048f;
 constexpr float kRw    = 0.029f;
-constexpr float kCutR  = 0.033f;  // 66 mm circle about the axle cut out of the rings
 const Vec3 kRImu(0.0f, 0.0f, 0.0565f);
 
-// Ring-centre height above the floor at tilt th, by brute force: the lowest
-// of the remaining ring points (ellipse minus the cut), relative to the ring
-// centre. Independent of RingShape.
-double ringHeightBrute(double th, double cutR = kCutR, int n = 200000)
+RingProfile robotProfile()
 {
-    const double a = kRingA, b = kRingB, dC = kDc;
+    RingProfile p;
+    p.a               = kRingA;
+    p.b               = kRingB;
+    p.cutRadius       = 0.033f;
+    p.flatAngle       = 25.0f * kDeg;
+    p.flatFromAxle    = 0.029f;
+    p.flatInnerFillet = 0.003f;
+    p.flatOuterFillet = 0.025f;
+    return p;
+}
+
+RingProfile ellipseProfile(float a = kRingA, float b = kRingB)
+{
+    RingProfile p;
+    p.a = a, p.b = b;
+    return p;
+}
+
+// Measured from Roll Ring.step (SolidCraft, 2026-12-10), relative to the ring
+// centre, m: fillet centres, the blend's end on the ellipse (ellipse
+// parameter phi and tilt), the flat's length.
+constexpr double kCadInX = 0.0335549567, kCadInZ = -0.0610408926;   // R3
+constexpr double kCadOutX = 0.0318002895, kCadOutZ = -0.0375847932; // R25
+constexpr double kCadPhiEndDeg = 46.3035842, kCadBlendEndDeg = 49.3060838;
+constexpr double kCadInnerEndDeg = -111.2382573;  // R3 meets the cut
+constexpr double kCadFlatLen = 0.0083227074;
+
+// Ring-centre height above the floor at tilt th, by brute force: the most
+// "down" of the points on the ring's outline as measured in the CAD (ellipse
+// arcs, R25 blends, R3 fillets; the flats' ends are on the fillets).
+// Independent of RingShape.
+double ringHeightBrute(double th, int n = 200000)
+{
+    const double pi = 3.141592653589793, dg = pi / 180.0;
+    const double s = sin(th), c = cos(th);
     double best = -1e9;
-    for (int i = 0; i < n; ++i) {
-        const double phi = 2.0 * 3.141592653589793 * i / n;
-        const double x = a * sin(phi), z = -b * cos(phi);       // from the ring centre
-        if (x * x + (z + dC) * (z + dC) < cutR * cutR) continue;  // cut away (axle at z = -d_c)
-        const double h = x * sin(th) - z * cos(th);               // along "down"
+    auto take = [&](double x, double z) {
+        const double h = x * s - z * c;
         if (h > best) best = h;
+    };
+    const double phiE = kCadPhiEndDeg * dg;
+    for (int i = 0; i <= n; ++i) {  // ellipse, phiE..2 pi - phiE
+        const double phi = phiE + (2.0 * pi - 2.0 * phiE) * i / n;
+        take(kRingA * sin(phi), -kRingB * cos(phi));
     }
+    auto arc = [&](double cx, double cz, double r, double psi0, double psi1) {
+        for (int i = 0; i <= n / 10; ++i) {
+            const double psi = psi0 + (psi1 - psi0) * i / (n / 10);
+            take(cx + r * sin(psi), cz - r * cos(psi));    // front
+            take(-cx - r * sin(psi), cz - r * cos(psi));   // rear (mirror)
+        }
+    };
+    arc(kCadOutX, kCadOutZ, 0.025, 25.0 * dg, kCadBlendEndDeg * dg);
+    arc(kCadInX, kCadInZ, 0.003, kCadInnerEndDeg * dg, 25.0 * dg);
     return best;
 }
 
 // Ring-centre height used for the rolling kinematics: the analytic h from
 // RingShape (its derivatives are not used; the kinematics differentiate
 // numerically).
-const RingShape kRing(kRingA, kRingB, kDc, kCutR);
+const RingShape kRing(robotProfile(), kDc);
 double ringHeight(double th) { return kRing.support(static_cast<float>(th)).h; }
 
 // Ring-centre position in the world while rolling without slipping: it moves
@@ -69,9 +112,7 @@ GravityFilterConfig config(bool leverArm = true)
     c.leverArm   = leverArm;
     c.rImu           = kRImu;
     c.dC             = kDc;
-    c.ringHalfWidth  = kRingA;
-    c.ringHalfHeight = kRingB;
-    c.ringCutRadius  = kCutR;
+    c.ring           = robotProfile();
     return c;
 }
 
@@ -365,56 +406,81 @@ static void test_ring_support()
     }
 }
 
-// The cut ring: support against brute force over the remaining ring points,
-// all the way round, plus h' numerically (continuous across the corners).
-static void test_cut_ring_support()
+// The flats' fillets and blends, solved from the design values, against the
+// CAD (Roll Ring.step).
+static void test_ring_profile_matches_cad()
 {
-    TEST_ASSERT_FLOAT_WITHIN(0.1f, 15.47f, kRing.cutHalfAngle() / kDeg);  // hand calculation
-    TEST_ASSERT_FLOAT_WITHIN(1e-4f, 0.01872f, kRing.cornerX());
-    TEST_ASSERT_FLOAT_WITHIN(1e-4f, -0.07518f, kRing.cornerZ());
+    TEST_ASSERT_TRUE(kRing.valid());
+    TEST_ASSERT_TRUE(kRing.hasFlats());
+    TEST_ASSERT_FLOAT_WITHIN(1e-6f, static_cast<float>(kCadInX), kRing.innerX());
+    TEST_ASSERT_FLOAT_WITHIN(1e-6f, static_cast<float>(kCadInZ), kRing.innerZ());
+    TEST_ASSERT_FLOAT_WITHIN(1e-6f, static_cast<float>(kCadOutX), kRing.outerX());
+    TEST_ASSERT_FLOAT_WITHIN(1e-6f, static_cast<float>(kCadOutZ), kRing.outerZ());
+    TEST_ASSERT_FLOAT_WITHIN(1e-3f, static_cast<float>(kCadBlendEndDeg), kRing.blendEnd() / kDeg);
+    TEST_ASSERT_FLOAT_WITHIN(1e-6f, static_cast<float>(kCadFlatLen), kRing.flatLength());
+}
 
+// The robot's rings: support against brute force over the CAD outline, all
+// the way round, plus h' numerically.
+static void test_flat_ring_support()
+{
     for (float thDeg = -180.0f; thDeg <= 180.0f; thDeg += 2.5f) {
         const double th = thDeg * kDeg;
         const RingSupport s = kRing.support(static_cast<float>(th));
         char msg[48];
         snprintf(msg, sizeof msg, "theta %.1f deg", thDeg);
         TEST_ASSERT_FLOAT_WITHIN_MESSAGE(2e-6f, static_cast<float>(ringHeightBrute(th)), s.h, msg);
-        // At theta = 0 the ring stands on both corners: h has a kink there
-        // (slope -x to +x). Ring mode never gets near it (|theta| > ~6 deg).
-        if (thDeg == 0.0f) continue;
+        // h' is the contact point's position along the floor, so it steps
+        // where the contact jumps: at 0 (between the two inner fillets) and at
+        // +-25 deg (from one end of the flat to the other). Ring mode only
+        // runs beyond ~23 deg; it sees the step at 25 deg as one jolt.
+        if (thDeg == 0.0f || fabsf(fabsf(thDeg) - 25.0f) < 0.1f) continue;
         const double e  = 1e-3;  // ringHeight is float: a smaller step is rounding noise
         const double dh = (ringHeight(th + e) - ringHeight(th - e)) / (2 * e);
         TEST_ASSERT_FLOAT_WITHIN_MESSAGE(2e-5f, static_cast<float>(dh), s.dh, msg);
     }
+    // The step at 25 deg is the flat's length (h' moves ~0.07 m/rad on each
+    // side, so measure close in).
+    const float e = 1e-5f;
+    TEST_ASSERT_FLOAT_WITHIN(2e-6f, kRing.flatLength(),
+                             kRing.support(25.0f * kDeg + e).dh - kRing.support(25.0f * kDeg - e).dh);
 
-    // A cut that misses the ring changes nothing.
-    const RingShape uncut(kRingA, kRingB, kDc, 0.020f);
-    TEST_ASSERT_EQUAL_FLOAT(0.0f, uncut.cutHalfAngle());
-    TEST_ASSERT_EQUAL_FLOAT(ringSupport(0.3f, kRingA, kRingB).h, uncut.support(0.3f).h);
+    // No flats, or flats that miss the ellipse: the plain ellipse.
+    const RingShape plain(ellipseProfile(), kDc);
+    TEST_ASSERT_TRUE(plain.valid());
+    TEST_ASSERT_FALSE(plain.hasFlats());
+    TEST_ASSERT_EQUAL_FLOAT(ringSupport(0.3f, kRingA, kRingB).h, plain.support(0.3f).h);
+    RingProfile miss  = robotProfile();
+    miss.flatFromAxle = 0.040f;  // 83.5 mm from the ring centre: beyond the ellipse
+    const RingShape missed(miss, kDc);
+    TEST_ASSERT_FALSE(missed.valid());
+    TEST_ASSERT_EQUAL_FLOAT(ringSupport(0.3f, kRingA, kRingB).h, missed.support(0.3f).h);
 }
 
-// Wheels-touch limit: matches acos((R - r_w)/d_c) for an uncut circle. For
-// the robot the uncut ellipse would stop the wheels touching at all (its
-// bottom is 30 mm below the axle, r_w = 29 mm); with the 66 mm cut they touch
-// for |theta| < about 6.1 deg.
+// Wheels-touch limit: matches acos((R - r_w)/d_c) for a circular ring. For
+// the robot the plain ellipse would stop the wheels touching at all (its
+// bottom is 30 mm below the axle, r_w = 29 mm); with the flats tangent to the
+// tyre they touch for |theta| < 25 deg.
 static void test_wheel_contact_limit()
 {
-    const RingShape circle(0.15f, 0.15f, 0.12f, 0.0f);
+    const RingShape circle(ellipseProfile(0.15f, 0.15f), 0.12f);
     TEST_ASSERT_FLOAT_WITHIN(1e-4f, acosf((0.15f - 0.06f) / 0.12f),
                              wheelContactLimit(circle, 0.12f, 0.06f));
 
-    const RingShape uncut(kRingA, kRingB, kDc, 0.0f);
-    TEST_ASSERT_EQUAL_FLOAT(0.0f, wheelContactLimit(uncut, kDc, kRw));
+    const RingShape plain(ellipseProfile(), kDc);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, wheelContactLimit(plain, kDc, kRw));
 
     const float thC = wheelContactLimit(kRing, kDc, kRw);
     char msg[64];
     snprintf(msg, sizeof msg, "robot: wheels touch for |theta| < %.2f deg", thC / kDeg);
     TEST_MESSAGE(msg);
     TEST_ASSERT_FLOAT_WITHIN(1e-5f, kRing.support(thC).h, kDc * cosf(thC) + kRw);
-    TEST_ASSERT_FLOAT_WITHIN(0.1f, 6.06f, thC / kDeg);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 25.0f, thC / kDeg);
 
-    const RingShape small(kRingA, kRingB, kDc, kCutR);
-    TEST_ASSERT_EQUAL_FLOAT(0.0f, wheelContactLimit(small, kDc, 0.020f));  // never touch
+    // A tyre 0.5 mm smaller: the inner fillets touch first, ~23.9 deg.
+    TEST_ASSERT_FLOAT_WITHIN(0.05f, 23.86f, wheelContactLimit(kRing, kDc, 0.0285f) / kDeg);
+    // Inner fillets 16.0 mm below the axle: a 15 mm wheel never touches.
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, wheelContactLimit(kRing, kDc, 0.015f));
 }
 
 static void test_contact_mode_hysteresis()
@@ -448,7 +514,8 @@ int main()
     RUN_TEST(test_turn_rate_and_heading);
     RUN_TEST(test_rotate_about_y);
     RUN_TEST(test_ring_support);
-    RUN_TEST(test_cut_ring_support);
+    RUN_TEST(test_ring_profile_matches_cad);
+    RUN_TEST(test_flat_ring_support);
     RUN_TEST(test_wheel_contact_limit);
     RUN_TEST(test_contact_mode_hysteresis);
     return UNITY_END();

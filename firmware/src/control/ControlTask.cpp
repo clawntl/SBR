@@ -49,6 +49,19 @@ void IRAM_ATTR int1Isr(void *)
     portYIELD_FROM_ISR(woken);
 }
 
+RingProfile ringProfile()
+{
+    RingProfile p;
+    p.a               = kRingHalfWidthM;
+    p.b               = kRingHalfHeightM;
+    p.cutRadius       = 0.5f * kRingCutDiameterM;
+    p.flatAngle       = kRingFlatAngleDeg * kDegToRad;
+    p.flatFromAxle    = kRingFlatFromAxleM;
+    p.flatInnerFillet = kRingFlatInnerFilletM;
+    p.flatOuterFillet = kRingFlatOuterFilletM;
+    return p;
+}
+
 GravityFilterConfig filterConfig(bool leverArm)
 {
     GravityFilterConfig c;
@@ -58,9 +71,7 @@ GravityFilterConfig filterConfig(bool leverArm)
     c.leverArm      = leverArm;
     c.rImu          = Vec3(kImuPosM[0], kImuPosM[1], kImuPosM[2]);
     c.dC            = kAxleToRingCentreM;
-    c.ringHalfWidth  = kRingHalfWidthM;
-    c.ringHalfHeight = kRingHalfHeightM;
-    c.ringCutRadius  = 0.5f * kRingCutDiameterM;
+    c.ring          = ringProfile();
     return c;
 }
 
@@ -97,9 +108,7 @@ struct State {
         const float odr = Lsm6dsv16x::kOdrHz * (1.0f + 0.0013f * Lsm6dsv16x::freqFine());
         nominalDt = 1.0f / odr;
         tickS     = 1.0f / (kTsTicksPerSecond * (1.0f + 0.0013f * Lsm6dsv16x::freqFine()));
-        const RingShape ring(kRingHalfWidthM, kRingHalfHeightM, kAxleToRingCentreM,
-                             0.5f * kRingCutDiameterM);
-        thetaC = wheelContactLimit(ring, kAxleToRingCentreM, kWheelRadiusM);
+        thetaC = ControlTask::robotWheelContactLimit();
         snap.est.thetaC = thetaC;
         hyst      = kModeHysteresisDeg * kDegToRad;
         snap.est.mountPitch = mount;
@@ -372,6 +381,13 @@ bool ControlTask::start(float mountPitch)
 }
 
 bool ControlTask::read(Snapshot &out) { return gSnap.version() > 0 && gSnap.read(out); }
+
+float ControlTask::robotWheelContactLimit(bool *profileOk)
+{
+    const RingShape ring(ringProfile(), kAxleToRingCentreM);
+    if (profileOk) *profileOk = ring.valid();
+    return wheelContactLimit(ring, kAxleToRingCentreM, kWheelRadiusM);
+}
 
 bool ControlTask::requestGameVector(bool on)
 {

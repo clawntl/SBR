@@ -140,45 +140,81 @@ RingSupport ringSupport(float theta, float a, float b)
     return r;
 }
 
-RingShape::RingShape(float a, float b, float dC, float cutRadius) : a_(a), b_(b)
+RingShape::RingShape(const RingProfile &p, float dC) : a_(p.a), b_(p.b)
 {
-    // Ellipse point at parameter phi, relative to the axle:
-    //   (a sin phi, d_c - b cos phi); its distance from the axle equals the
-    // cut radius where (b^2 - a^2) c^2 - 2 d_c b c + (a^2 + d_c^2 - r^2) = 0,
-    // c = cos phi. The bottom (phi = 0) is b - d_c from the axle.
-    if (cutRadius <= 0.0f || b - dC >= cutRadius) return;  // cut misses the ring
-    const float A = b * b - a * a, B = -2.0f * dC * b, C = a * a + dC * dC - cutRadius * cutRadius;
-    float c;
-    if (fabsf(A) < 1e-12f) {
-        c = -C / B;
-    } else {
-        const float disc = B * B - 4.0f * A * C;
-        if (disc < 0.0f) return;
-        // Root nearest the bottom: the larger c within [-1, 1].
-        const float r1 = (-B - sqrtf(disc)) / (2.0f * A);
-        const float r2 = (-B + sqrtf(disc)) / (2.0f * A);
-        c = (r2 <= 1.0f) ? (r1 > r2 ? r1 : r2) : r1;
+    if (p.flatAngle <= 0.0f) return;  // plain ellipse
+
+    // Solved once, in double. Body x/z relative to the ring centre; the axle
+    // is at (0, -d_c). n: floor normal (down) at tilt flatAngle; t: along the
+    // flat, outwards.
+    const double a = p.a, b = p.b, th = p.flatAngle;
+    const double s = sin(th), c = cos(th);
+    const double dF   = p.flatFromAxle + dC * c;  // the flat: q . n = dF
+    const double rIn  = p.flatInnerFillet, rOut = p.flatOuterFillet;
+    valid_ = false;
+
+    // Inner fillet: centre cutRadius + rIn from the axle (tangent to the cut)
+    // and rIn inside the flat, on the outer side of the flat's foot.
+    const double rho = p.cutRadius + rIn;
+    if (rho <= 0.0 || rIn < 0.0 || rOut < 0.0) return;
+    const double k = (p.flatFromAxle - rIn) / rho;
+    if (k < -1.0 || k > 1.0) return;
+    const double beta = th + acos(k);
+    const double inX = rho * sin(beta), inZ = -dC - rho * cos(beta);
+
+    // Outer blend: centre rOut inside both the ellipse and the flat. On the
+    // ellipse's inner offset curve, P(phi) - rOut N(phi), find phi where it is
+    // rOut inside the flat. Bracket from the ellipse point whose normal is the
+    // flat's (it must stick out past the flat) to the one 90 deg further on.
+    auto centre = [&](double phi, double &x, double &z) {
+        const double sp = sin(phi), cp = cos(phi);
+        const double nx = b * sp, nz = -a * cp, nn = sqrt(nx * nx + nz * nz);
+        x = a * sp - rOut * nx / nn;
+        z = -b * cp - rOut * nz / nn;
+    };
+    auto g = [&](double phi) {
+        double x, z;
+        centre(phi, x, z);
+        return x * s - z * c - (dF - rOut);
+    };
+    double lo = atan2(a * s, b * c), hi = atan2(a * c, -b * s);
+    if (g(lo) <= 0.0 || g(hi) >= 0.0) return;  // the flat misses the ellipse
+    for (int i = 0; i < 60; ++i) {
+        const double mid = 0.5 * (lo + hi);
+        (g(mid) > 0.0 ? lo : hi) = mid;
     }
-    if (c < -1.0f || c > 1.0f) return;
-    phiCut_  = acosf(c);
-    cornerX_ = a * sinf(phiCut_);
-    cornerZ_ = -b * c;
+    double outX, outZ;
+    centre(lo, outX, outZ);
+
+    // The flat between the two tangent points must have positive length.
+    const double len = (outX - inX) * c + (outZ - inZ) * s;
+    if (len <= 0.0) return;
+
+    valid_     = true;
+    flats_     = true;
+    flatAngle_ = p.flatAngle;
+    blendEnd_  = static_cast<float>(atan2(b * sin(lo), a * cos(lo)));
+    inX_ = static_cast<float>(inX), inZ_ = static_cast<float>(inZ), inR_ = p.flatInnerFillet;
+    outX_ = static_cast<float>(outX), outZ_ = static_cast<float>(outZ), outR_ = p.flatOuterFillet;
+    flatLen_ = static_cast<float>(len);
 }
 
 RingSupport RingShape::support(float theta) const
 {
-    // Where on the full ellipse the floor would touch: tan phi = (a/b) tan theta.
-    const float phiStar = atan2f(a_ * sinf(theta), b_ * cosf(theta));
-    if (fabsf(phiStar) >= phiCut_) return ringSupport(theta, a_, b_);
+    const float t = fabsf(theta);
+    if (!flats_ || t >= blendEnd_) return ringSupport(theta, a_, b_);
 
-    // That point is cut away: the ring rests on the lower of the two corners.
-    // A point p's support is p . down = p_x sin theta - p_z cos theta.
+    // On a fillet: a circle with centre p and radius R has support
+    // p . down + R, down = (sin theta, -cos theta).
+    const bool outer = t >= flatAngle_;
+    const float sign = theta >= 0.0f ? 1.0f : -1.0f;
+    const float x = sign * (outer ? outX_ : inX_), z = outer ? outZ_ : inZ_;
+    const float R = outer ? outR_ : inR_;
     const float s = sinf(theta), c = cosf(theta);
-    const float x = (s >= 0.0f) ? cornerX_ : -cornerX_;
     RingSupport r;
-    r.h   = x * s - cornerZ_ * c;
-    r.dh  = x * c + cornerZ_ * s;
-    r.d2h = -r.h;
+    r.h   = x * s - z * c + R;
+    r.dh  = x * c + z * s;
+    r.d2h = R - r.h;
     return r;
 }
 

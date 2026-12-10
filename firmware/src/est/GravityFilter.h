@@ -13,6 +13,23 @@
 
 enum class ContactMode : uint8_t { Wheel, Ring };
 
+// The rings' side profile (spec §7.1): an ellipse centred on the ring centre,
+// with a flat on each side of the bottom. A flat lies on the floor line at
+// tilt +-flatAngle and is flatFromAxle from the axle, so with flatFromAxle =
+// r_w the robot rests on flat and tyre together at that tilt. Each flat runs
+// into the circle cut out about the axle through a convex fillet
+// (flatInnerFillet) and into the ellipse through a convex blend
+// (flatOuterFillet). flatAngle = 0: no flats, plain ellipse.
+struct RingProfile {
+    float a               = 0.0f;  // m, ellipse semi-axis along body x
+    float b               = 0.0f;  // m, ellipse semi-axis along body z
+    float cutRadius       = 0.0f;  // m, circle about the axle cut out of the rings
+    float flatAngle       = 0.0f;  // rad
+    float flatFromAxle    = 0.0f;  // m
+    float flatInnerFillet = 0.0f;  // m
+    float flatOuterFillet = 0.0f;  // m
+};
+
 struct GravityFilterConfig {
     float kp            = 1.0f;    // rad/s
     float ki            = 0.01f;   // rad/s^2
@@ -22,9 +39,7 @@ struct GravityFilterConfig {
     bool leverArm       = true;    // false: f_pred = 0 (for comparison)
     Vec3 rImu;                     // m, IMU from the axle centre, body axes
     float dC            = 0.0f;    // m, axle to ring centre along body +z
-    float ringHalfWidth  = 0.0f;   // m, ring ellipse semi-axis along body x
-    float ringHalfHeight = 0.0f;   // m, ring ellipse semi-axis along body z
-    float ringCutRadius  = 0.0f;   // m, circle about the axle cut out of the rings
+    RingProfile ring;
 };
 
 // Rolling at tilt theta, the ring centre sits h(theta) above the floor
@@ -39,29 +54,43 @@ struct RingSupport {
 //   h = sqrt(a^2 sin^2 theta + b^2 cos^2 theta)
 RingSupport ringSupport(float theta, float a, float b);
 
-// The robot's rings: the ellipse (centre d_c above the axle) minus a circle of
-// radius cutRadius about the axle, which removes the bottom of the ring near
-// the wheels. Where the ellipse's lowest point falls in the cut, the ring
-// rests on one of the two cut corners instead (it pivots there).
+// The robot's rings (RingProfile, centre d_c above the axle). By |theta|,
+// the floor touches (front side for theta > 0, rear for theta < 0):
+//   |theta| <  flatAngle: the inner fillet (in practice the tyre is lower;
+//                         only reached inside the contact-mode hysteresis)
+//   |theta| =  flatAngle: the flat (h' steps by the flat's length here)
+//   |theta| <  blendEnd:  the outer blend
+//   otherwise:            the ellipse
+// The fillet centres and blendEnd are solved from the profile once.
 class RingShape {
 public:
     RingShape() = default;
-    RingShape(float a, float b, float dC, float cutRadius);
+    RingShape(const RingProfile &p, float dC);
 
     RingSupport support(float theta) const;
 
-    // Half-angle of the cut, in the ellipse parameter phi (0 = bottom of the
-    // ring): the arc |phi| < phiCut is gone. 0 if the cut misses the ring.
-    float cutHalfAngle() const { return phiCut_; }
-    // Front cut corner relative to the ring centre, body x and z (the rear
-    // one is its mirror image).
-    float cornerX() const { return cornerX_; }
-    float cornerZ() const { return cornerZ_; }
+    // False if the flats can't be built (fillets don't fit): then support()
+    // is the plain ellipse.
+    bool valid() const { return valid_; }
+    bool hasFlats() const { return flats_; }
+    // Tilt at which the outer blend hands over to the ellipse, rad.
+    float blendEnd() const { return blendEnd_; }
+    // Front fillet centres relative to the ring centre, body x and z, m (the
+    // rear ones are mirror images).
+    float innerX() const { return inX_; }
+    float innerZ() const { return inZ_; }
+    float outerX() const { return outX_; }
+    float outerZ() const { return outZ_; }
+    // Length of each flat between its fillets, m.
+    float flatLength() const { return flatLen_; }
 
 private:
     float a_ = 0.0f, b_ = 0.0f;
-    float phiCut_ = 0.0f;
-    float cornerX_ = 0.0f, cornerZ_ = 0.0f;
+    bool valid_ = true, flats_ = false;
+    float flatAngle_ = 0.0f, blendEnd_ = 0.0f;
+    float inX_ = 0.0f, inZ_ = 0.0f, inR_ = 0.0f;
+    float outX_ = 0.0f, outZ_ = 0.0f, outR_ = 0.0f;
+    float flatLen_ = 0.0f;
 };
 
 // Largest |theta| at which the wheels still touch the floor (spec §7.1):
@@ -86,7 +115,7 @@ public:
     void setConfig(const GravityFilterConfig &cfg)
     {
         cfg_  = cfg;
-        ring_ = RingShape(cfg.ringHalfWidth, cfg.ringHalfHeight, cfg.dC, cfg.ringCutRadius);
+        ring_ = RingShape(cfg.ring, cfg.dC);
     }
     const GravityFilterConfig &config() const { return cfg_; }
 

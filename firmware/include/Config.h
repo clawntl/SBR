@@ -40,19 +40,24 @@ static_assert(isProperAxisMap(kRsb), "kRsb must be a signed permutation with det
 // Rings: ellipses, 156.0 mm tall (body z) x 140.4 mm wide (body x) when upright.
 constexpr float kRingHalfWidthM    = 0.0702f;  // ellipse semi-axis along body x
 constexpr float kRingHalfHeightM   = 0.078f;   // ellipse semi-axis along body z
-// A circle about the axle is cut out of the rings to clear the wheels and
-// allow more tilt on the wheels (may be enlarged later).
+// A circle about the axle is cut out of the rings to clear the wheels.
 constexpr float kRingCutDiameterM  = 0.066f;
+// Flats (cad/STEP Files/Roll Ring.step, 2026-12-10): on each side of the bottom, a flat on the
+// floor line at 25 deg tilt, tangent to the tyre, so the robot rests at 25 deg
+// on flat and tyre together. R3 fillet into the cut, R25 blend into the
+// ellipse (which takes over beyond ~49.3 deg). The flats remove the old cut
+// corners: the wheels touch for |theta| < 25 deg.
+constexpr float kRingFlatAngleDeg     = 25.0f;
+constexpr float kRingFlatFromAxleM    = 0.029f;
+constexpr float kRingFlatInnerFilletM = 0.003f;
+constexpr float kRingFlatOuterFilletM = 0.025f;
 constexpr float kWheelRadiusM      = 0.029f;   // r_w (58 mm diameter, approximate)
 constexpr float kAxleToRingCentreM = 0.048f;   // d_c, along body +z (ring centre above the axle)
 // r_imu: IMU position from the axle centre, body axes (x fwd, y left, z up), m.
 // Centred, 56.5 mm above the axle (8.5 mm above the ring centre).
 constexpr float kImuPosM[3]        = {0.0f, 0.0f, 0.0565f};
-// The uncut ellipse would sit 1 mm below the wheels (78 - 48 = 30 mm below the
-// axle vs r_w = 29 mm): the wheels reach the floor only because of the cut,
-// whose corners are 27.2 mm below the axle. They touch for |theta| < ~6.1 deg.
-// The firmware solves this at start-up and reports it if they never touch
-// (spec §7.1).
+// The firmware solves the wheels-touch limit at start-up and reports it if
+// they never touch (spec §7.1).
 constexpr float kModeHysteresisDeg = 2.0f;   // contact-mode hysteresis (spec §7.1)
 
 // Gravity filter (spec §6.1). k_i tuned in Stage 3: the spec's starting 0.01

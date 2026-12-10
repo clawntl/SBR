@@ -187,7 +187,7 @@ svg .box.c-gyro, svg .box.c-accel, svg .box.c-corr { stroke-width: 1.8; }
       <g transform="translate(170 249.6) rotate(15)">
         <circle cx="0" cy="0" r="52.8" class="dash"/>
         <circle cx="0" cy="0" r="46.4" class="wheel"/>
-        <path d="M 29.95 43.49 A 112.32 124.8 0 1 0 -29.95 43.49" class="ring"/>
+        <path d="M 49.21 19.13 A 4.8 4.8 0 0 0 55.72 25.22 L 67.79 19.59 A 40 40 0 0 0 81.21 9.42 A 112.32 124.8 0 1 0 -81.21 9.42 A 40 40 0 0 0 -67.79 19.59 L -55.72 25.22 A 4.8 4.8 0 0 0 -49.21 19.13" class="ring"/>
         <rect x="-13" y="-104" width="26" height="110" rx="5" class="body"/>
         <circle cx="0" cy="0" r="3.5" class="dot"/>
         <rect x="-5" y="-95.4" width="10" height="10" rx="1.5" class="imu"/>
@@ -203,7 +203,7 @@ svg .box.c-gyro, svg .box.c-accel, svg .box.c-corr { stroke-width: 1.8; }
       <text x="62" y="258" class="t">wheel</text>
       <text x="312" y="150" class="t">ring</text>
     </svg>
-    <figcaption>Body frame at θ = 15°, to scale (floor omitted: at this tilt the ring, not the wheel, would be on the floor). The IMU (purple) is 56.5 mm above the axle. The ring is an ellipse with a 66 mm cut-out around the axle (dashed).</figcaption>
+    <figcaption>Body frame at θ = 15°, to scale (floor omitted). The IMU (purple) is 56.5 mm above the axle. The ring is an ellipse with a 66 mm cut-out around the axle (dashed) and a flat on each side of its bottom.</figcaption>
   </figure>
 
   <div class="prose">
@@ -451,29 +451,29 @@ svg .box.c-gyro, svg .box.c-accel, svg .box.c-corr { stroke-width: 1.8; }
   </div>
   <figure>
     <div class="fig-scroll">
-    <svg class="wide" viewBox="0 0 680 300" role="img" aria-label="Left: at 6.1 degrees the wheel and the front corner of the ring cut-out both touch the floor. Right: at 60 degrees the robot rests on the elliptical ring, the wheels are in the air, and the ring centre is h of theta above the floor.">
+    <svg class="wide" viewBox="0 0 680 300" role="img" aria-label="Left: at 25 degrees the wheel and the front flat of the ring both touch the floor. Right: at 60 degrees the robot rests on the elliptical ring, the wheels are in the air, and the ring centre is h of theta above the floor.">
       <defs>
         <marker id="fA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-corr"/></marker>
       </defs>
       <line x1="10" y1="270" x2="670" y2="270" class="floor"/>
 
-      <g transform="translate(150 223.6) rotate(6.06)">
+      <g transform="translate(150 223.6) rotate(25)">
         <circle cx="0" cy="0" r="52.8" class="dash"/>
         <circle cx="0" cy="0" r="46.4" class="wheel"/>
-        <path d="M 29.95 43.49 A 112.32 124.8 0 1 0 -29.95 43.49" class="ring"/>
+        <path d="M 49.21 19.13 A 4.8 4.8 0 0 0 55.72 25.22 L 67.79 19.59 A 40 40 0 0 0 81.21 9.42 A 112.32 124.8 0 1 0 -81.21 9.42 A 40 40 0 0 0 -67.79 19.59 L -55.72 25.22 A 4.8 4.8 0 0 0 -49.21 19.13" class="ring"/>
         <rect x="-13" y="-104" width="26" height="110" rx="5" class="body"/>
         <circle cx="0" cy="0" r="3.5" class="dot"/>
         <rect x="-5" y="-95.4" width="10" height="10" rx="1.5" class="imu"/>
         <circle cx="0" cy="-76.8" r="2.5" class="f-muted"/>
       </g>
       <circle cx="150" cy="270" r="4" class="f-corr"/>
-      <circle cx="175.2" cy="270" r="4" class="f-corr"/>
-      <text x="150" y="292" class="t" text-anchor="middle">θ = 6.1°: wheel and ring corner both touch</text>
+      <line x1="189.8" y1="270" x2="203.2" y2="270" class="ln c-corr" style="stroke-width:4;stroke-linecap:round"/>
+      <text x="150" y="292" class="t" text-anchor="middle">θ = 25°: resting on tyre and flat</text>
 
       <g transform="translate(480 192.8) rotate(60)">
         <circle cx="0" cy="0" r="52.8" class="dash"/>
         <circle cx="0" cy="0" r="46.4" class="wheel"/>
-        <path d="M 29.95 43.49 A 112.32 124.8 0 1 0 -29.95 43.49" class="ring"/>
+        <path d="M 49.21 19.13 A 4.8 4.8 0 0 0 55.72 25.22 L 67.79 19.59 A 40 40 0 0 0 81.21 9.42 A 112.32 124.8 0 1 0 -81.21 9.42 A 40 40 0 0 0 -67.79 19.59 L -55.72 25.22 A 4.8 4.8 0 0 0 -49.21 19.13" class="ring"/>
         <rect x="-13" y="-104" width="26" height="110" rx="5" class="body"/>
         <circle cx="0" cy="0" r="3.5" class="dot"/>
         <rect x="-5" y="-95.4" width="10" height="10" rx="1.5" class="imu"/>
@@ -486,10 +486,10 @@ svg .box.c-gyro, svg .box.c-accel, svg .box.c-corr { stroke-width: 1.8; }
       <text x="500" y="292" class="t" text-anchor="middle">θ = 60°: on the ring, wheels in the air</text>
     </svg>
     </div>
-    <figcaption>To scale from CAD: ring ellipse 140.4 × 156 mm with a 66 mm circle cut out around the axle; wheel radius 29 mm; ring centre 48 mm above the axle. Purple dots are floor contacts.</figcaption>
+    <figcaption>To scale from CAD: ring ellipse 140.4 × 156 mm with a 66 mm circle cut out around the axle and a 25° flat on each side (R3 fillet into the cut, R25 blend into the ellipse); wheel radius 29 mm; ring centre 48 mm above the axle. Purple marks are floor contacts.</figcaption>
   </figure>
   <div class="prose">
-    <p>The wheels touch the floor while <code>d_c·cos θ + r_w ≥ h(θ)</code>, where h(θ) is the ring centre's height above the floor (defined below). For this geometry that holds for |θ| &lt; θ_c ≈ 6.1°, and only because of the cut-out: the uncut ellipse would sit 1 mm below the wheels. The mode switches at θ_c with ±2° hysteresis.</p>
+    <p>The wheels touch the floor while <code>d_c·cos θ + r_w ≥ h(θ)</code>, where h(θ) is the ring centre's height above the floor (defined below). For this geometry that holds for |θ| &lt; θ_c = 25°. The plain ellipse would sit 1 mm below the wheels; the cut-out and the flats remove its bottom, and the flats are placed so that at ±25° flat and tyre touch the floor together. The mode switches at θ_c with ±2° hysteresis.</p>
   </div>
   <div class="pair">
     <div>
@@ -509,8 +509,8 @@ svg .box.c-gyro, svg .box.c-accel, svg .box.c-corr { stroke-width: 1.8; }
     <div class="eq">a_ref = (h·θ̈ + h′·θ̇²) · forward  +  (h′·θ̈ + h″·θ̇²) · up</div>
     <p>with θ̇ = ω_y and θ̈ = α_y. For a circle of radius R this reduces to R·θ̈ forward. For the ellipse, with half-width a = 70.2 mm and half-height b = 78 mm:</p>
     <div class="eq">h(θ) = √(a²·sin²θ + b²·cos²θ)       78 mm on the ends, 70.2 mm on the sides</div>
-    <p>Near upright, the ellipse's lowest point falls inside the 66 mm cut-out. The ring then rests on one of the two corners the cut leaves (19 mm ahead of or behind the axle, 27 mm below it), and h becomes that corner's height. That's a fixed point pivoting, so h″ = −h. The firmware picks whichever case applies at each θ.</p>
-    <p><strong>Effect.</strong> Rolling ±40° at 0.8 Hz on the rings, in simulation, gives a peak error of 1.98° without compensation and 0.12° with it.</p>
+    <p>The ellipse only applies beyond 49.3°. Between 25° and 49.3° the ring rolls on the R25 blend that joins the flat to the ellipse. A circular arc with centre c and radius R has h = c·down + R, so h″ = R − h. At exactly 25° the ring lies on the flat: the contact jumps 8.3 mm from one end of the flat to the other, so h′ steps by that much (the robot tips over the flat's edge). Below 25° the wheels are on the floor, and ring mode only gets there inside the hysteresis band; there the model uses the R3 fillet at the flat's inner end. The firmware solves the fillet and blend centres from the design values at start-up and picks whichever piece applies at each θ.</p>
+    <p><strong>Effect.</strong> Rolling ±40° at 0.8 Hz on the rings, in simulation, gives a peak error of 1.85° without compensation and 0.12° with it.</p>
   </div>
 
   <h2>Mounting alignment: <code>zero</code></h2>
@@ -533,7 +533,7 @@ svg .box.c-gyro, svg .box.c-accel, svg .box.c-corr { stroke-width: 1.8; }
       <thead><tr><th>Textbook Mahony</th><th>Here</th><th>Reason</th></tr></thead>
       <tbody>
         <tr><td>Integrates a full attitude quaternion</td><td>Integrates only the gravity vector u; heading integrated separately</td><td>No magnetometer, so heading is unobservable. The vector form has no singularity, and the robot runs inverted.</td></tr>
-        <tr><td>Treats the accelerometer as a pure gravity sensor</td><td>Subtracts predicted rigid-body and pivot acceleration first</td><td>The IMU is off the pivot: 0.79° → 0.06° (swing), 1.98° → 0.12° (rolling)</td></tr>
+        <tr><td>Treats the accelerometer as a pure gravity sensor</td><td>Subtracts predicted rigid-body and pivot acceleration first</td><td>The IMU is off the pivot: 0.79° → 0.06° (swing), 1.85° → 0.12° (rolling)</td></tr>
         <tr><td>Constant correction gain</td><td>Gain scaled by trust w from |d|</td><td>Suppresses correction during unmodelled acceleration; a common extension</td></tr>
         <tr><td>Unbounded integrator</td><td>Bias clamped to ±0.1 rad/s per axis</td><td>Anti-windup during long disturbances</td></tr>
       </tbody>
@@ -562,8 +562,8 @@ svg .box.c-gyro, svg .box.c-accel, svg .box.c-corr { stroke-width: 1.8; }
         <tr><td>Constant rotation through full turns, inverted included</td><td class="num">&lt; 0.1°</td><td>Pass</td></tr>
         <tr><td>Gyro bias 0.02 rad/s, error at 30 s</td><td class="num">&lt; 0.2°</td><td>Pass</td></tr>
         <tr><td>Swing about the axle, ±10° at 1.5 Hz, peak error</td><td class="num">&lt; 0.5°</td><td class="num">0.06° (0.79° uncompensated)</td></tr>
-        <tr><td>Rolling on the rings, ±40° at 0.8 Hz, peak error</td><td class="num">&lt; 0.5°</td><td class="num">0.12° (1.98° uncompensated)</td></tr>
-        <tr><td>Ring support function vs brute-force search of the cut ellipse, full circle</td><td class="num">2 µm</td><td>Pass</td></tr>
+        <tr><td>Rolling on the rings, ±40° at 0.8 Hz, peak error</td><td class="num">&lt; 0.5°</td><td class="num">0.12° (1.85° uncompensated)</td></tr>
+        <tr><td>Ring support function vs brute-force search of the CAD outline (ellipse, blends, fillets), full circle</td><td class="num">2 µm</td><td>Pass</td></tr>
         <tr><td>θ crossing ±180° without a discontinuity</td><td class="num">—</td><td>Pass</td></tr>
       </tbody>
     </table>
