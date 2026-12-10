@@ -7,7 +7,9 @@
 #include "app/StatusLed.h"
 #include "app/Telemetry.h"
 #include "can/CanBus.h"
+#include "Config.h"
 #include "control/ControlTask.h"
+#include "est/GravityFilter.h"
 #include "imu/Lsm6dsv16x.h"
 
 void setup()
@@ -39,6 +41,18 @@ void setup()
             // From here only the control task talks to the IMU.
             const float mount = Settings::loadMountPitch();
             Serial.printf("EST: mounting offset %+.2f deg (from NVS)\n", mount * 57.29578f);
+
+            // Geometry check (spec §7.1): do the wheels reach the floor at all?
+            const RingShape ring(kRingHalfWidthM, kRingHalfHeightM, kAxleToRingCentreM,
+                                 0.5f * kRingCutDiameterM);
+            const float thetaC = wheelContactLimit(ring, kAxleToRingCentreM, kWheelRadiusM);
+            if (thetaC > 0.0f) {
+                Serial.printf("EST: wheels touch the floor for |theta| < %.1f deg\n",
+                              thetaC * 57.29578f);
+            } else {
+                Serial.println("EST: GEOMETRY ERROR: the rings stop the wheels reaching the floor "
+                               "(check Config.h, spec 7.1)");
+            }
             if (!ControlTask::start(mount)) Serial.println("control task: start FAILED");
         } else {
             Serial.println("IMU: not configured; control task not started");

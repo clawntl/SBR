@@ -36,10 +36,10 @@ static_assert(isProperAxisMap(kRsb), "kRsb must be a signed permutation with det
 #endif
 
 #ifdef __cplusplus
-// Geometry from the user's CAD (spec §7.1, §12), 2026-11-25.
-// Rings: ellipses, 150 mm tall (body z) x 135 mm wide (body x) when upright.
-constexpr float kRingHalfWidthM    = 0.0675f;  // ellipse semi-axis along body x
-constexpr float kRingHalfHeightM   = 0.075f;   // ellipse semi-axis along body z
+// Geometry from the user's CAD (spec §7.1, §12); ring corrected 2026-12-10.
+// Rings: ellipses, 156.0 mm tall (body z) x 140.4 mm wide (body x) when upright.
+constexpr float kRingHalfWidthM    = 0.0702f;  // ellipse semi-axis along body x
+constexpr float kRingHalfHeightM   = 0.078f;   // ellipse semi-axis along body z
 // A circle about the axle is cut out of the rings to clear the wheels and
 // allow more tilt on the wheels (may be enlarged later).
 constexpr float kRingCutDiameterM  = 0.066f;
@@ -48,10 +48,11 @@ constexpr float kAxleToRingCentreM = 0.048f;   // d_c, along body +z (ring centr
 // r_imu: IMU position from the axle centre, body axes (x fwd, y left, z up), m.
 // Centred, 56.5 mm above the axle (8.5 mm above the ring centre).
 constexpr float kImuPosM[3]        = {0.0f, 0.0f, 0.0565f};
-// Upright the wheels reach 2 mm below the (uncut) ring ellipse; with the cut
-// they touch the floor for |theta| < ~20.3 deg (computed at start-up, §7.1).
-static_assert(kAxleToRingCentreM + kWheelRadiusM > kRingHalfHeightM,
-              "wheels never protrude past the rings: check the geometry (spec §7.1)");
+// The uncut ellipse would sit 1 mm below the wheels (78 - 48 = 30 mm below the
+// axle vs r_w = 29 mm): the wheels reach the floor only because of the cut,
+// whose corners are 27.2 mm below the axle. They touch for |theta| < ~6.1 deg.
+// The firmware solves this at start-up and reports it if they never touch
+// (spec §7.1).
 constexpr float kModeHysteresisDeg = 2.0f;   // contact-mode hysteresis (spec §7.1)
 
 // Gravity filter (spec §6.1). k_i tuned in Stage 3: the spec's starting 0.01

@@ -16,9 +16,9 @@ constexpr float kPi    = 3.14159265358979f;
 constexpr float kG     = GravityFilter::kG;
 constexpr float kDeg   = kPi / 180.0f;
 
-// The robot's geometry (Config.h): elliptical rings 135 x 150 mm.
-constexpr float kRingA = 0.0675f;  // semi-axis along body x
-constexpr float kRingB = 0.075f;   // semi-axis along body z
+// The robot's geometry (Config.h): elliptical rings 140.4 x 156 mm.
+constexpr float kRingA = 0.0702f;  // semi-axis along body x
+constexpr float kRingB = 0.078f;   // semi-axis along body z
 constexpr float kDc    = 0.048f;
 constexpr float kRw    = 0.029f;
 constexpr float kCutR  = 0.033f;  // 66 mm circle about the axle cut out of the rings
@@ -369,9 +369,9 @@ static void test_ring_support()
 // all the way round, plus h' numerically (continuous across the corners).
 static void test_cut_ring_support()
 {
-    TEST_ASSERT_FLOAT_WITHIN(0.1f, 21.6f, kRing.cutHalfAngle() / kDeg);  // hand calculation
-    TEST_ASSERT_FLOAT_WITHIN(1e-4f, 0.02485f, kRing.cornerX());
-    TEST_ASSERT_FLOAT_WITHIN(1e-4f, -0.06974f, kRing.cornerZ());
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 15.47f, kRing.cutHalfAngle() / kDeg);  // hand calculation
+    TEST_ASSERT_FLOAT_WITHIN(1e-4f, 0.01872f, kRing.cornerX());
+    TEST_ASSERT_FLOAT_WITHIN(1e-4f, -0.07518f, kRing.cornerZ());
 
     for (float thDeg = -180.0f; thDeg <= 180.0f; thDeg += 2.5f) {
         const double th = thDeg * kDeg;
@@ -380,7 +380,7 @@ static void test_cut_ring_support()
         snprintf(msg, sizeof msg, "theta %.1f deg", thDeg);
         TEST_ASSERT_FLOAT_WITHIN_MESSAGE(2e-6f, static_cast<float>(ringHeightBrute(th)), s.h, msg);
         // At theta = 0 the ring stands on both corners: h has a kink there
-        // (slope -x to +x). Ring mode never gets near it (|theta| > ~20 deg).
+        // (slope -x to +x). Ring mode never gets near it (|theta| > ~6 deg).
         if (thDeg == 0.0f) continue;
         const double e  = 1e-3;  // ringHeight is float: a smaller step is rounding noise
         const double dh = (ringHeight(th + e) - ringHeight(th - e)) / (2 * e);
@@ -393,8 +393,10 @@ static void test_cut_ring_support()
     TEST_ASSERT_EQUAL_FLOAT(ringSupport(0.3f, kRingA, kRingB).h, uncut.support(0.3f).h);
 }
 
-// Wheels-touch limit: matches acos((R - r_w)/d_c) for an uncut circle; for
-// the uncut ellipse about 19.7 deg; with the 66 mm cut about 20.3 deg.
+// Wheels-touch limit: matches acos((R - r_w)/d_c) for an uncut circle. For
+// the robot the uncut ellipse would stop the wheels touching at all (its
+// bottom is 30 mm below the axle, r_w = 29 mm); with the 66 mm cut they touch
+// for |theta| < about 6.1 deg.
 static void test_wheel_contact_limit()
 {
     const RingShape circle(0.15f, 0.15f, 0.12f, 0.0f);
@@ -402,14 +404,14 @@ static void test_wheel_contact_limit()
                              wheelContactLimit(circle, 0.12f, 0.06f));
 
     const RingShape uncut(kRingA, kRingB, kDc, 0.0f);
-    TEST_ASSERT_FLOAT_WITHIN(0.1f, 19.7f, wheelContactLimit(uncut, kDc, kRw) / kDeg);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, wheelContactLimit(uncut, kDc, kRw));
 
     const float thC = wheelContactLimit(kRing, kDc, kRw);
     char msg[64];
     snprintf(msg, sizeof msg, "robot: wheels touch for |theta| < %.2f deg", thC / kDeg);
     TEST_MESSAGE(msg);
     TEST_ASSERT_FLOAT_WITHIN(1e-5f, kRing.support(thC).h, kDc * cosf(thC) + kRw);
-    TEST_ASSERT_FLOAT_WITHIN(0.1f, 20.3f, thC / kDeg);
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 6.06f, thC / kDeg);
 
     const RingShape small(kRingA, kRingB, kDc, kCutR);
     TEST_ASSERT_EQUAL_FLOAT(0.0f, wheelContactLimit(small, kDc, 0.020f));  // never touch
