@@ -11,6 +11,8 @@
 
 #include "Config.h"
 #include "WebIndexHtml.h"
+#include "app/DriverUpdate.h"
+#include "app/Ota.h"
 #include "app/Settings.h"
 #include "can/CanBus.h"
 #include "can/DriverConfig.h"
@@ -21,6 +23,7 @@
 namespace {
 
 constexpr uint32_t kTelemetryMs = 100;
+constexpr uint32_t kTrialMs     = 10000;  // new firmware is kept after running this long with the page up
 constexpr const char *kSsid     = "SBR-Mk2";
 constexpr const char *kPassword = "robotrobot";  // WPA2 needs at least 8 characters
 constexpr float kDeg            = 57.29578f;
@@ -171,9 +174,15 @@ void driversJson(Text &t, const ControlTask::Snapshot &s)
         addNum(t, "iq", on ? l.iq : NAN);
         addNum(t, "w", on ? l.velocity : NAN);
         for (int i = 0; i < DriverConfig::ParamCount; ++i) addNum(t, kKey[i], c.param[i]);
-        t.add("}");
+        t.add(",\"caps\":%lu,\"board\":%u,\"kb\":%u,\"bl\":%u,\"inbl\":%s,\"cog_\":[%u,%u,%u,%u,%u,%u,%u,%u],"
+              "\"mid\":[%u,%u],\"op\":[%u,%u,%u]}",
+              static_cast<unsigned long>(c.caps), c.boardId, l.imageKb, l.bootloader, l.inBootloader() ? "true" : "false",
+              c.cogState, c.cogProgress, c.cogFlags, c.cogPeak, c.cogFriction, c.cogCoverage, c.cogAgreement,
+              c.cogError, c.midStep, c.midProgress, c.opCount, c.op, c.opStatus);
     }
-    t.add("]}");
+    const DriverUpdate::Status u = DriverUpdate::status();
+    t.add("],\"heard\":%u,\"upd\":{\"node\":%u,\"busy\":%s,\"ok\":%s,\"pct\":%u,\"text\":\"%s\"}}", s.heard, u.node,
+          u.busy ? "true" : "false", u.ok ? "true" : "false", u.percent, u.text);
 }
 
 void sendTo(int fd, const Text &t)
@@ -283,28 +292,6 @@ bool isString(const char *v, const char *want)
     return v && v[0] == '"' && strncmp(v + 1, want, n) == 0 && v[n + 1] == '"';
 }
 
-// Tells the pages how a save, or a refused change, on a driver went.
-void followDrivers(const ControlTask::Snapshot &s)
-{
-    static uint8_t seen[2] = {};
-    for (int i = 0; i < 2; ++i) {
-        const DriverConfig &c = s.link[i].cfg;
-        if (c.opCount == seen[i]) continue;
-        seen[i] = c.opCount;
-        char text[100];
-        const char *side = i == 0 ? "Left" : "Right";
-        if (c.opStatus != 0) {
-            snprintf(text, sizeof(text), "%s driver refused it (status %u)", side, c.opStatus);
-        } else if (c.op == Minifoc::kSave || c.op == Minifoc::kReboot) {
-            snprintf(text, sizeof(text), "%s driver %s. Press Start motors once it is back", side,
-                     c.op == Minifoc::kSave ? "saved and restarting" : "restarting");
-        } else {
-            continue;
-        }
-        notice(text, c.opStatus == 0);
-    }
-}
-
 float numberOf(const char *msg, const char *key)
 {
     const char *v = valueOf(msg, key);
@@ -314,42 +301,57 @@ float numberOf(const char *msg, const char *key)
     return end != v ? f : NAN;
 }
 
-// Settings on the driver boards, both at once. Only with the motors off: a
-// save restarts the boards, and the current loop must not change under the
-// balance controller. Anti-cogging, motor identification and alignment are for
-// CAN Bench only (spec §4.2): the board then turns the motor by itself.
+// Everything CAN Bench's Settings window can do to a driver board (user,
+// 2026-12-12). The page runs the procedures of several steps; here each step
+// is checked. Only with the motors off: a save restarts the board, and the
+// board turns the motor by itself to measure it (ControlTask then refuses to
+// balance, and stop() ends it).
 void driverCommand(const char *msg)
 {
+    const char *op = valueOf(msg, "op");
+    if (isString(op, "abort")) {
+        ControlTask::stop();
+        return;
+    }
+    if (isString(op, "test")) {
+        const float l = numberOf(msg, "l"), r = numberOf(msg, "r");
+        if (isfinite(l) && isfinite(r)) ControlTask::testCurrent(l, r);  // clamped, gated, times out
+        return;
+    }
     if (!motorsOff()) {
         notice("Pause first", false);
         return;
     }
-    const char *op = valueOf(msg, "op");
-    const auto both = [](uint8_t cmd) {
-        for (uint8_t n : {kNodeLeft, kNodeRight}) CanBus::queueCommand(Minifoc::command(n, cmd));
-    };
-    const auto set = [](DriverConfig::Param p, float v) {
-        for (uint8_t n : {kNodeLeft, kNodeRight}) {
-            CanBus::queueCommand(Minifoc::setParam(n, DriverConfig::kParamId[p], v));
-        }
-    };
-    if (isString(op, "battery")) {
-        const float type = numberOf(msg, "type"), cells = numberOf(msg, "cells");
-        if (!(type >= 0.0f && type <= 4.0f) || !(cells == 0.0f || (cells >= 2.0f && cells <= 5.0f))) return;
-        set(DriverConfig::Cells, roundf(cells));
-        set(DriverConfig::Battery, roundf(type));
-    } else if (isString(op, "loop")) {
-        const float p = numberOf(msg, "p"), i = numberOf(msg, "i"), tf = numberOf(msg, "tf");
-        if (!(p >= 0.0f && p <= 50.0f) || !(i >= 0.0f && i <= 100000.0f) || !(tf >= 0.0f && tf <= 0.01f)) return;
-        set(DriverConfig::LoopP, p);
-        set(DriverConfig::LoopI, i);
-        set(DriverConfig::LoopTf, tf);
-    } else if (isString(op, "save")) {
-        both(Minifoc::kSave);
-    } else if (isString(op, "reboot")) {
-        both(Minifoc::kReboot);
-    } else if (isString(op, "revert")) {
-        both(Minifoc::kRevert);
+    if (DriverUpdate::busy()) {
+        notice("Wait for the firmware update", false);
+        return;
+    }
+    if (isString(op, "start")) {
+        ControlTask::startDrivers();
+        return;
+    }
+    if (isString(op, "refresh")) {
+        ControlTask::refreshDrivers(true);
+        return;
+    }
+    const float node = numberOf(msg, "node");
+    if (!(node >= 1.0f && node <= 15.0f)) return;
+    const uint8_t n = static_cast<uint8_t>(node);
+    if (isString(op, "set")) {
+        const float param = numberOf(msg, "param"), value = numberOf(msg, "value");
+        // The board checks the range. Not the velocity interval: balancing needs 1 ms.
+        const bool known = param == Minifoc::kParamNodeId || param == Minifoc::kParamInvert ||
+                           (param >= 0x20 && param <= 0x2A);
+        if (known && isfinite(value)) CanBus::queueCommand(Minifoc::setParam(n, static_cast<uint8_t>(param), value));
+    } else if (isString(op, "cmd")) {
+        const int c = static_cast<int>(numberOf(msg, "c")), a = static_cast<int>(numberOf(msg, "a"));
+        const bool single = c == Minifoc::kSave || c == Minifoc::kRevert || c == Minifoc::kReboot ||
+                            c == Minifoc::kBlStartApp;
+        const bool withArg = (c == Minifoc::kCalibration && (a == 1 || a == 2)) ||
+                             (c == Minifoc::kCogging && a >= 1 && a <= 4) ||
+                             (c == Minifoc::kMotorId && (a == 1 || a == 2));
+        if (single) CanBus::queueCommand(Minifoc::command(n, static_cast<uint8_t>(c)));
+        else if (withArg) CanBus::queueCommand(Minifoc::command(n, static_cast<uint8_t>(c), static_cast<uint8_t>(a)));
     }
 }
 
@@ -361,9 +363,8 @@ void broadcast(void *)
     if (!ControlTask::read(s)) return;
     greetNew(s);
     followGyroZero(s);
-    followDrivers(s);
     static uint8_t beat = 0;
-    if (++beat >= 5) {
+    if (++beat >= 3) {
         beat = 0;
         Text t(gBuf, sizeof(gBuf));
         driversJson(t, s);
@@ -464,6 +465,79 @@ esp_err_t pageHandler(httpd_req_t *req)
 // would look for the page there. Every name resolves to the robot and every
 // other address redirects to the page, so the phone offers "Sign in to
 // network", which opens it over WiFi.
+// POST /driver-firmware?node=1: an update image for a motor driver, as it is.
+esp_err_t driverFirmwareHandler(httpd_req_t *req)
+{
+    const auto answer = [req](const char *status, const char *text) {
+        httpd_resp_set_status(req, status);
+        httpd_resp_set_type(req, "text/plain");
+        return httpd_resp_sendstr(req, text);
+    };
+    char query[24] = {}, value[4] = {};
+    httpd_req_get_url_query_str(req, query, sizeof(query));
+    httpd_query_key_value(query, "node", value, sizeof(value));
+    const int node = atoi(value);
+    if (node < 1 || node > 15) return answer("400 Bad Request", "Which board?");
+    if (!motorsOff()) return answer("409 Conflict", "Pause first");
+    uint8_t *data = DriverUpdate::allocate(req->content_len);
+    if (data == nullptr) return answer("400 Bad Request", "Not possible now, or not an update image (wrong size)");
+    size_t got = 0;
+    while (got < req->content_len) {
+        const int n = httpd_req_recv(req, reinterpret_cast<char *>(data) + got, req->content_len - got);
+        if (n <= 0) {  // includes a timeout: nothing has been sent to the board yet
+            DriverUpdate::discard();
+            return ESP_FAIL;
+        }
+        got += n;
+    }
+    if (!DriverUpdate::start(static_cast<uint8_t>(node))) return answer("400 Bad Request", DriverUpdate::status().text);
+    return answer("200 OK", "Started");
+}
+
+// POST /firmware: firmware.bin for this controller. Restarts into it.
+esp_err_t firmwareHandler(httpd_req_t *req)
+{
+    const auto fail = [req](const char *why) {
+        Ota::cancel();
+        Serial.printf("OTA: %s\n", why);
+        httpd_resp_set_status(req, "400 Bad Request");
+        httpd_resp_set_type(req, "text/plain");
+        httpd_resp_sendstr(req, why);
+        return ESP_FAIL;  // closes the connection: the rest of the upload isn't read
+    };
+    ControlTask::Snapshot s;
+    // No snapshot: the control task isn't running (no IMU), so nothing drives.
+    if (ControlTask::read(s) && !motorsOff()) return fail("Pause first");
+    if (DriverUpdate::busy()) return fail("wait for the driver firmware update");
+    const char *why = Ota::begin(req->content_len);
+    if (why != nullptr) return fail(why);
+    Serial.printf("OTA: receiving %u bytes\n", static_cast<unsigned>(req->content_len));
+    size_t left = req->content_len, have = 0;
+    int timeouts = 0;
+    while (left > 0) {
+        const size_t room = sizeof(gBuf) - have;
+        const int n       = httpd_req_recv(req, gBuf + have, left < room ? left : room);
+        if (n == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 4) continue;
+        if (n <= 0) return fail("the upload was cut short");
+        timeouts = 0;
+        left -= n;
+        have += n;
+        if (have < sizeof(gBuf) && left > 0) continue;
+        ControlTask::stop();  // nothing may start the motors while flash writes stall the control loop
+        why  = Ota::write(reinterpret_cast<const uint8_t *>(gBuf), have);
+        have = 0;
+        if (why != nullptr) return fail(why);
+    }
+    why = Ota::finish();
+    if (why != nullptr) return fail(why);
+    httpd_resp_set_type(req, "text/plain");
+    httpd_resp_sendstr(req, "Restarting");
+    Serial.println("OTA: done, restarting");
+    vTaskDelay(pdMS_TO_TICKS(500));
+    esp_restart();
+    return ESP_OK;
+}
+
 esp_err_t redirectHandler(httpd_req_t *req, httpd_err_code_t)
 {
     httpd_resp_set_status(req, "302 Found");
@@ -514,12 +588,37 @@ void webTask(void *)
     page.method      = HTTP_GET;
     page.handler     = pageHandler;
     httpd_register_uri_handler(gServer, &page);
+    httpd_uri_t fw = {};
+    fw.uri         = "/driver-firmware";
+    fw.method      = HTTP_POST;
+    fw.handler     = driverFirmwareHandler;
+    httpd_register_uri_handler(gServer, &fw);
+    httpd_uri_t ota = {};
+    ota.uri         = "/firmware";
+    ota.method      = HTTP_POST;
+    ota.handler     = firmwareHandler;
+    httpd_register_uri_handler(gServer, &ota);
     httpd_register_err_handler(gServer, HTTPD_404_NOT_FOUND, redirectHandler);
     if (!gDns.start(53, "*", WiFi.softAPIP())) Serial.println("WEB: DNS FAILED (no sign-in prompt)");
     WebInterface::print(false);
 
+    // After an update: keep the new firmware once it has shown that it runs and
+    // can be updated again. A crash or a reset before that boots the old one.
+    bool trial             = Ota::onTrial();
+    const uint32_t startMs = millis();
+    if (trial) Serial.println("OTA: new firmware on trial");
+
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(kTelemetryMs));
+        if (trial && millis() - startMs > kTrialMs) {
+            ControlTask::Snapshot s;
+            // Writes flash: not while balancing. Without an IMU there is no snapshot.
+            if (!ControlTask::read(s) || s.state == RunState::Disabled) {
+                Ota::confirm();
+                trial = false;
+                Serial.println("OTA: new firmware kept");
+            }
+        }
         if (gWorkQueued) continue;  // the last one is still waiting: skip a beat
         gWorkQueued = true;
         if (httpd_queue_work(gServer, broadcast, nullptr) != ESP_OK) gWorkQueued = false;

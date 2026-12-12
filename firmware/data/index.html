@@ -245,7 +245,15 @@
                   background: #0e1013; border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
   .pad .joystick-pad, .pad .tracks { display: none !important; }
   #padReadout { font-variant-numeric: tabular-nums; color: var(--muted); margin-top: 2px; }
-  #tab-drivers .panel > .actions { margin-top: 10px; }
+  #tab-drivers .actions { margin-top: 10px; }
+  .drv-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
+  .drv-row label { display: inline-flex; align-items: center; gap: 6px; font-size: 0.9rem; }
+  .drv-row input[type="number"] { width: 5.2em; }
+  .drv-row > .muted { flex: 1 1 200px; }
+  #drvTarget { font-size: 0.85rem; text-transform: none; letter-spacing: 0; }
+  #drvJobPanel { position: sticky; top: 96px; z-index: 4; border-color: var(--accent); }
+  #fwFile { max-width: 100%; }
+  .hold { touch-action: none; -webkit-user-select: none; user-select: none; }
   #fullBtn { margin-left: auto; flex: none; align-self: center; font-size: 1.05rem; line-height: 1; padding: 6px 10px; }
   .tab { flex: none; }
   body.driving { overscroll-behavior: none; }  /* no pull-to-refresh under a thumb */
@@ -320,7 +328,7 @@
   }
   #modal.show { display: flex; }
   #modal .box { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; max-width: 420px; }
-  #modal p { margin: 0 0 14px; line-height: 1.45; }
+  #modal p { white-space: pre-line; margin: 0 0 14px; line-height: 1.45; }
   #modal .actions { justify-content: flex-end; }
   /* Import dialog */
   .modalwrap {
@@ -367,7 +375,7 @@
         <span id="statusText">Connecting...</span>
         <span id="netInfo"></span>
         <a id="openBrowser" href="/" target="_blank" rel="noopener"
-           title="Captive portal windows block some controls and all downloads - open the page in Safari / Chrome instead">Open in browser ↗</a>
+           title="The sign-in window has no gamepads or full screen: open the page in a normal browser">Open in browser ↗</a>
       </div>
     </div>
     <nav class="tabs" role="tablist">
@@ -547,40 +555,96 @@
   <!-- ===================== WiFi ===================== -->
   <!-- ===================== Drivers ===================== -->
   <section class="tabpage" id="tab-drivers" hidden>
+    <div class="panel" id="drvJobPanel" hidden>
+      <div class="actions" style="justify-content:space-between"><b id="drvJob"></b><button id="drvAbort" class="danger">Stop</button></div>
+      <div class="gauge"><div id="drvJobBar" style="width:0"></div></div>
+    </div>
     <div class="pair-row">
       <div class="panel"><h2>Left driver</h2><table class="ref" id="drvInfo0"></table></div>
       <div class="panel"><h2>Right driver</h2><table class="ref" id="drvInfo1"></table></div>
     </div>
-    <div class="panel">
-      <h2>Settings on both boards <span class="muted" id="drvUnsaved"></span></h2>
-      <div class="actions">
-        <label>Battery <select id="battType" class="inline">
-          <option value="2">Li-Ion</option><option value="0">LiPo</option><option value="1">LiHV</option>
-          <option value="3">DC supply</option><option value="4">Not set</option></select></label>
-        <label>Cells <select id="battCells" class="inline">
-          <option value="0">-</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
-        <button id="battApply">Apply</button>
+    <p class="muted" id="drvNote"></p>
+    <div class="pair-row" id="drvForms">
+      <div class="panel">
+        <h2>Settings <select id="drvTarget" class="inline" aria-label="Which boards">
+          <option value="both">Both boards</option><option value="0">Left board</option><option value="1">Right board</option></select></h2>
+        <div class="drv-row"><label>Battery <select id="battType" class="inline">
+            <option value="2">Li-Ion</option><option value="0">LiPo</option><option value="1">LiHV</option>
+            <option value="3">DC supply</option><option value="4">Not set</option></select></label>
+          <label>Cells <select id="battCells" class="inline">
+            <option value="0">-</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+          <button data-set="batt">Set</button></div>
+        <p class="muted">On a bench supply choose <b>DC supply</b>. With a battery set, the boards warn when it is low and
+          won't start the motors on a low one. They never stop a running motor for it.</p>
+        <div class="drv-row"><label>Current limit <input id="drvLim" type="number" min="0.05" max="8" step="any"> A</label>
+          <button data-set="lim">Set</button></div>
+        <div class="drv-row"><label>Current loop P <input id="curP" type="number" min="0" max="50" step="any"></label>
+          <label>I <input id="curI" type="number" min="0" max="100000" step="any"></label>
+          <label>Filter <input id="curTf" type="number" min="0" max="10" step="any"> ms</label>
+          <button data-set="cur">Set</button></div>
+        <p class="muted">How fast the motor current follows the balance controller. <b>Identify motor</b> sets it to suit the
+          motor. Too much P makes the motors whine.</p>
+        <div class="drv-row"><label>Anti-cogging <select id="cogMode" class="inline">
+            <option value="0">Off</option><option value="1">On</option><option value="2">Slots only</option></select></label>
+          <button data-set="cog">Set</button></div>
+        <p class="muted" id="cogNote"></p>
+        <div class="drv-row"><label>Pole pairs <input id="motPp" type="number" min="1" max="60" step="1"></label>
+          <label>R <input id="motR" type="number" min="0.01" max="100" step="any"> &Omega;</label>
+          <label>L <input id="motL" type="number" min="0" max="100" step="any"> mH</label>
+          <label>Kv <input id="motKv" type="number" min="0" max="10000" step="any"> rpm/V</label>
+          <button data-set="mot">Set</button></div>
+        <p class="muted">Normally measured with <b>Identify motor</b>. Changing the pole pairs clears the stored alignment and
+          the anti-cogging table.</p>
+        <div class="actions">
+          <button id="drvSave" class="primary">Save &amp; restart</button>
+          <button id="drvRevert">Revert</button>
+          <button id="drvReboot">Restart</button>
+          <button id="drvRefresh">Read again</button>
+          <button id="drvReport">Copy report</button>
+        </div>
+        <p class="muted"><b>Set</b> works at once but is lost at power-off until you <b>Save</b>. Saving stops the motor and
+          restarts the board; press <b>Start motors</b> afterwards. Pause the robot for anything on this tab.</p>
       </div>
-      <p class="muted">What powers the robot. With a battery type and cell count set, the boards report a low, empty or wrong
-        battery and won't start the motors on a low one; this page works out the charge from it. On a bench supply choose
-        <b>DC supply</b>. They never stop a running motor for the battery.</p>
-      <div class="actions">
-        <label>Current loop P <input id="curP" type="number" class="inline" min="0" max="50" step="0.5" style="width:5em"> V/A</label>
-        <label>I <input id="curI" type="number" class="inline" min="0" max="100000" step="100" style="width:6em"> V/(A&middot;s)</label>
-        <label>Filter <input id="curTf" type="number" class="inline" min="0" max="10" step="0.05" style="width:5em"> ms</label>
-        <button id="curApply">Apply</button>
+      <div>
+        <div class="panel">
+          <h2>Measure <span class="muted">uses the boards chosen under Settings</span></h2>
+          <p class="muted">The board turns the wheel by itself: <b>lift the robot so the wheels turn freely</b>. Stop, Pause or the
+            BOOT button ends it. The robot won't balance meanwhile.</p>
+          <div class="drv-row"><button id="midBtn">Identify motor</button><span class="muted">R, L, pole pairs, Kv and the
+            current loop. 20 s, up to 1 A and 25 rad/s.</span></div>
+          <div class="drv-row"><button id="alignBtn">Align sensor again</button><span class="muted">After the motor, magnet or
+            sensor was moved. The wheel turns a little.</span></div>
+          <div class="drv-row"><button id="cogCal">Measure anti-cogging</button><button id="cogRefine">Refine</button>
+            <button id="cogClear">Clear table</button><span class="muted">One slow turn each way, 1 min.</span></div>
+          <details><summary class="muted">Alignment by hand</summary><div class="actions">
+            <button id="alStore">Store this start's alignment</button><button id="alClear">Clear the stored one</button></div></details>
+          <p id="drvResult"></p>
+        </div>
+        <div class="panel">
+          <h2>Motor test</h2>
+          <div class="drv-row"><label>Current <input id="testAmps" type="number" value="0.1" min="0.03" max="0.5" step="any"> A</label>
+            <button id="testBack" class="hold">Hold: back</button><button id="testFwd" class="hold">Hold: forwards</button>
+            <button id="testAuto">Check both</button></div>
+          <p class="muted">Prop the robot <b>upright</b> with the wheels off the ground: the usual safety cut-outs apply, so nothing turns
+            while it lies down. <b>Check both</b> runs each wheel forwards and back and checks its direction.</p>
+        </div>
+        <div class="panel">
+          <h2>Wheel side, direction and node ID</h2>
+          <div class="drv-row"><button id="drvSwap">Swap left and right</button><button id="drvInvert">Reverse direction</button></div>
+          <p class="muted">For after rewiring. A wrong direction makes the robot drive itself over: run <b>Check both</b> before
+            balancing. Reverse applies to one board, chosen under Settings.</p>
+          <div class="drv-row"><label>Board at node <select id="nodeFrom" class="inline"></select></label>
+            <label>becomes <select id="nodeTo" class="inline"></select></label><button id="nodeSet">Change</button></div>
+          <p class="muted" id="nodeNote">This robot drives node 1 (left) and node 2 (right).</p>
+        </div>
+        <div class="panel">
+          <h2>Driver firmware</h2>
+          <div class="drv-row"><input type="file" id="fwFile" accept=".bin"><button id="fwBtn">Update</button>
+            <button id="fwLeave">Leave bootloader</button></div>
+          <p class="muted" id="fwNote">The update image from the BLDC-Driver build, named like minifoc_mk2-1.13.0.bin. Not
+            firmware.bin or the -full one. About 15 s for each board.</p>
+        </div>
       </div>
-      <p class="muted">How fast the motor current follows what the balance controller asks for. Motor identification sets it
-        to suit the motor, so it rarely needs changing. Too much P makes the motors whine.</p>
-      <div class="actions">
-        <button id="drvSave" class="primary">Save &amp; restart drivers</button>
-        <button id="drvRevert">Revert</button>
-        <button id="drvReboot">Restart only</button>
-      </div>
-      <p class="muted"><b>Apply</b> works at once but is lost when the boards lose power; <b>Save</b> keeps it. Saving stops the
-        motors and restarts both boards: press <b>Start motors</b> afterwards. Pause the robot first for anything here.</p>
-      <p class="muted">Use <b>CAN Bench</b> for anti-cogging, motor identification and the sensor alignment (the board turns
-        the wheel by itself), and for the node ID and direction.</p>
     </div>
   </section>
 
@@ -687,10 +751,18 @@
           </table>
         </div>
         <div class="panel">
+          <h2>Update this robot's firmware</h2>
+          <div class="drv-row"><input type="file" id="otaFile" accept=".bin"><button id="otaBtn">Update</button></div>
+          <div class="gauge" id="otaGauge" hidden><div id="otaBar" style="width:0"></div></div>
+          <p class="muted" id="otaNote">Choose <code>.pio/build/s31zero/firmware.bin</code> (not firmware.factory.bin). Pause and lay the
+            robot down first. Settings are kept. If the new firmware doesn't run for 10 seconds, the robot goes back to the old one
+            at its next restart.</p>
+        </div>
+        <div class="panel">
           <h2>Phone or handheld</h2>
           <p class="intro">The window that opens by itself when you join the Wi-Fi is a cut-down browser: gamepads and full
-            screen don't work there. Open the page in Chrome instead. If Android says the network has no internet, choose
-            to stay connected.</p>
+            screen don't work there, and links can't leave it. On Android tap <b>&#8942;</b> at its top right, then <b>Use this network
+            as is</b>, and open this address in Chrome. If Android says the network has no internet, stay connected.</p>
           <div class="actions">
             <a id="openBrowser2" class="button" href="/" target="_blank" rel="noopener">Open in browser ↗</a>
             <button type="button" id="copyAddr">Copy address</button>
@@ -2228,6 +2300,24 @@ function showCapture(c) {
 const pageUrl = `${location.protocol}//${location.host}/`;
 $("openBrowser").href = pageUrl;
 $("openBrowser2").href = pageUrl;
+// Android's sign-in window opens every link inside itself, so it has to be
+// left by hand. Choosing "as is" also makes Chrome use this Wi-Fi with mobile
+// data on.
+const onAndroid = /Android/.test(navigator.userAgent);
+const inSignIn = onAndroid ? /; wv\)/.test(navigator.userAgent)
+  : /iPhone|iPad|Macintosh/.test(navigator.userAgent) && !/Safari/.test(navigator.userAgent);
+if (!onAndroid && !inSignIn) $("openBrowser").hidden = true;  // already in a normal browser
+if (onAndroid) {
+  for (const id of ["openBrowser", "openBrowser2"]) {
+    $(id).textContent = "Open in Chrome";
+    $(id).onclick = async (e) => {
+      e.preventDefault();
+      if (await ask("To leave the sign-in window:\n\n1. Tap \u22ee at the top right of the window.\n2. Tap \u201cUse this network as is\u201d.\n" +
+                    "3. Open Chrome and go to " + location.host + "\n\nAdd it to the home screen from Chrome's menu to skip this next time. " +
+                    "If Chrome can't find it, switch mobile data off.", "Copy address")) $("copyAddr").click();
+    };
+  }
+}
 $("pageAddr").textContent = pageUrl;
 $("copyAddr").onclick = () => {
   // navigator.clipboard needs https, so fall back to a hidden text field.
@@ -2252,7 +2342,7 @@ $("copyAddr").onclick = () => {
 // ---------------------------------------------------------------------
 // ---------------------------------------------------------------------
 // Drivers tab: what the two MiniFOC boards report about themselves, and the
-// settings that don't make a board turn its motor by itself.
+// same settings, measurements and firmware update as CAN Bench.
 // ---------------------------------------------------------------------
 const BATT_NAMES = ["LiPo", "LiHV", "Li-Ion"];
 const DRV_ERRORS = { 1: "motor set-up failed", 2: "current sensor failed", 3: "alignment failed (sensor or current sense)",
@@ -2267,7 +2357,7 @@ function driverRows(d) {
   if (d.flags & 32) live.push("BATTERY EMPTY"); else if (d.flags & 16) live.push("battery low");
   if (d.flags & 64) live.push("battery above full: wrong type or cells?");
   return [
-    ["State", off ? "Not answering: check its power and the CAN cable" : [d.link, ...live].join(" · ")],
+    ["State", d.inbl ? "Waiting in its bootloader: update its firmware, or Leave bootloader" : off ? "Not answering: check its power and the CAN cable" : [d.link, ...live].join(" · ")],
     ["Last error", !d.errs ? "None" : `${DRV_ERRORS[d.err] || "code " + d.err} (${d.errs} since power-on)`],
     ["Supply", fixed(d.v, 2, "V") + (d.a === null ? "" : `, ${d.a.toFixed(2)} A, ${(d.v * d.a).toFixed(1)} W`)],
     ["Battery type", d.batt === null ? "-" : battName(d.batt, d.cells)],
@@ -2277,22 +2367,43 @@ function driverRows(d) {
     ["Current limit", fixed(d.lim, 2, "A")],
     ["Current loop", d.p === null || d.i === null || d.tf === null ? "-"
       : `P ${+d.p.toFixed(2)}, I ${Math.round(d.i)}, filter ${(d.tf * 1000).toFixed(2)} ms` + (d.hz ? `, ${(d.hz / 1000).toFixed(1)} kHz` : "")],
-    ["Anti-cogging", d.cog === null ? "-" : ["off", "on", "slots only"][d.cog] ?? "?"],
+    ["Anti-cogging", d.cog === null ? "-" : (["off", "on", "slots only"][d.cog] ?? "?") +
+      (d.cog_[2] & 8 ? ", table needs measuring again" : d.cog_[2] & 1 ? `, table measured (bumps ${d.cog_[3] * 4} mA)` : ", no table")],
     ["Alignment", d.cfg === null ? "-" : (d.cfg & 2 ? "stored" : "not stored: the wheel turns at each start") +
       (d.cfg & 1 ? ", direction inverted" : "")],
     ["Board", (d.name || "-") + (d.rev ? ` rev ${d.rev}` : "") + `, CAN node ${d.node}`],
-    ["Firmware", d.proto ? `${d.fw} (CAN protocol ${d.proto})` + (d.proto < 10 ? ": update it for the battery type" : "") : "-"],
+    ["Firmware", d.proto ? `${d.fw} (CAN protocol ${d.proto})` + (d.proto < 10 ? ": update it for the battery type" : "") +
+      (d.bl ? `, CAN bootloader ${d.bl}` : ", no CAN bootloader") : "-"],
     ["Serial", d.sn || "-"],
   ];
 }
 
-// The forms follow the left board until they're edited.
-const drvEdited = { batt: false, cur: false };
-for (const [id, k] of [["battType", "batt"], ["battCells", "batt"], ["curP", "cur"], ["curI", "cur"], ["curTf", "cur"]]) {
-  $(id).addEventListener("input", () => { drvEdited[k] = true; });
+// The forms follow the chosen board (left for both) until they're edited.
+const DRV_FORMS = {
+  batt: { ids: ["battType", "battCells"], get: d => [d.batt, d.cells || 0] },
+  lim: { ids: ["drvLim"], get: d => [d.lim] },
+  cur: { ids: ["curP", "curI", "curTf"], get: d => [d.p, d.i, d.tf === null ? null : d.tf * 1000] },
+  cog: { ids: ["cogMode"], get: d => [d.cog] },
+  mot: { ids: ["motPp", "motR", "motL", "motKv"], get: d => [d.pp, d.r, d.l === null ? null : d.l * 1000, d.kv] },
+};
+const drvEdited = {};
+for (const [k, f] of Object.entries(DRV_FORMS)) for (const id of f.ids) $(id).addEventListener("input", () => { drvEdited[k] = true; });
+const SIDES = ["Left", "Right"];
+const drvTargets = () => $("drvTarget").value === "both" ? [0, 1] : [+$("drvTarget").value];
+$("drvTarget").onchange = () => { for (const k in drvEdited) drvEdited[k] = false; if (drvNow) renderDrivers(drvNow); };
+
+let drvNow = null;      // the latest "drivers" message
+let drvBusy = "";       // a procedure is running
+let drvStop = false;    // Stop was pressed
+
+function showJob(text, pct) {
+  $("drvJobPanel").hidden = !text;
+  setText($("drvJob"), text);
+  $("drvJobBar").style.width = (pct || 0) + "%";
 }
 
 function renderDrivers(m) {
+  drvNow = m;
   m.drv.forEach((d, i) => {
     const table = $("drvInfo" + i);
     driverRows(d).forEach(([name, text], r) => {
@@ -2301,37 +2412,323 @@ function renderDrivers(m) {
     });
     table.rows[0].cells[1].className = d.link === "Running" && !(d.flags & 0x78) ? "ok-text" : d.link === "Fault" || d.flags & 0x28 ? "bad-text" : "warn-text";
   });
-  const [a, b] = m.drv;
-  setText($("drvUnsaved"), m.drv.some(d => d.cfg & 8) ? "Not saved yet" : "");
-  if (!drvEdited.batt && a.batt !== null) { $("battType").value = a.batt; $("battCells").value = a.cells || 0; }
-  if (!drvEdited.cur && a.p !== null && a.i !== null && a.tf !== null) {
-    $("curP").value = +a.p.toFixed(3); $("curI").value = Math.round(a.i); $("curTf").value = +(a.tf * 1000).toFixed(3);
+  const shown = m.drv[drvTargets()[0]];
+  for (const [k, f] of Object.entries(DRV_FORMS)) {
+    const v = f.get(shown);
+    if (!drvEdited[k] && v.every(x => x !== null)) f.ids.forEach((id, n) => { $(id).value = +v[n].toFixed(4); });
   }
-  const differ = a.batt !== null && b.batt !== null && battName(a.batt, a.cells) !== battName(b.batt, b.cells);
-  if (differ) setText($("drvUnsaved"), "The two boards have different battery settings");
+  const [a, b] = m.drv, notes = [];
+  const unsaved = m.drv.map((d, i) => d.cfg & 8 ? SIDES[i] : "").filter(Boolean);
+  if (unsaved.length) notes.push(`Changes not saved yet: ${unsaved.join(" and ").toLowerCase()} board.`);
+  if (a.batt !== null && b.batt !== null && battName(a.batt, a.cells) !== battName(b.batt, b.cells)) notes.push("The boards have different battery settings.");
+  if (a.proto && b.proto && a.fw !== b.fw) notes.push("The boards run different firmware.");
+  setText($("drvNote"), notes.join(" "));
+  setText($("cogNote"), "Cancels the bumps from the magnets pulling on the stator teeth. " +
+    (m.drv.some(d => d.proto && !(d.cog_[2] & 1)) ? "A board without a table needs Measure anti-cogging first." : "Both boards have a table."));
+
+  // Node IDs heard on the bus.
+  const heard = []; for (let n = 1; n <= 15; n++) if (m.heard & (1 << n)) heard.push(n);
+  const key = heard.join();
+  if ($("nodeFrom").dataset.key !== key) {
+    $("nodeFrom").dataset.key = key;
+    $("nodeFrom").replaceChildren(...heard.map(n => new Option(n, n)));
+  }
+  const strays = heard.filter(n => n > 2);
+  setText($("nodeNote"), "This robot drives node 1 (left) and node 2 (right)." + (strays.length ? ` Also on the bus: node ${strays.join(", ")}.` : ""));
+  if (m.upd.busy) showJob(`${SIDES[m.upd.node - 1] || "Node " + m.upd.node} board firmware: ${m.upd.text}`, m.upd.pct);
+  else if (!drvBusy) showJob("");
+  $("drvAbort").hidden = m.upd.busy;
+}
+for (let n = 1; n <= 15; n++) $("nodeTo").add(new Option(n, n));
+
+// --- one step on one board, and waiting for what it should lead to ---
+const pauseMs = (ms) => new Promise(r => setTimeout(r, ms));
+async function drvUntil(test, ms, why, onWait) {
+  const t0 = Date.now();
+  for (;;) {
+    if (drvStop) throw new Error("stopped");
+    if (drvNow && test(drvNow)) return;
+    if (!isOpen() || Date.now() - t0 > ms) throw new Error(isOpen() ? why : "connection lost");
+    if (onWait) onWait(drvNow);
+    await pauseMs(100);
+  }
+}
+const DRV_STATUS = { 1: "not known to this firmware", 2: "value out of range", 3: "no alignment to store: start the motors first",
+                     4: "no room in its flash", 5: "the motor isn't running", 6: "busy, or the motor was started since it was switched on" };
+// Sends it and waits for the board's answer; throws if it refuses.
+async function drvDo(i, msg) {
+  const before = drvNow.drv[i].op[0];
+  send({ cmd: "drv", node: i + 1, ...msg });
+  await drvUntil(m => m.drv[i].op[0] !== before, 2500, "the board didn't answer (firmware too old?)");
+  const status = drvNow.drv[i].op[2];
+  if (status) throw new Error(DRV_STATUS[status] || `refused, status ${status}`);
+}
+const drvSet = (i, param, value) => drvDo(i, { op: "set", param, value });
+const drvCmd = (i, c, a = 0) => drvDo(i, { op: "cmd", c, a });
+const CAL = 0x23, SAVE = 0x24, REVERT = 0x25, REBOOT = 0x26, COG = 0x29, MID = 0x2A, BL_START = 0x55;
+const drvBack = (i, more = () => true) => drvUntil(m => m.drv[i].link === "Idle" && m.drv[i].cfg !== null && more(m.drv[i]),
+  8000, "the board didn't come back as expected");
+async function drvRunning(i) {
+  if (drvNow.drv[i].link === "Running") return;
+  send({ cmd: "drv", op: "start" });
+  await pauseMs(500);
+  await drvUntil(m => m.drv[i].link === "Running", 20000, "the motor didn't start: " + (DRV_ERRORS[drvNow.drv[i].err] || "see Last error"));
 }
 
-const drvSend = (op, more = {}) => {
-  if (!pausedNow) { toast("Pause first", false); return false; }
-  send({ cmd: "drv", op, ...more });
-  return true;
+// Runs a procedure on the chosen boards, one after the other.
+async function drvJob(title, fn, boards = drvTargets()) {
+  if (drvBusy || !drvNow) return;
+  if (!pausedNow) { toast("Pause first", false); return; }
+  drvBusy = title; drvStop = false;
+  let side = "";
+  try {
+    for (const i of boards) {
+      side = boards.length === 1 && i === null ? "" : SIDES[i] + " board: ";
+      if (i !== null && drvNow.drv[i].link === "Offline") throw new Error("not answering");
+      showJob(side + title);
+      await fn(i, (text, pct) => showJob(`${side}${title}: ${text}`, pct));
+    }
+    toast(title + ": done"); log(title + ": done");
+  } catch (e) {
+    toast(`${side}${e.message}`, false); log(`${title}: ${side}${e.message}`);
+    setText($("drvResult"), `${side}${title}: ${e.message}`);
+  }
+  drvBusy = "";
+  showJob("");
+}
+$("drvAbort").onclick = () => { drvStop = true; send({ cmd: "drv", op: "abort" }); };
+
+// --- settings ---
+const inputOk = (...ids) => ids.every(id => $(id).value !== "" && $(id).checkValidity()) || (toast("Check the numbers", false), false);
+const DRV_SET = {
+  batt: async (i) => {
+    const type = +$("battType").value;
+    await drvSet(i, 0x24, type <= 2 ? +$("battCells").value : 0); await drvSet(i, 0x25, type);
+  },
+  lim: (i) => drvSet(i, 0x2A, +$("drvLim").value),
+  cur: async (i) => {
+    await drvSet(i, 0x20, +$("curP").value); await drvSet(i, 0x21, +$("curI").value); await drvSet(i, 0x22, +$("curTf").value / 1000);
+  },
+  cog: (i) => drvSet(i, 0x23, +$("cogMode").value),
+  mot: async (i) => {
+    await drvSet(i, 0x26, +$("motPp").value); await drvSet(i, 0x27, +$("motR").value);
+    await drvSet(i, 0x28, +$("motL").value / 1000); await drvSet(i, 0x29, +$("motKv").value);
+  },
 };
-$("battApply").onclick = () => {
-  const type = +$("battType").value, cells = type <= 2 ? +$("battCells").value : 0;
-  if (type <= 2 && cells < 2) { toast("Choose the number of cells", false); return; }
-  if (drvSend("battery", { type, cells })) drvEdited.batt = false;
-};
-$("curApply").onclick = () => {
-  const p = +$("curP").value, i = +$("curI").value, tf = +$("curTf").value / 1000;
-  if (drvSend("loop", { p, i, tf })) drvEdited.cur = false;
-};
-$("drvRevert").onclick = () => { if (drvSend("revert")) drvEdited.batt = drvEdited.cur = false; };
+document.querySelectorAll("[data-set]").forEach(b => { b.onclick = async () => {
+  const k = b.dataset.set;
+  if (!inputOk(...DRV_FORMS[k].ids)) return;
+  if (k === "batt" && +$("battType").value <= 2 && +$("battCells").value < 2) { toast("Choose the number of cells", false); return; }
+  await drvJob("Setting", DRV_SET[k]);
+  drvEdited[k] = false;
+}; });
 $("drvSave").onclick = async () => {
-  if (await ask("Both boards stop their motors, save and restart. Lay the robot down first.", "Save & restart")) drvSend("save");
+  if (await ask("The motor stops and the board restarts. Lay the robot down first.", "Save & restart")) drvJob("Saving", async (i) => { await drvCmd(i, SAVE); await drvBack(i); });
 };
 $("drvReboot").onclick = async () => {
-  if (await ask("Both boards stop their motors and restart. Changes that aren't saved are lost.", "Restart")) drvSend("reboot");
+  if (await ask("The motor stops and the board restarts. Changes that aren't saved are lost.", "Restart")) drvJob("Restarting", async (i) => { await drvCmd(i, REBOOT); await drvBack(i); });
 };
+$("drvRevert").onclick = () => { for (const k in drvEdited) drvEdited[k] = false; drvJob("Going back to the saved settings", (i) => drvCmd(i, REVERT)); };
+$("drvRefresh").onclick = () => { for (const k in drvEdited) drvEdited[k] = false; send({ cmd: "drv", op: "refresh" }); };
+$("drvReport").onclick = () => {
+  if (!drvNow) return;
+  const text = drvNow.drv.map((d, i) => `${SIDES[i]} driver\n` + driverRows(d).map(r => `  ${r[0]}: ${r[1]}`).join("\n")).join("\n\n");
+  const area = el("textarea"); area.value = text; document.body.append(area); area.select();
+  let ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+  area.remove(); toast(ok ? "Copied" : "Copying isn't allowed here", ok);
+};
+
+// --- measurements ---
+const MID_STEPS = ["starting", "resistance", "inductance", "pole pairs", "Kv"];
+const MID_WHY = ["", "the motor was started before: restart the board", "the motor stage didn't start, or the battery is low", "no current: is the motor connected?",
+  "readings don't agree", "the sensor saw no movement: is the wheel blocked?", "the motor didn't follow evenly: is the wheel free?",
+  "it didn't reach the test speed", "too much current", "stopped"];
+const COG_WHY = ["", "the motor stopped", "a motor current arrived", "the wheel didn't follow: is it blocked?", "stopped", "some angles were missed", "there is no table to refine"];
+
+$("midBtn").onclick = async () => {
+  const lost = drvTargets().some(i => drvNow && drvNow.drv[i].cfg & 8) ? " Changes that aren't saved are lost." : "";
+  if (!await ask("The board restarts, then drives the motor for about 20 s with up to 1 A and 25 rad/s. Lift the robot so the wheel turns freely." + lost, "Identify")) return;
+  drvJob("Identify motor", async (i, show) => {
+    await drvCmd(i, REBOOT); await drvBack(i);
+    await drvCmd(i, MID, 1);
+    await drvUntil(m => m.drv[i].mid[0] >= 5, 60000, "no result after 60 s", m => show(MID_STEPS[m.drv[i].mid[0]] || "", m.drv[i].mid[1]));
+    if (drvNow.drv[i].mid[0] !== 5) throw new Error(MID_WHY[drvNow.drv[i].mid[1]] || "failed");
+    send({ cmd: "drv", op: "refresh" });
+    await pauseMs(3500);
+    const d = drvNow.drv[i], text = `${d.pp} pole pairs, ${fixed(d.r, 2, "Ω")}, ${fixed(d.l === null ? null : d.l * 1000, 2, "mH")}, ${fixed(d.kv, 0, "rpm/V")}. Current loop P ${fixed(d.p, 2, "")}, I ${fixed(d.i, 0, "")}.`;
+    setText($("drvResult"), `${SIDES[i]} motor: ${text}`);
+    if (await ask(`${SIDES[i]} motor: ${text} Keep these?` + (d.cfg & 2 ? "" : " The stored alignment was cleared: align the sensor afterwards."), "Save")) { await drvCmd(i, SAVE); await drvBack(i); }
+    else await drvCmd(i, REVERT);
+  });
+};
+
+$("alignBtn").onclick = async () => {
+  if (!await ask("The stored alignment is cleared, the motor is started (the wheel turns a little), and the new alignment is saved. The board restarts twice. Lift the robot so the wheels turn freely.", "Align")) return;
+  drvJob("Align sensor", async (i, show) => {
+    show("clearing", 10); await drvCmd(i, CAL, 2); await drvCmd(i, SAVE); await drvBack(i, d => !(d.cfg & 2));
+    show("aligning", 40); await drvRunning(i);
+    show("saving", 80); await drvCmd(i, CAL, 1); await drvCmd(i, SAVE); await drvBack(i, d => d.cfg & 2);
+    setText($("drvResult"), `${SIDES[i]} board: new alignment saved. Press Start motors to go on.`);
+  });
+};
+$("alStore").onclick = () => drvJob("Storing the alignment", async (i) => { await drvCmd(i, CAL, 1); await drvCmd(i, SAVE); await drvBack(i); });
+$("alClear").onclick = async () => {
+  if (await ask("Without a stored alignment the wheel turns at each start, until a new one is stored.", "Clear")) drvJob("Clearing the alignment", async (i) => { await drvCmd(i, CAL, 2); await drvCmd(i, SAVE); await drvBack(i); });
+};
+
+async function cogMeasure(op) {
+  if (!await ask("The wheel turns slowly one turn each way, about 1 minute for each board. Lift the robot so the wheel turns freely, and don't touch it.", "Measure")) return;
+  drvJob("Anti-cogging", async (i, show) => {
+    show("starting the motor", 0); await drvRunning(i);
+    await drvCmd(i, COG, op);
+    await drvUntil(m => m.drv[i].cog_[0] >= 4, 150000, "no result after 150 s", m => show("measuring", m.drv[i].cog_[1]));
+    if (drvNow.drv[i].cog_[0] !== 4) throw new Error(COG_WHY[drvNow.drv[i].cog_[1]] || "failed");
+    await pauseMs(3000);  // the result is read with the next refresh
+    const c = drvNow.drv[i].cog_, text = `bumps ${c[3] * 4} mA, agreement ${c[6]} %, coverage ${c[5]} %, largest position error ${(c[7] / 10).toFixed(1)} mrad`;
+    setText($("drvResult"), `${SIDES[i]} board: ${text}.`);
+    if (await ask(`${SIDES[i]} board: ${text}. Above 85 % agreement is good; over 5 mrad, run Refine once. Switch it on and save?`, "Save")) {
+      await drvSet(i, 0x23, 1); await drvCmd(i, SAVE); await drvBack(i);
+    }
+  });
+}
+$("cogCal").onclick = () => cogMeasure(1);
+$("cogRefine").onclick = () => cogMeasure(2);
+$("cogClear").onclick = async () => { if (await ask("Forget the measured table? Revert brings it back until you save.", "Clear")) drvJob("Clearing the table", (i) => drvCmd(i, COG, 4)); };
+
+// --- motor test: through the robot's safety gate, 0 A within 2 s without a repeat ---
+let testTimer = null;
+const testAmps = () => Math.max(0, Math.min(0.5, +$("testAmps").value || 0));
+function testHold(sign) {
+  if (!pausedNow || drvBusy) { toast(drvBusy ? "Wait for " + drvBusy : "Pause first", false); return; }
+  if (drvTargets().some(i => !drvNow || drvNow.drv[i].link !== "Running")) { toast("Press Start motors first", false); return; }
+  const on = drvTargets(), a = sign * testAmps();
+  const go = () => send({ cmd: "drv", op: "test", l: on.includes(0) ? a : 0, r: on.includes(1) ? a : 0 });
+  clearInterval(testTimer); go(); testTimer = setInterval(go, 400);
+}
+function testRelease() { if (testTimer) { clearInterval(testTimer); testTimer = null; send({ cmd: "drv", op: "test", l: 0, r: 0 }); } }
+for (const [id, sign] of [["testFwd", 1], ["testBack", -1]]) {
+  const b = $(id);
+  b.addEventListener("pointerdown", (e) => { b.setPointerCapture(e.pointerId); testHold(sign); });
+  for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(n, testRelease);
+  b.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+window.addEventListener("blur", testRelease);
+$("testAuto").onclick = async () => {
+  if (!await ask(`Each wheel turns both ways with ${testAmps().toFixed(2)} A. Prop the robot upright with the wheels off the ground.`, "Run")) return;
+  const found = [];
+  await drvJob("Motor check", async (i, show) => {
+    await drvRunning(i);
+    for (const s of [1, -1]) {
+      show(s > 0 ? "forwards" : "back", s > 0 ? 25 : 75);
+      let w = 0;
+      for (let k = 0; k < 5; k++) {
+        if (drvStop) throw new Error("stopped");
+        const a = s * testAmps();
+        send({ cmd: "drv", op: "test", l: i === 0 ? a : 0, r: i === 1 ? a : 0 });
+        await pauseMs(300);
+        w = drvNow.drv[i].w || 0;
+      }
+      send({ cmd: "drv", op: "test", l: 0, r: 0 });
+      await pauseMs(1500);
+      found.push(`${SIDES[i]} ${s > 0 ? "forwards" : "back"}: ${w.toFixed(0)} rad/s ${s * w > 2 ? "ok" : Math.abs(w) <= 2 ? "DIDN'T TURN (lying down, or blocked?)" : "WRONG WAY"}`);
+      setText($("drvResult"), found.join(" · "));
+    }
+  }, [0, 1]);
+  send({ cmd: "drv", op: "test", l: 0, r: 0 });
+};
+
+// --- side, direction, node ID ---
+const sendTo = (node, msg) => send({ cmd: "drv", node, ...msg });
+$("drvSwap").onclick = async () => {
+  if (!await ask("The left board becomes the right one and the other way round. Both restart. Do this only if the wheels answer to the wrong side.", "Swap")) return;
+  drvJob("Swap left and right", async () => {
+    if (drvNow.drv.some(d => d.link === "Offline")) throw new Error("both boards must be answering");
+    const sn = drvNow.drv.map(d => d.sn);
+    await drvSet(0, 1, 2); await drvSet(1, 1, 1);
+    sendTo(1, { op: "cmd", c: SAVE, a: 0 }); sendTo(2, { op: "cmd", c: SAVE, a: 0 });  // together: never two with one ID for long
+    await drvUntil(m => m.drv[0].sn === sn[1] && m.drv[1].sn === sn[0], 12000, "the boards didn't come back swapped");
+  }, [null]);
+};
+$("drvInvert").onclick = async () => {
+  const t = drvTargets();
+  if (t.length !== 1) { toast("Choose the left or right board under Settings", false); return; }
+  const inverted = drvNow && drvNow.drv[t[0]].cfg & 1;
+  if (!await ask(`Reverse the ${SIDES[t[0]].toLowerCase()} wheel? If it was right before, the robot will drive itself over. The board restarts.`, "Reverse", true)) return;
+  drvJob("Reverse direction", async (i) => { await drvSet(i, 2, inverted ? 0 : 1); await drvCmd(i, SAVE); await drvBack(i, d => !!(d.cfg & 1) !== !!inverted); });
+};
+$("nodeSet").onclick = async () => {
+  const from = +$("nodeFrom").value, to = +$("nodeTo").value;
+  if (!from || from === to) return;
+  if (drvNow.heard & (1 << to)) { toast(`Node ${to} is taken by another board`, false); return; }
+  if (!await ask(`Change the board at node ${from} to node ${to}? It restarts.` + (from <= 2 && to > 2 ? " The robot then no longer finds this wheel." : ""), "Change", from <= 2)) return;
+  drvJob("Change node ID", async () => {
+    sendTo(from, { op: "set", param: 1, value: to }); await pauseMs(300);
+    sendTo(from, { op: "cmd", c: SAVE, a: 0 });
+    await drvUntil(m => m.heard & (1 << to), 8000, "the board didn't come back with the new ID");
+  }, [null]);
+};
+
+// --- this robot's own firmware (Info tab) ---
+let otaDone = false;  // updated: the robot restarts, and its next hello reloads this page
+$("otaBtn").onclick = async () => {
+  const file = $("otaFile").files[0];
+  if (!file) { toast("Choose firmware.bin first", false); return; }
+  const bytes = new Uint8Array(await file.arrayBuffer()), h = new DataView(bytes.buffer);
+  const isApp = bytes.length > 65536 && bytes[0] === 0xE9 && h.getUint16(12, true) === 0x20 && h.getUint32(32, true) === 0xABCD5432;
+  if (!isApp) { toast("Not an app image: use firmware.bin, not firmware.factory.bin", false); return; }
+  const found = new TextDecoder("latin1").decode(bytes).match(/@SBR-MK2-FW:([0-9.]+)@/);
+  if (!found) { toast("Not firmware for this robot", false); return; }
+  if (!await ask(`Update this robot from ${fwVersion} to ${found[1]}? It restarts. Lay it down and keep the power on.`, "Update")) return;
+  if (!pausedNow) { toast("Pause first", false); return; }
+  if (drvBusy) { toast("Wait for " + drvBusy, false); return; }
+  $("otaBtn").disabled = true; $("otaGauge").hidden = false;
+  const x = new XMLHttpRequest();
+  const end = (text, ok) => { setText($("otaNote"), text); toast(text, ok); log("Firmware: " + text); $("otaBtn").disabled = false; $("otaGauge").hidden = true; };
+  x.upload.onprogress = (e) => { const p = Math.round(100 * e.loaded / e.total); $("otaBar").style.width = p + "%"; setText($("otaNote"), `Sending: ${p} %`); };
+  x.onload = () => {
+    if (x.status !== 200) { end("Not updated: " + x.responseText, false); return; }
+    otaDone = true;
+    end(`Version ${found[1]} is in. The robot is restarting: this page reloads by itself. If the phone left the robot's Wi-Fi, join it again.`, true);
+  };
+  x.onerror = () => { end("Not updated: the connection was lost, or the robot refused the file. The old firmware still runs.", false); };
+  x.open("POST", "/firmware");
+  x.send(file);
+};
+
+// --- firmware ---
+$("fwBtn").onclick = async () => {
+  const file = $("fwFile").files[0], boards = drvTargets();
+  if (!file) { toast("Choose the image file first", false); return; }
+  if (drvBusy || !drvNow) return;
+  const h = new DataView(await file.arrayBuffer());
+  if (h.byteLength < 256 || h.getUint32(0x1C, true) !== 0x50414253 || h.getUint32(0x20, true) !== h.byteLength) {
+    toast("Not an update image: use <board>-<version>.bin, not firmware.bin or the -full one", false); return;
+  }
+  const version = [0x29, 0x2A, 0x2B].map(o => h.getUint8(o)).join(".");
+  for (const i of boards) {
+    const d = drvNow.drv[i];
+    if (d.board && d.board !== h.getUint8(0x28)) { toast(`This image is for another kind of board than the ${SIDES[i].toLowerCase()} one`, false); return; }
+    if (d.proto && !d.bl) { toast(`The ${SIDES[i].toLowerCase()} board has no CAN bootloader: update it once over USB`, false); return; }
+  }
+  if (!await ask(`Put firmware ${version} on the ${boards.length > 1 ? "left and right boards" : SIDES[boards[0]].toLowerCase() + " board"}? The motors stop. Keep the power on and this page open.`, "Update")) return;
+  if (!pausedNow) { toast("Pause first", false); return; }
+  drvBusy = "Driver firmware"; drvStop = false;
+  let result = "";
+  for (const i of boards) {
+    try {
+      const r = await fetch(`/driver-firmware?node=${i + 1}`, { method: "POST", body: file });
+      if (!r.ok) throw new Error(await r.text());
+      await drvUntil(m => m.upd.node === i + 1 && m.upd.busy, 3000, "it didn't start").catch(() => {});
+      await drvUntil(m => m.upd.node === i + 1 && !m.upd.busy, 120000, "no result after 2 min");
+      result += `${SIDES[i]}: ${drvNow.upd.text}. `;
+      if (!drvNow.upd.ok) break;
+    } catch (e) { result += `${SIDES[i]}: ${e.message}. `; break; }
+  }
+  drvBusy = "";
+  setText($("fwNote"), result + "If one stopped halfway it waits in its bootloader: just update it again.");
+  log("Driver firmware: " + result);
+};
+$("fwLeave").onclick = () => { for (const i of drvTargets()) sendTo(i + 1, { op: "cmd", c: BL_START, a: 0 }); };
 
 $("gpPairBtn").onclick = () => send({ cmd: "gpPair" });
 
@@ -2344,6 +2741,7 @@ const handlers = {
     setText($("iPass"), m.apPassword);
     fwVersion = m.fw || "";
     buildDate = m.build || "";
+    if (otaDone) { location.reload(); return; }
     $("buildInfo").textContent = `${m.fw} (${m.build})`;
   },
   log(m) { deviceLog(m.boot, m.lines); },

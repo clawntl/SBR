@@ -26,6 +26,8 @@ constexpr int kLoopWaitMs       = 20;
 ACAN_ESP32FD can0;
 
 QueueHandle_t gCommands = nullptr;
+QueueHandle_t gTap      = nullptr;
+volatile uint8_t gTapNode = 0;
 
 volatile bool gUp     = false;
 volatile bool gPaused = false;  // loopback test running: control task keeps off
@@ -135,6 +137,7 @@ bool waitFrame(CANMessage &m)
 bool CanBus::begin()
 {
     if (gCommands == nullptr) gCommands = xQueueCreate(16, sizeof(CanFrame));
+    if (gTap == nullptr) gTap = xQueueCreate(16, sizeof(CanFrame));
     const bool ok = startBus(ACAN_ESP32FD_Settings::NORMAL);
     printBeginLine();
     if (!ok) Serial.println("CAN: not running; motor use is blocked");
@@ -153,6 +156,11 @@ bool CanBus::receive(CanFrame &f)
         f.len = m.len;
         memcpy(f.data, m.data, 8);
         ++gCount.rx;
+        // Replies only, not the velocity and status stream.
+        if (gTapNode != 0 && f.id == Minifoc::kIdTelemetryBase + gTapNode && f.len > 0 &&
+            f.data[0] != Minifoc::kVelocity && f.data[0] != Minifoc::kStatus) {
+            xQueueSend(gTap, &f, 0);
+        }
         return true;
     }
     return false;
@@ -183,6 +191,19 @@ bool CanBus::queueCommand(const CanFrame &f)
 {
     return gCommands != nullptr && xQueueSend(gCommands, &f, pdMS_TO_TICKS(20)) == pdTRUE;
 }
+
+bool CanBus::tryQueueCommand(const CanFrame &f)
+{
+    return gCommands != nullptr && xQueueSend(gCommands, &f, 0) == pdTRUE;
+}
+
+void CanBus::tap(uint8_t node)
+{
+    if (gTap != nullptr) xQueueReset(gTap);
+    gTapNode = gTap != nullptr ? node : 0;
+}
+
+bool CanBus::tapped(CanFrame &f) { return gTap != nullptr && xQueueReceive(gTap, &f, 0) == pdTRUE; }
 
 bool CanBus::isBusOff() { return gUp && !gPaused && can0.isBusOff(); }
 

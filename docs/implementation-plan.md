@@ -189,13 +189,13 @@ Controller → driver commands used, on `0x020 + n`:
 - `[0x10]` Start FOC. Blocks the driver (no status frames) about 3 s on a MiniFOC Mk2 with a stored alignment, up to about 7 s without (sensor alignment), then it replies. The start timeout is 10 s (§4.3).
 - `[0x20]` GET_INFO.
 - `[0x21][1]` GET_CONFIG, `[0x28][param]` GET_PARAM: read once when a driver comes online (loop rate and config flags every 2 s unless `Active`), for the page's Drivers tab and the battery display (`can/DriverConfig.h`). The battery type and cell count (`0x25`, `0x24`) decide how the voltage is shown.
-- From the Drivers tab only, with the motors off (user, 2026-12-12): SET_PARAM battery type and cells, current loop P/I/filter; SAVE, REVERT, REBOOT.
+- From the page's Drivers tab, only with the motors off: everything CAN Bench's Settings and Firmware windows do (user, 2026-12-12). SET_PARAM (all but the velocity interval, which balancing needs at 1 ms), CALIBRATION `0x23`, SAVE, REVERT, REBOOT, COGGING `0x29`, MOTOR_ID `0x2A`, node IDs, and the firmware update over CAN (`lib/BldcCanUpdater`, vendored from BLDC-Driver; image uploaded from the page).
 - `[0x27][page]` GET_BOARD_INFO.
 - `[0x22][0x10][f32 ms]` SET_PARAM velocity interval. Runtime only: re-send after every driver reset.
 
-**Never send** SAVE (`0x24`), REBOOT (`0x26`) or node/invert changes while balancing; both stop the motor. Other driver configuration is done with CAN Bench, not from this firmware, unless the user asks.
+**Never send** SAVE (`0x24`), REBOOT (`0x26`) or node/invert changes while balancing; both stop the motor.
 
-**Anti-cogging** (`CMD_COGGING` `0x29`, `PARAM_COG_COMP`, protocol 7) is configured and calibrated with CAN Bench only; this firmware never sends them. A calibration aborts if a current command above 50 mA arrives, so calibrate with the controller off the bus or in `Disabled` (it sends 0 A).
+**Measurements a driver runs by itself** (anti-cogging, motor identification) turn the motor outside the safety gate, with the driver's own limits. While one runs (`DriverConfig::measuring()`), the gate stays closed (0 A), and `balance`, `cur` and test currents are refused; a current above 50 mA would abort an anti-cogging calibration. `stop`, Pause and the BOOT button abort it.
 
 Full reference: [can-protocol.md](https://github.com/clawntl/BLDC-Driver/blob/main/docs/can-protocol.md).
 
@@ -617,7 +617,7 @@ USB alone gives the 5V pin only about 4.6–4.7 V (VBUS through a Schottky), onl
 
 These exist in EBS-SBR. Don't implement them without a yes:
 
-- Wi-Fi access point and web page, OTA
+- Wi-Fi access point and web page, OTA (both added at the user's request, 2026-12-12; OTA: `app/Ota.cpp`, `POST /firmware` with `firmware.bin`, only with the motors off; the bootloader goes back to the old firmware if the new one doesn't run for 10 s)
 - BLE Xbox controller (note: NimBLE-Arduino 2.5.2 doesn't build on IDF 6.1)
 - OLED display
 - CAN modules protocol (`0x200 + m` drive requests, `0x180`/`0x181` robot state)

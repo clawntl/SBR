@@ -232,12 +232,33 @@ void test_driver_settings()
     TEST_ASSERT_TRUE(l.cfg.knows(DriverConfig::Flags));
     TEST_ASSERT_EQUAL_HEX8(DriverConfig::kCfgAligned | DriverConfig::kCfgUnsaved, l.cfg.flags);
 
+    // Measuring by itself: the robot must not balance meanwhile.
+    const uint8_t cog[] = {0x29, 1, 0, 2, 35, 1, 12, 13};
+    l.onFrame(cog, 8, 1);
+    TEST_ASSERT_TRUE(l.cfg.measuring());
+    TEST_ASSERT_EQUAL_UINT8(35, l.cfg.cogProgress);
+    const uint8_t cogDone[] = {0x29, 0, 0, 4, 100, 1, 12, 13};
+    l.onFrame(cogDone, 8, 1);
+    TEST_ASSERT_FALSE(l.cfg.measuring());
+    const uint8_t mid[] = {0x2A, 1, 0, 1, 0};
+    l.onFrame(mid, 5, 1);
+    TEST_ASSERT_TRUE(l.cfg.measuring());
+
     // Saved: it restarts, so everything is read again.
     const uint8_t saved[] = {0x24, 0};
     l.onFrame(saved, 2, 1);
     TEST_ASSERT_TRUE(l.state == LinkState::Offline);
     TEST_ASSERT_EQUAL_UINT32(0, l.cfg.have);
-    TEST_ASSERT_EQUAL_UINT8(2, l.cfg.opCount);
+    TEST_ASSERT_EQUAL_UINT8(4, l.cfg.opCount);
+    TEST_ASSERT_FALSE(l.cfg.measuring());
+
+    // Waiting in its bootloader, then gone.
+    const uint8_t boot[] = {0x03, 4, 0, 0, 0};
+    l.onFrame(boot, 5, 10);
+    l.poll(20);
+    TEST_ASSERT_TRUE(l.inBootloader());
+    l.poll(1000);
+    TEST_ASSERT_FALSE(l.inBootloader());
 }
 
 int main()

@@ -99,6 +99,7 @@ struct State {
     uint32_t testMs     = 0;
     uint32_t noImuCycles = 0;
     Balance balance;
+    uint32_t heardMs[16] = {};
     GyroZero gyroZero;
     float stillS = 0.0f;  // s at rest, for the turn-rate bias
     float driveFwd = 0.0f, driveLeft = 0.0f;
@@ -285,11 +286,18 @@ void drainCan(State &s)
     const uint32_t now = nowMs();
     CanFrame f;
     while (CanBus::receive(f)) {
+        const int node = f.id - Minifoc::kIdTelemetryBase;
+        if (node >= 1 && node <= 15 && f.len > 0 && f.data[0] == Minifoc::kStatus) s.heardMs[node] = now | 1;
         for (DriverLink &l : s.snap.link) {
             if (f.id == Minifoc::kIdTelemetryBase + l.node) l.onFrame(f.data, f.len, now);
         }
     }
     for (DriverLink &l : s.snap.link) l.poll(now);
+    uint16_t heard = 0;
+    for (int n = 1; n <= 15; ++n) {
+        if (s.heardMs[n] != 0 && now - s.heardMs[n] < 500) heard |= 1u << n;
+    }
+    s.snap.heard = heard;
 }
 
 // Wheel angle and speed relative to the world (spec §6.2), and the ground
@@ -349,6 +357,10 @@ void updateGyroZero(State &s)
     z.bias[0] = stored.x; z.bias[1] = stored.y; z.bias[2] = stored.z;
 }
 
+// A driver is measuring its motor: it turns it by itself, and any current of
+// ours would spoil that.
+bool measuring(const ControlTask::Snapshot &sn) { return sn.link[0].cfg.measuring() || sn.link[1].cfg.measuring(); }
+
 // The only place a current frame is built (spec §7.7). One per cycle, 0 A
 // included, so the drivers never time out.
 void sendCurrents(State &s)
@@ -368,8 +380,8 @@ void sendCurrents(State &s)
     const float dt         = s.pairsThisDrain > 0 ? s.pairsThisDrain * sn.est.dt : s.nominalDt;
 
     SafetyGate::Input in;
-    in.leftRunning      = sn.link[0].state == LinkState::Running;
-    in.rightRunning     = sn.link[1].state == LinkState::Running;
+    in.leftRunning      = sn.link[0].state == LinkState::Running && !measuring(sn);
+    in.rightRunning     = sn.link[1].state == LinkState::Running && !measuring(sn);
     in.cyclesWithoutImu = s.noImuCycles;
     in.poseValid        = sn.est.poseValid;
     in.ringMode         = sn.est.ringMode;
@@ -515,7 +527,7 @@ void handleRequests(State &s)
                 }
                 break;
             case ReqKind::Balance:
-                if (s.snap.state != RunState::Active && s.snap.state != RunState::Test) {
+                if (s.snap.state != RunState::Active && s.snap.state != RunState::Test && !measuring(s.snap)) {
                     s.snap.state = RunState::Waiting;
                 }
                 break;
@@ -531,13 +543,13 @@ void handleRequests(State &s)
                 s.snap.gyroZero.state = GyroZeroState::Busy;
                 break;
             case ReqKind::RefreshDrivers:
-                for (DriverLink &l : s.snap.link) l.cfg.refreshLive();
+                for (DriverLink &l : s.snap.link) r.arg ? l.cfg.refreshAll() : l.cfg.refreshLive();
                 break;
             case ReqKind::SetParam:
                 s.snap.params.set(static_cast<int>(r.arg), r.left);
                 break;
             case ReqKind::TestCurrent:
-                if (s.snap.state != RunState::Disabled && s.snap.state != RunState::Test) break;
+                if ((s.snap.state != RunState::Disabled && s.snap.state != RunState::Test) || measuring(s.snap)) break;
                 s.testL  = fminf(fmaxf(r.left, -kTestCurrentMaxA), kTestCurrentMaxA);
                 s.testR  = fminf(fmaxf(r.right, -kTestCurrentMaxA), kTestCurrentMaxA);
                 s.testMs = nowMs();
@@ -718,9 +730,20 @@ bool ControlTask::setParam(int index, float value)
     return index >= 0 && index < P_COUNT && send({ReqKind::SetParam, static_cast<uint32_t>(index), 0, value});
 }
 
-void ControlTask::stop() { gStop = true; }
+void ControlTask::stop()
+{
+    gStop = true;
+    Snapshot s;
+    if (!read(s)) return;
+    for (const DriverLink &l : s.link) {
+        if (!l.cfg.measuring()) continue;
+        const bool motorId = l.cfg.midStep >= 1 && l.cfg.midStep <= 4;
+        CanBus::queueCommand(motorId ? Minifoc::command(l.node, Minifoc::kMotorId, 2)
+                                     : Minifoc::command(l.node, Minifoc::kCogging, 3));
+    }
+}
 
-bool ControlTask::refreshDrivers() { return send({ReqKind::RefreshDrivers, 0, 0}); }
+bool ControlTask::refreshDrivers(bool all) { return send({ReqKind::RefreshDrivers, all ? 1u : 0u, 0}); }
 bool ControlTask::zeroGyro() { return send({ReqKind::GyroZero, 0, 0}); }
 
 bool ControlTask::resetTiming() { return send({ReqKind::ResetTiming, 0, 0}); }

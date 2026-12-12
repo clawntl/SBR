@@ -15,7 +15,8 @@ struct DriverConfig {
     static constexpr uint8_t kParamId[ParamCount] = {0x24, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2A,
                                                      0x20, 0x21, 0x22, 0x23, 0x30};
     // Items to read: the parameters, then these.
-    enum Item : uint8_t { Flags = ParamCount, Board, Name1, Name5 = Name1 + 4, Serial1, Serial2, ItemCount };
+    enum Item : uint8_t { Flags = ParamCount, Board, Name1, Name5 = Name1 + 4, Serial1, Serial2,
+                          Cogging, CogResult, MotorId, ItemCount };
 
     uint32_t have = 0;               // bit per item: answered, no need to ask
     uint32_t known = 0;              // answered at some time since it came online
@@ -25,6 +26,13 @@ struct DriverConfig {
     uint8_t hwRev = 0, boardId = 0;
     char name[31] = {};
     uint8_t serial[12] = {};
+    // Anti-cogging: state (1-3 measuring, 4 done, 5 failed), progress or
+    // reason, flags, table peak-to-peak (4 mA units), friction (2 mA units).
+    uint8_t cogState = 0, cogProgress = 0, cogFlags = 0, cogPeak = 0, cogFriction = 0;
+    // Its last measurement: coverage %, agreement %, position error (0.1 mrad).
+    uint8_t cogCoverage = 0, cogAgreement = 0, cogError = 0;
+    // Motor identification: step (1-4 measuring, 5 done, 6 failed), progress or reason.
+    uint8_t midStep = 0, midProgress = 0;
     uint8_t opCount = 0, op = 0, opStatus = 0;           // last reply to a change, save or revert
 
     static constexpr uint8_t kCfgInvert = 1, kCfgAligned = 2, kCfgUnsaved = 8;
@@ -34,12 +42,19 @@ struct DriverConfig {
     void clear()
     {
         have = known = 0;
+        cogState = midStep = 0;
         for (float &p : param) p = NAN;
     }
     bool has(uint8_t item) const { return have & (1u << item); }
     bool knows(uint8_t item) const { return known & (1u << item); }
-    // Reads these again (they change while it runs).
-    void refreshLive() { have &= ~((1u << LoopHz) | (1u << Flags)); }
+    // Reads these again (they change while it runs), or everything.
+    void refreshLive()
+    {
+        have &= ~((1u << LoopHz) | (1u << Flags) | (1u << Cogging) | (1u << CogResult) | (1u << MotorId));
+    }
+    void refreshAll() { have = 0; }
+    // The board is turning the motor by itself: no balancing meanwhile.
+    bool measuring() const { return (cogState >= 1 && cogState <= 3) || (midStep >= 1 && midStep <= 4); }
 
     static CanFrame request(uint8_t node, uint8_t item)
     {
@@ -48,6 +63,9 @@ struct DriverConfig {
         uint8_t cmd  = kGetBoardInfo;
         if (item < ParamCount) { cmd = kGetParam; arg = kParamId[item]; }
         else if (item == Flags) { cmd = kGetConfig; arg = 1; }
+        else if (item == Cogging) { cmd = kCogging; arg = 0; }
+        else if (item == CogResult) { cmd = kCogging; arg = 5; }
+        else if (item == MotorId) { cmd = kMotorId; arg = 0; }
         else arg = item - Board;  // pages 0-7 in order
         CanFrame f = command(node, cmd);
         f.len      = 2;
@@ -62,10 +80,10 @@ struct DriverConfig {
             case kGetParam:
             case kSetParam:
                 if (len < 7) return;
+                if (d[0] == kSetParam && d[1] != kParamVelocityIntervalMs) reply(d[0], d[2]);
                 for (uint8_t i = 0; i < ParamCount; ++i) {
                     if (kParamId[i] != d[1]) continue;
                     const float v = getF32(&d[3]);
-                    if (d[0] == kSetParam) reply(d[0], d[2]);
                     // A refused change answers with the value still in use.
                     if (d[0] == kSetParam || d[2] == 0) param[i] = v;
                     got(i);
@@ -82,6 +100,36 @@ struct DriverConfig {
             case kSave:
             case kReboot:
                 if (len >= 2) reply(d[0], d[1]);
+                break;
+            case kCalibration:
+                if (len >= 3) reply(d[0], d[2]);
+                break;
+            case kCogging:
+                if (len < 8) return;
+                if (d[1] == 5) {
+                    if (d[2] == 0) {
+                        cogCoverage  = d[3];
+                        cogAgreement = d[4];
+                        cogError     = d[5];
+                    }
+                    got(CogResult);
+                    return;
+                }
+                if (d[1] > 4) return;
+                cogState    = d[3];
+                cogProgress = d[4];
+                cogFlags    = d[5];
+                cogPeak     = d[6];
+                cogFriction = d[7];
+                got(Cogging);
+                if (d[1] != 0) reply(d[0], d[2]);
+                break;
+            case kMotorId:
+                if (len < 5) return;
+                midStep     = d[3];
+                midProgress = d[4];
+                got(MotorId);
+                if (d[1] != 0) reply(d[0], d[2]);
                 break;
             case kRevert:
                 if (len < 2) return;

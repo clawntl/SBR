@@ -5,6 +5,7 @@
 #include <freertos/task.h>
 #include <string.h>
 
+#include "app/DriverUpdate.h"
 #include "can/CanBus.h"
 #include "control/ControlTask.h"
 
@@ -14,6 +15,7 @@ constexpr uint32_t kPeriodMs = 20;
 constexpr uint32_t kRetryMs  = 500;
 constexpr uint32_t kReadMs   = 60;    // between two settings read from a driver
 constexpr uint32_t kLiveMs   = 2000;  // the settings that change, while not balancing
+constexpr uint32_t kMeasureMs = 500;  // the same while a driver measures its motor
 
 struct Node {
     LinkState state     = LinkState::Offline;
@@ -39,9 +41,9 @@ void readConfig(const DriverLink &l, Node &n, uint32_t now)
         CanBus::queueCommand(DriverConfig::request(l.node, n.item));
         return;
     }
-    if (now - n.liveMs < kLiveMs) return;
+    if (now - n.liveMs < (l.cfg.measuring() ? kMeasureMs : kLiveMs)) return;
     n.liveMs = now;
-    ControlTask::refreshDrivers();
+    ControlTask::refreshDrivers(false);
 }
 
 void checkNode(const DriverLink &l, Node &n, bool balancing)
@@ -64,6 +66,7 @@ void checkNode(const DriverLink &l, Node &n, bool balancing)
         n.battery = battery;
     }
 
+    if (DriverUpdate::busy()) return;  // its replies must not mix with ours
     // Starting: the driver is blocked and wouldn't answer.
     if (l.state == LinkState::Offline || l.state == LinkState::Starting) return;
     const uint32_t now = millis();

@@ -29,11 +29,17 @@ constexpr uint8_t kStartFoc = 0x10;
 constexpr uint8_t kGetInfo  = 0x20;
 constexpr uint8_t kGetConfig = 0x21;
 constexpr uint8_t kSetParam = 0x22;
+constexpr uint8_t kCalibration = 0x23;   // sensor alignment: 1 store, 2 clear
 constexpr uint8_t kSave     = 0x24;      // stops the motor, writes flash, reboots
 constexpr uint8_t kRevert   = 0x25;
 constexpr uint8_t kReboot   = 0x26;
 constexpr uint8_t kGetBoardInfo = 0x27;
 constexpr uint8_t kGetParam = 0x28;
+constexpr uint8_t kCogging  = 0x29;      // 0 status, 1 calibrate, 2 refine, 3 abort, 4 clear, 5 result
+constexpr uint8_t kMotorId  = 0x2A;      // 0 status, 1 start, 2 abort
+constexpr uint8_t kBlStartApp = 0x55;    // bootloader: start the firmware
+
+constexpr uint8_t kParamNodeId = 0x01, kParamInvert = 0x02;
 
 constexpr uint8_t kParamVelocityIntervalMs = 0x10;
 
@@ -84,6 +90,14 @@ inline CanFrame command(uint8_t node, uint8_t cmd)
     f.id      = static_cast<uint16_t>(kIdCommandBase + node);
     f.len     = 1;
     f.data[0] = cmd;
+    return f;
+}
+
+inline CanFrame command(uint8_t node, uint8_t cmd, uint8_t arg)
+{
+    CanFrame f = command(node, cmd);
+    f.len      = 2;
+    f.data[1]  = arg;
     return f;
 }
 

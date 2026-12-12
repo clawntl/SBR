@@ -2,7 +2,7 @@
 #pragma once
 
 #define FW_NAME    "SBR controller"
-#define FW_VERSION "0.8.3"
+#define FW_VERSION "0.8.5"
 #define FW_STAGE   8
 
 // Set by scripts/build_info.py from git. No build date or time anywhere in

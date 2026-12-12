@@ -85,6 +85,7 @@ struct Snapshot {
     float iCmd[2];        // A, sent to the left and right driver
     float phi, phiDot;    // wheel angle and speed relative to the world
     DriverLink link[2];   // left, right
+    uint16_t heard;       // bit per node ID whose status came in the last 0.5 s
     uint32_t sendFail;    // current frames not queued
     uint32_t telemetryDropped;
     uint16_t cycleUs, cycleMaxUs;      // wake-up to the end of the cycle
@@ -130,9 +131,9 @@ bool peakStart();
 
 // `start`: START_FOC to both drivers. Ignored unless Disabled.
 bool startDrivers();
-// Marks the driver settings that change as unknown, so the supervisor reads
-// them again.
-bool refreshDrivers();
+// Marks the driver settings that change, or all, as unknown: the supervisor
+// reads them again.
+bool refreshDrivers(bool all);
 // `cur`: test currents, A, clamped to kTestCurrentMaxA; 0 A after
 // kTestCurrentMs without a repeat. Through the safety gate.
 bool testCurrent(float left, float right);
@@ -144,7 +145,8 @@ bool balance();
 bool drive(float forward, float left, uint32_t holdMs);
 // One of kBalanceParams; clamped to its range.
 bool setParam(int index, float value);
-// `stop`, BOOT button: Disabled, 0 A.
+// `stop`, BOOT button: Disabled, 0 A. Also ends a measurement a driver runs
+// by itself (anti-cogging, motor identification).
 void stop();
 // Gyro zeroing: 3 s lying still, only while Disabled. Progress and result in
 // Snapshot::gyroZero; WebInterface saves it.

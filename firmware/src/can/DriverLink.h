@@ -44,7 +44,7 @@ struct DriverLink {
 
     bool intervalOk = false;  // the 1 ms velocity interval has been confirmed
     bool infoOk     = false;
-    uint8_t protocol = 0, fw[3] = {};
+    uint8_t protocol = 0, fw[3] = {}, imageKb = 0, bootloader = 0;  // bootloader version, 0: none
 
     uint8_t lastError   = 0;  // last ERR_* code
     uint32_t errorCount = 0, nackCount = 0;
@@ -79,6 +79,8 @@ struct DriverLink {
                 if (len < 5) return;
                 protocol = d[1];
                 fw[0] = d[2]; fw[1] = d[3]; fw[2] = d[4];
+                imageKb    = len >= 6 ? d[5] : 0;
+                bootloader = len >= 7 ? d[6] : 0;
                 infoOk = true;
                 break;
             case kSetParam:
@@ -112,6 +114,13 @@ struct DriverLink {
         } else if (state != LinkState::Offline && now - statusMs > kOfflineMs) {
             goOffline();
         }
+        if (state == LinkState::Offline && now - statusMs > kOfflineMs) driverState = 0;
+    }
+
+    // In its CAN bootloader, waiting for firmware (Offline for driving).
+    bool inBootloader() const
+    {
+        return state == LinkState::Offline && driverState == Minifoc::kStateBootloader;
     }
 
     bool canStart() const { return state == LinkState::Idle || state == LinkState::Fault; }

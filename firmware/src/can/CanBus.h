@@ -26,6 +26,10 @@ bool nextCommand(CanFrame &f);  // queued by queueCommand()
 
 // --- other tasks ---
 bool queueCommand(const CanFrame &f);
+bool tryQueueCommand(const CanFrame &f);  // false if the queue is full
+// Copies the replies of one node (0: none) for the firmware updater.
+void tap(uint8_t node);
+bool tapped(CanFrame &f);
 bool isBusOff();
 void recover();  // ask the controller to leave bus-off
 bool ping();
