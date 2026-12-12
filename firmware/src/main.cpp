@@ -45,6 +45,7 @@ bool startControl(bool verbose)
         Serial.println("EST: GEOMETRY ERROR: the rings stop the wheels reaching the floor "
                        "(check Config.h, spec 7.1)");
     }
+    ControlTask::setLimits(Settings::loadLimits());
     if (ControlTask::start(mount, Settings::loadGyroBias(), Settings::loadBalance())) return true;
     Serial.println("control task: start FAILED");
     return true;  // not the IMU: trying again won't help

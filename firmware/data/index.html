@@ -346,6 +346,14 @@
   .modalwrap h3 { font-size: 0.95rem; margin: 14px 0 6px; }
   .modalwrap .actions { justify-content: flex-end; margin-top: 12px; }
   .modalwrap label.chk { display: block; margin: 8px 0; }
+  #limitsBox { margin-top: 12px; }
+  #limitsBox summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+  .limits { display: grid; grid-template-columns: minmax(0, 1fr) 80px 80px; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .limits .h { color: var(--muted); font-size: 0.8rem; }
+  .limits .allowed { display: block; color: var(--muted); font-size: 0.75rem; }
+  .limits input { width: 100%; min-width: 0; box-sizing: border-box; background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px; padding: 7px 6px; font-size: 0.9rem; }
+  .limits input.changed { border-color: var(--accent); }
   .imp-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
   .imp-table td { padding: 3px 6px; border-top: 1px solid var(--border); vertical-align: top; }
   .imp-table td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -475,6 +483,14 @@
           to reset just that setting. <b>Export</b> saves every setting to a file (e.g. before trying something, or
           to copy a tune to another robot); <b>Import</b> shows what a file would change and lets you pick, before
           anything is applied.</p>
+        <details id="limitsBox">
+          <summary>Advanced: slider limits</summary>
+          <p class="muted">How far each slider goes, if its normal range isn't enough. Like the settings, limits apply
+            straight away and are kept after <b>Save to flash</b>. Go up in small steps: high gains can make the robot
+            shake or jump. If a setting is outside its new limits, it moves to the nearest one.</p>
+          <div class="limits" id="limitsRows"></div>
+          <div class="actions"><button id="limitsDefaultBtn" disabled>Reset to default limits</button></div>
+        </details>
       </div>
     </div>
 
@@ -1016,11 +1032,13 @@ let settingValues = {};    // latest values from the robot
 let fwVersion = "", buildDate = "";
 
 function buildSettings(list) {
-  schemaList = list;
+  schemaList = list.map(p => ({ ...p, defMin: p.min, defMax: p.max })); // min, max: the limits in use
+  list = schemaList;
   const key = list.map(p => p.key).join(",");
   if (key === schemaKey) return; // unchanged (reconnect)
   schemaKey = key;
 
+  buildLimits();
   const container = $("settingsPanels");
   container.textContent = "";
   const panels = {};
@@ -1072,13 +1090,13 @@ function buildSettings(list) {
       q.setAttribute("aria-label", `Help: ${p.label}`);
       help = document.createElement("div");
       help.className = "help";
-      help.textContent = p.help + ` (Default ${p.default}, range ${p.min} to ${p.max}.)`;
+      help.textContent = helpText(p);
       q.onclick = () => { help.classList.toggle("show"); q.classList.toggle("on"); };
       row.insertBefore(q, row.children[1]);
     } else {
       row.insertBefore(document.createElement("span"), row.children[1]);
     }
-    const entry = { ...p, range: row.querySelector('input[type="range"]'), number: row.querySelector('input[type="number"]'), dp: decimals(p.step) };
+    const entry = { ...p, range: row.querySelector('input[type="range"]'), number: row.querySelector('input[type="number"]'), dp: decimals(p.step), helpEl: help };
     if (p.fine) wrap.appendChild(makeFineRow(entry));
     if (help) wrap.appendChild(help);
     panels[p.group].appendChild(wrap);
@@ -1087,6 +1105,82 @@ function buildSettings(list) {
     wireControl(entry, label);
   }
 }
+
+const helpText = (p) => p.help + ` (Default ${p.default}, range ${p.min} to ${p.max}.)`;
+
+// Slider limits, kept on the robot. Only a setting with hardMin/hardMax has
+// limits to move; the robot refuses anything outside those.
+const limitInputs = {};   // key -> [min input, max input]
+function buildLimits() {
+  const box = $("limitsRows");
+  box.innerHTML = '<span class="h">Setting</span><span class="h">Min</span><span class="h">Max</span>';
+  for (const p of schemaList) {
+    if (p.hidden || p.hardMin === undefined) continue;
+    const name = document.createElement("span");
+    name.textContent = p.label;
+    const allowed = document.createElement("span");
+    allowed.className = "allowed";
+    allowed.textContent = `${p.hardMin} to ${p.hardMax} possible`;
+    name.appendChild(allowed);
+    box.appendChild(name);
+    limitInputs[p.key] = ["minimum", "maximum"].map((what) => {
+      const el = document.createElement("input");
+      el.type = "number"; el.step = "any"; el.inputMode = p.hardMin < 0 ? "text" : "decimal";
+      el.setAttribute("aria-label", `${p.label}: ${what}`);
+      el.onchange = () => changeLimits(p.key);
+      box.appendChild(el);
+      return el;
+    });
+  }
+}
+
+function changeLimits(key) {
+  const p = schemaList.find(q => q.key === key), dp = decimals(p.step);
+  // To a whole number of steps, or the slider couldn't reach round values.
+  const [lo, hi] = limitInputs[key].map(el => el.value.trim() === "" ? NaN : Number((Math.round(Number(el.value) / p.step) * p.step).toFixed(dp)));
+  const bad = !Number.isFinite(lo) || !Number.isFinite(hi) ? "Enter a number"
+    : lo < p.hardMin || hi > p.hardMax ? `${p.label}: ${p.hardMin} to ${p.hardMax} is possible`
+    : lo >= hi ? "The minimum has to be below the maximum" : "";
+  if (bad) { toast(bad, false); showLimits(key); return; }
+  const v = settingValues[key];
+  send({ cmd: "limits", key, min: lo, max: hi });
+  log(`${key} limits ${lo} to ${hi}`);
+  if (v < lo || v > hi) toast(`${p.label} changed from ${fmtValue(p, v)} to ${fmtValue(p, v < lo ? lo : hi)}`);
+}
+
+function showLimits(key) {
+  const p = schemaList.find(q => q.key === key);
+  if (!p || !limitInputs[key]) return;
+  [[p.min, p.defMin], [p.max, p.defMax]].forEach(([v, def], i) => {
+    const el = limitInputs[key][i];
+    el.value = v;
+    el.classList.toggle("changed", v !== def);
+  });
+}
+
+function applyLimits(limits) {
+  for (const [key, [min, max]] of Object.entries(limits)) {
+    const p = schemaList.find(q => q.key === key), e = params[key];
+    if (!p) continue;
+    p.min = min; p.max = max;
+    if (!(limitInputs[key] || []).includes(document.activeElement)) showLimits(key);
+    if (!e) continue;
+    e.min = min; e.max = max;
+    for (const el of [e.range, e.number]) { el.min = min; el.max = max; }
+    if (e.helpEl) e.helpEl.textContent = helpText(e);
+  }
+  $("limitsDefaultBtn").disabled = !isOpen() || !schemaList.some(p => p.min !== p.defMin || p.max !== p.defMax);
+}
+
+$("limitsDefaultBtn").onclick = async () => {
+  const moved = schemaList.filter(p => settingValues[p.key] < p.defMin || settingValues[p.key] > p.defMax)
+    .map(p => `${p.label} from ${fmtValue(p, settingValues[p.key])} to ${fmtValue(p, settingValues[p.key] < p.defMin ? p.defMin : p.defMax)}`);
+  if (await ask("Put all the slider limits back to their defaults?" + (moved.length ? ` This also changes ${moved.join(", ")}.` : "") +
+                " (Not saved until you press Save.)", "Reset limits")) {
+    send({ cmd: "limitsDefault" });
+    log("Default slider limits");
+  }
+};
 
 // Sliders send while dragging, throttled to one message per 60 ms with the
 // final value always sent, so the firmware isn't flooded.
@@ -1309,7 +1403,7 @@ function showImport(data, filename) {
       const k = document.createElement("div");
       k.className = "key";
       k.textContent = c.p.key + (c.p.hidden ? " - not one of the Tune tab settings (e.g. the drivers' node IDs or the gyro offsets, which belong to one robot), so off by default" : "") +
-        (c.clamped ? ` - the file's ${c.raw} is outside ${c.p.min} to ${c.p.max}, so limited` : "");
+        (c.clamped ? ` - the file's ${c.raw} is outside ${c.p.min} to ${c.p.max}, so limited (Settings, Advanced: slider limits)` : "");
       td.appendChild(k);
       tr.insertCell().className = "num";
       tr.cells[2].textContent = Number.isFinite(c.from) ? fmtValue(c.p, c.from) : "-";
@@ -1374,7 +1468,7 @@ function updateSaveButton() {
 $("saveBtn").onclick = () => { send({ cmd: "save" }); log("Save to flash"); };
 $("loadBtn").onclick = () => { send({ cmd: "load" }); log("Revert to saved"); };
 $("defaultsBtn").onclick = async () => {
-  if (await ask("Restore all settings to factory defaults? (Not saved until you press Save.)", "Restore defaults", true)) {
+  if (await ask("Restore all settings and slider limits to factory defaults? (Not saved until you press Save.)", "Restore defaults", true)) {
     send({ cmd: "defaults" });
     log("Factory defaults");
   }
@@ -2783,6 +2877,7 @@ const handlers = {
   schema(m) { buildSettings(m.params); },
   settings(m) {
     settingValues = { ...settingValues, ...m.values };
+    if (m.limits) applyLimits(m.limits);  // before the values: a slider can't show one outside its limits
     applySettings(m.values);
     dirty = m.dirty;
     updateSaveButton();

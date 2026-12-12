@@ -143,8 +143,12 @@ bool balance();
 // Drive command, forward and left, -1..1 of the vMax and turnMax settings.
 // Back to 0 after holdMs without a repeat.
 bool drive(float forward, float left, uint32_t holdMs);
-// One of kBalanceParams; clamped to its range.
+// One of kBalanceParams; clamped to its slider limits.
 bool setParam(int index, float value);
+// The slider limits (tasks on core 0 only, like setParam). setLimits moves
+// settings that are now outside them to the nearest limit.
+const BalanceLimits &limits();
+void setLimits(const BalanceLimits &l);
 // `stop`, BOOT button: Disabled, 0 A. Also ends a measurement a driver runs
 // by itself (anti-cogging, motor identification).
 void stop();

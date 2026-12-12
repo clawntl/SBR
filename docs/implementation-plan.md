@@ -415,7 +415,7 @@ A drive command never goes into the controller as a current or a disturbance. It
 ### 7.5 Control law and limits
 
 1. Mode W: i = u_ff − K·(x − x_ref). Mode R: i_sum = −K_R·(x_R − x_R,ref).
-2. Per-wheel clamp to I_max (config, ≤ 2 A; start at 0.8 A).
+2. Per-wheel clamp to I_max (config, ≤ 2 A; start at 0.8 A). The user can move the limits of the settings' sliders (web page, stored with the settings), but only within the hard range in `BalanceParams.h`: no negative gains, I_max never above 2 A.
 3. Through the safety gate.
 
 What happens when one wheel saturates (priority between balance and position terms) is a user decision (§11). Default: plain per-wheel clamp.

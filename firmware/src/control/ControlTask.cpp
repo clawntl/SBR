@@ -655,7 +655,7 @@ bool ControlTask::start(float mountPitch, const Vec3 &gyroBias, const BalancePar
     gStartGyroBias = gyroBias;
     gStartParams     = params;
     gStartMountPitch = mountPitch;
-    gQueue           = xQueueCreate(16, sizeof(Request));
+    gQueue           = xQueueCreate(32, sizeof(Request));
     if (gQueue == nullptr) return false;
     return xTaskCreatePinnedToCore(controlTask, "control", 4096, nullptr,
                                    configMAX_PRIORITIES - 2, &gTask, 1) == pdPASS;
@@ -725,9 +725,25 @@ bool ControlTask::drive(float forward, float left, uint32_t holdMs)
     return send({ReqKind::Drive, holdMs, 0, forward, left});
 }
 
+// Clamped here, on core 0, so the control loop never sees the limits.
+static BalanceLimits gLimits;
+
 bool ControlTask::setParam(int index, float value)
 {
-    return index >= 0 && index < P_COUNT && send({ReqKind::SetParam, static_cast<uint32_t>(index), 0, value});
+    return index >= 0 && index < P_COUNT &&
+           send({ReqKind::SetParam, static_cast<uint32_t>(index), 0, gLimits.clamp(index, value)});
+}
+
+const BalanceLimits &ControlTask::limits() { return gLimits; }
+
+void ControlTask::setLimits(const BalanceLimits &l)
+{
+    gLimits = l;
+    Snapshot s;
+    if (!read(s)) return;
+    for (int i = 0; i < P_COUNT; ++i) {
+        if (l.clamp(i, s.params.v[i]) != s.params.v[i]) setParam(i, s.params.v[i]);
+    }
 }
 
 void ControlTask::stop()

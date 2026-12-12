@@ -36,6 +36,22 @@ void test_engage_needs_300ms_still_and_clear()
     TEST_ASSERT_EQUAL_FLOAT(3.0f, b.phiRef());
 }
 
+void test_slider_limits()
+{
+    BalanceLimits l;
+    TEST_ASSERT_EQUAL_FLOAT(20.0f, l.clamp(P_TILT, 25.0f));
+    TEST_ASSERT_TRUE(l.set(P_TILT, 0.0f, 40.0f));
+    TEST_ASSERT_EQUAL_FLOAT(25.0f, l.clamp(P_TILT, 25.0f));
+    TEST_ASSERT_FALSE(l.set(P_TILT, -1.0f, 40.0f));   // a negative gain pushes it over
+    TEST_ASSERT_FALSE(l.set(P_TILT, 10.0f, 10.0f));
+    TEST_ASSERT_FALSE(l.set(P_TILT, NAN, 40.0f));
+    TEST_ASSERT_FALSE(l.set(P_IMAX, 0.1f, 2.5f));     // spec 7.5: 2 A at most
+    TEST_ASSERT_EQUAL_FLOAT(40.0f, l.hi[P_TILT]);     // refused: unchanged
+    for (const BalanceParamDef &d : kBalanceParams) {
+        TEST_ASSERT_TRUE(d.hardMin <= d.min && d.min <= d.def && d.def <= d.max && d.max <= d.hardMax);
+    }
+}
+
 void test_params_clamped()
 {
     BalanceParams p;
@@ -139,6 +155,7 @@ int main()
     RUN_TEST(test_signs);
     RUN_TEST(test_engage_needs_300ms_still_and_clear);
     RUN_TEST(test_params_clamped);
+    RUN_TEST(test_slider_limits);
     RUN_TEST(test_simulated_robot_balances);
     RUN_TEST(test_simulated_drive);
     RUN_TEST(test_drive_signs);

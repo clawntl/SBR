@@ -50,7 +50,7 @@ struct Text {
     }
 };
 
-char gBuf[4096];  // HTTP server task only (and `web json`, a debugging aid)
+char gBuf[6144];  // HTTP server task only (and `web json`, a debugging aid)
 
 void infoJson(Text &t)
 {
@@ -65,8 +65,9 @@ void schemaJson(Text &t)
     for (int i = 0; i < P_COUNT; ++i) {
         const BalanceParamDef &d = kBalanceParams[i];
         t.add("%s{\"key\":\"%s\",\"label\":\"%s\",\"group\":\"%s\",\"min\":%g,\"max\":%g,\"step\":%g,"
-              "\"default\":%g,\"help\":\"%s\"}",
-              i ? "," : "", d.key, d.label, d.group, d.min, d.max, d.step, d.def, d.help);
+              "\"default\":%g,\"hardMin\":%g,\"hardMax\":%g,\"help\":\"%s\"}",
+              i ? "," : "", d.key, d.label, d.group, d.min, d.max, d.step, d.def,
+              d.hardMin, d.hardMax, d.help);
     }
     t.add("]}");
 }
@@ -75,7 +76,10 @@ void settingsJson(Text &t, const ControlTask::Snapshot &s)
 {
     t.add("{\"type\":\"settings\",\"values\":{");
     for (int i = 0; i < P_COUNT; ++i) t.add("%s\"%s\":%g", i ? "," : "", kBalanceParams[i].key, s.params.v[i]);
-    t.add("},\"dirty\":%s}", Settings::balanceDirty(s.params) ? "true" : "false");
+    const BalanceLimits &l = ControlTask::limits();
+    t.add("},\"limits\":{");
+    for (int i = 0; i < P_COUNT; ++i) t.add("%s\"%s\":[%g,%g]", i ? "," : "", kBalanceParams[i].key, l.lo[i], l.hi[i]);
+    t.add("},\"dirty\":%s}", Settings::balanceDirty(s.params, l) ? "true" : "false");
 }
 
 // Gyro offsets in use and stored, deg/s.
@@ -420,13 +424,31 @@ void handleMessage(const char *msg)
         const char *why = motorsOn();
         const bool idle = why == nullptr;
         ControlTask::Snapshot s;
-        const bool ok   = idle && ControlTask::read(s) && Settings::saveBalance(s.params);
+        const bool ok   = idle && ControlTask::read(s) && Settings::saveBalance(s.params, ControlTask::limits());
         notice(ok ? "Saved" : idle ? "Not saved (flash error)" : why, ok);
         gSettingsChanged = true;
     } else if (isString(cmd, "load") || isString(cmd, "defaults")) {
         BalanceParams p;
-        if (isString(cmd, "load")) p = Settings::loadBalance();
+        BalanceLimits l;
+        if (isString(cmd, "load")) {
+            p = Settings::loadBalance();
+            l = Settings::loadLimits();
+        }
+        ControlTask::setLimits(l);
         for (int i = 0; i < P_COUNT; ++i) ControlTask::setParam(i, p.v[i]);
+        gSettingsChanged = true;
+    } else if (isString(cmd, "limits")) {  // of one slider
+        const char *key = valueOf(msg, "key"), *lo = valueOf(msg, "min"), *hi = valueOf(msg, "max");
+        BalanceLimits l = ControlTask::limits();
+        bool ok         = false;
+        for (int i = 0; key && lo && hi && i < P_COUNT; ++i) {
+            if (isString(key, kBalanceParams[i].key)) ok = l.set(i, strtof(lo, nullptr), strtof(hi, nullptr));
+        }
+        if (ok) ControlTask::setLimits(l);
+        else notice("Limits not possible", false);
+        gSettingsChanged = true;
+    } else if (isString(cmd, "limitsDefault")) {
+        ControlTask::setLimits(BalanceLimits());
         gSettingsChanged = true;
     } else if (isString(cmd, "motorRetry")) {
         ControlTask::startDrivers();
@@ -658,7 +680,7 @@ void WebInterface::print(bool json)
                   WiFi.softAPIP().toString().c_str(), WiFi.softAPgetStationNum());
     ControlTask::Snapshot s;
     if (!json || !ControlTask::read(s)) return;
-    static char buf[4096];
+    static char buf[6144];
     { Text t(buf, sizeof(buf)); infoJson(t); Serial.println(buf); }
     { Text t(buf, sizeof(buf)); schemaJson(t); Serial.println(buf); }
     { Text t(buf, sizeof(buf)); settingsJson(t, s); Serial.println(buf); }

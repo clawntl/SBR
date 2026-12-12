@@ -316,7 +316,7 @@ void cmdGet()
     for (int i = 0; i < P_COUNT; ++i) {
         Serial.printf("  %-9s %-8g %s\n", kBalanceParams[i].key, s.params.v[i], kBalanceParams[i].label);
     }
-    if (Settings::balanceDirty(s.params)) Serial.println("  (not saved)");
+    if (Settings::balanceDirty(s.params, ControlTask::limits())) Serial.println("  (not saved)");
 }
 void cmdSet(char *arg)
 {
@@ -336,7 +336,7 @@ void cmdSave()
     if (s.state != RunState::Disabled) {
         Serial.println("save: refused, not Disabled");
     } else {
-        Serial.println(Settings::saveBalance(s.params) ? "saved" : "NOT SAVED (NVS error)");
+        Serial.println(Settings::saveBalance(s.params, ControlTask::limits()) ? "saved" : "NOT SAVED (NVS error)");
     }
 }
 

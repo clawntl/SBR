@@ -22,10 +22,11 @@ bool saveGyroBias(const Vec3 &b);
 bool hasGyroBias();
 Vec3 gyroBias();
 
-// Balance settings (defaults for any never stored). balanceDirty: differs
-// from what is stored.
+// Balance settings (defaults for any never stored) and the limits of their
+// sliders. balanceDirty: either differs from what is stored.
 BalanceParams loadBalance();
-bool saveBalance(const BalanceParams &p);
-bool balanceDirty(const BalanceParams &p);
+BalanceLimits loadLimits();
+bool saveBalance(const BalanceParams &p, const BalanceLimits &l);
+bool balanceDirty(const BalanceParams &p, const BalanceLimits &l);
 
 }  // namespace Settings
