@@ -1,5 +1,5 @@
 // MiniFOC / BLDC-Driver CAN protocol (spec §4.2), the parts this firmware
-// uses. Checked against protocol 11, firmware 1.12.1 (2026-12-12).
+// uses. Checked against protocol 12, firmware 1.13.0 (2026-12-12).
 // Pure C++: unit-tested on the host.
 #pragma once
 
@@ -27,7 +27,13 @@ constexpr uint8_t kError    = 0xFF;
 // Both ways (command and its reply).
 constexpr uint8_t kStartFoc = 0x10;
 constexpr uint8_t kGetInfo  = 0x20;
+constexpr uint8_t kGetConfig = 0x21;
 constexpr uint8_t kSetParam = 0x22;
+constexpr uint8_t kSave     = 0x24;      // stops the motor, writes flash, reboots
+constexpr uint8_t kRevert   = 0x25;
+constexpr uint8_t kReboot   = 0x26;
+constexpr uint8_t kGetBoardInfo = 0x27;
+constexpr uint8_t kGetParam = 0x28;
 
 constexpr uint8_t kParamVelocityIntervalMs = 0x10;
 

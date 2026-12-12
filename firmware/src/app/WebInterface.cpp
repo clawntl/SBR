@@ -12,6 +12,8 @@
 #include "Config.h"
 #include "WebIndexHtml.h"
 #include "app/Settings.h"
+#include "can/CanBus.h"
+#include "can/DriverConfig.h"
 #include "can/MinifocProtocol.h"
 #include "control/ControlTask.h"
 #include "util/Battery.h"
@@ -108,6 +110,11 @@ void telemetryJson(Text &t, const ControlTask::Snapshot &s)
     }
     const float batt = heard ? sum / heard : 0.0f;
     const bool low   = (flags & (Minifoc::kFlagBatteryLow | Minifoc::kFlagBatteryCritical)) != 0;
+    // The battery as the drivers are set up for it: from the first that says.
+    const bool first = !isnan(s.link[0].cfg.param[DriverConfig::Battery]);
+    const DriverConfig &cfg = s.link[first ? 0 : 1].cfg;
+    const int type  = isnan(cfg.param[DriverConfig::Battery]) ? -1 : static_cast<int>(cfg.param[DriverConfig::Battery]);
+    const int cells = isnan(cfg.param[DriverConfig::Cells]) ? 0 : static_cast<int>(cfg.param[DriverConfig::Cells]);
     t.add("{\"type\":\"telemetry\",\"t\":%lu,\"state\":\"%s\",\"paused\":%s,\"tilt\":%.2f,\"rate\":%.2f,"
           "\"sp\":%.2f,\"dev\":%.2f,\"phi\":%.2f,\"wheel\":%.2f,\"wl\":%.2f,\"wr\":%.2f,\"yaw\":%.2f,"
           "\"lqr\":%.3f,\"cl\":%.3f,\"cr\":%.3f,\"ml\":%.3f,\"mr\":%.3f,\"perr\":%.3f,\"vref\":%.2f,"
@@ -118,17 +125,55 @@ void telemetryJson(Text &t, const ControlTask::Snapshot &s)
           s.phi - s.phiRef, s.speedRef, s.est.psi * kDeg, s.turnRef * kDeg, 0.5f * (s.iCmd[1] - s.iCmd[0]), tilt);
     t.add("\"gx\":%.2f,\"gy\":%.2f,\"gz\":%.2f,\"ax\":%.3f,\"ay\":%.3f,\"az\":%.3f,\"hz\":962,\"jx\":%.2f,"
           "\"jy\":%.2f,\"src\":\"%s\",\"batt\":%.2f,\"battL\":%.2f,\"battR\":%.2f,\"battKnown\":%s,"
-          "\"battPct\":%d,\"battMins\":-3,\"battLow\":%s,\"drv\":[",
+          "\"battPct\":%d,\"battMins\":-3,\"battLow\":%s,\"battType\":%d,\"battCells\":%d,\"battFlags\":%u,\"drv\":[",
           s.gyro[0] * kDeg, s.gyro[1] * kDeg, s.gyro[2] * kDeg, s.accel[0], s.accel[1], s.accel[2],
           -s.drive[1], s.drive[0], s.drive[0] != 0.0f || s.drive[1] != 0.0f ? "web" : "none",
-          batt, volts[0], volts[1], heard ? "true" : "false", liIonPercent(batt / kBatteryCells),
-          low ? "true" : "false");
+          batt, volts[0], volts[1], heard ? "true" : "false", Battery::percent(type, cells, batt),
+          low ? "true" : "false", type, cells, flags & 0x70u);
     for (int i = 0; i < 2; ++i) {
         const DriverLink &l = s.link[i];
         t.add("%s{\"link\":\"%s\",\"flags\":%u,\"tries\":0,\"iq\":%.3f,\"id\":%.3f}", i ? "," : "",
               kLink[static_cast<int>(l.state)], l.flags, l.iq, l.id);
     }
     t.add("],\"cap\":{\"state\":\"idle\",\"n\":0,\"max\":0,\"hz\":0}}");
+}
+
+// A number, or null if not known.
+void addNum(Text &t, const char *key, float v)
+{
+    if (isfinite(v)) t.add(",\"%s\":%g", key, v);
+    else t.add(",\"%s\":null", key);
+}
+
+// Everything the Drivers tab shows.
+void driversJson(Text &t, const ControlTask::Snapshot &s)
+{
+    static const char *const kKey[DriverConfig::ParamCount] = {"cells", "batt", "pp", "r", "l", "kv", "lim",
+                                                               "p", "i", "tf", "cog", "hz"};
+    t.add("{\"type\":\"drivers\",\"drv\":[");
+    for (int n = 0; n < 2; ++n) {
+        const DriverLink &l   = s.link[n];
+        const DriverConfig &c = l.cfg;
+        const auto num = [](bool known, int v) { return known ? static_cast<float>(v) : NAN; };
+        t.add("%s{\"node\":%u,\"link\":\"%s\",\"fw\":\"%u.%u.%u\",\"proto\":%u,\"name\":\"%s\",\"sn\":\"",
+              n ? "," : "", l.node, linkStateName(l.state), l.fw[0], l.fw[1], l.fw[2], l.infoOk ? l.protocol : 0,
+              c.name);
+        if (c.knows(DriverConfig::Serial1) && c.knows(DriverConfig::Serial2)) {
+            for (const uint8_t b : c.serial) t.add("%02X", b);
+        }
+        t.add("\",\"flags\":%u,\"errs\":%lu,\"err\":%u", l.flags, static_cast<unsigned long>(l.errorCount),
+              l.lastError);
+        const bool on = l.state != LinkState::Offline;
+        addNum(t, "rev", num(c.knows(DriverConfig::Board), c.hwRev));
+        addNum(t, "cfg", num(c.knows(DriverConfig::Flags), c.flags));
+        addNum(t, "v", on ? l.supplyMv * 1e-3f : NAN);
+        addNum(t, "a", on && l.inputMa != INT16_MIN ? l.inputMa * 1e-3f : NAN);
+        addNum(t, "iq", on ? l.iq : NAN);
+        addNum(t, "w", on ? l.velocity : NAN);
+        for (int i = 0; i < DriverConfig::ParamCount; ++i) addNum(t, kKey[i], c.param[i]);
+        t.add("}");
+    }
+    t.add("]}");
 }
 
 void sendTo(int fd, const Text &t)
@@ -223,25 +268,6 @@ bool motorsOff()
     return s.state == RunState::Disabled;
 }
 
-// Runs in the HTTP server task (httpd_queue_work).
-void broadcast(void *)
-{
-    gWorkQueued = false;
-    ControlTask::Snapshot s;
-    if (!ControlTask::read(s)) return;
-    greetNew(s);
-    followGyroZero(s);
-    if (gSettingsChanged) {
-        gSettingsChanged = false;
-        Text t(gBuf, sizeof(gBuf));
-        settingsJson(t, s);
-        sendAll(t);
-    }
-    Text t(gBuf, sizeof(gBuf));
-    telemetryJson(t, s);
-    sendAll(t);
-}
-
 // The page sends flat JSON with no nested quotes: find "key": and return what
 // follows, or null.
 const char *valueOf(const char *msg, const char *key)
@@ -255,6 +281,103 @@ bool isString(const char *v, const char *want)
 {
     const size_t n = strlen(want);
     return v && v[0] == '"' && strncmp(v + 1, want, n) == 0 && v[n + 1] == '"';
+}
+
+// Tells the pages how a save, or a refused change, on a driver went.
+void followDrivers(const ControlTask::Snapshot &s)
+{
+    static uint8_t seen[2] = {};
+    for (int i = 0; i < 2; ++i) {
+        const DriverConfig &c = s.link[i].cfg;
+        if (c.opCount == seen[i]) continue;
+        seen[i] = c.opCount;
+        char text[100];
+        const char *side = i == 0 ? "Left" : "Right";
+        if (c.opStatus != 0) {
+            snprintf(text, sizeof(text), "%s driver refused it (status %u)", side, c.opStatus);
+        } else if (c.op == Minifoc::kSave || c.op == Minifoc::kReboot) {
+            snprintf(text, sizeof(text), "%s driver %s. Press Start motors once it is back", side,
+                     c.op == Minifoc::kSave ? "saved and restarting" : "restarting");
+        } else {
+            continue;
+        }
+        notice(text, c.opStatus == 0);
+    }
+}
+
+float numberOf(const char *msg, const char *key)
+{
+    const char *v = valueOf(msg, key);
+    if (v == nullptr) return NAN;
+    char *end     = nullptr;
+    const float f = strtof(v, &end);
+    return end != v ? f : NAN;
+}
+
+// Settings on the driver boards, both at once. Only with the motors off: a
+// save restarts the boards, and the current loop must not change under the
+// balance controller. Anti-cogging, motor identification and alignment are for
+// CAN Bench only (spec §4.2): the board then turns the motor by itself.
+void driverCommand(const char *msg)
+{
+    if (!motorsOff()) {
+        notice("Pause first", false);
+        return;
+    }
+    const char *op = valueOf(msg, "op");
+    const auto both = [](uint8_t cmd) {
+        for (uint8_t n : {kNodeLeft, kNodeRight}) CanBus::queueCommand(Minifoc::command(n, cmd));
+    };
+    const auto set = [](DriverConfig::Param p, float v) {
+        for (uint8_t n : {kNodeLeft, kNodeRight}) {
+            CanBus::queueCommand(Minifoc::setParam(n, DriverConfig::kParamId[p], v));
+        }
+    };
+    if (isString(op, "battery")) {
+        const float type = numberOf(msg, "type"), cells = numberOf(msg, "cells");
+        if (!(type >= 0.0f && type <= 4.0f) || !(cells == 0.0f || (cells >= 2.0f && cells <= 5.0f))) return;
+        set(DriverConfig::Cells, roundf(cells));
+        set(DriverConfig::Battery, roundf(type));
+    } else if (isString(op, "loop")) {
+        const float p = numberOf(msg, "p"), i = numberOf(msg, "i"), tf = numberOf(msg, "tf");
+        if (!(p >= 0.0f && p <= 50.0f) || !(i >= 0.0f && i <= 100000.0f) || !(tf >= 0.0f && tf <= 0.01f)) return;
+        set(DriverConfig::LoopP, p);
+        set(DriverConfig::LoopI, i);
+        set(DriverConfig::LoopTf, tf);
+    } else if (isString(op, "save")) {
+        both(Minifoc::kSave);
+    } else if (isString(op, "reboot")) {
+        both(Minifoc::kReboot);
+    } else if (isString(op, "revert")) {
+        both(Minifoc::kRevert);
+    }
+}
+
+// Runs in the HTTP server task (httpd_queue_work).
+void broadcast(void *)
+{
+    gWorkQueued = false;
+    ControlTask::Snapshot s;
+    if (!ControlTask::read(s)) return;
+    greetNew(s);
+    followGyroZero(s);
+    followDrivers(s);
+    static uint8_t beat = 0;
+    if (++beat >= 5) {
+        beat = 0;
+        Text t(gBuf, sizeof(gBuf));
+        driversJson(t, s);
+        sendAll(t);
+    }
+    if (gSettingsChanged) {
+        gSettingsChanged = false;
+        Text t(gBuf, sizeof(gBuf));
+        settingsJson(t, s);
+        sendAll(t);
+    }
+    Text t(gBuf, sizeof(gBuf));
+    telemetryJson(t, s);
+    sendAll(t);
 }
 
 void handleMessage(const char *msg)
@@ -289,6 +412,8 @@ void handleMessage(const char *msg)
         gSettingsChanged = true;
     } else if (isString(cmd, "motorRetry")) {
         ControlTask::startDrivers();
+    } else if (isString(cmd, "drv")) {
+        driverCommand(msg);
     } else if (isString(cmd, "gyroRezero")) {
         if (!motorsOff()) notice("Pause first, then lay it down", false);
         else if (!ControlTask::zeroGyro()) notice("Not ready", false);

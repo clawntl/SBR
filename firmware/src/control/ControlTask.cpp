@@ -31,7 +31,7 @@ constexpr float kDegToRad           = 0.017453292519943f;
 // the ODR (so INTERNAL_FREQ_FINE scales both). Checked with `imu`.
 constexpr float kTsTicksPerSecond   = 46080.0f;
 
-enum class ReqKind : uint8_t { GameVector, WhoAmI, Zero, PeakStart, StartDrivers, TestCurrent, ResetTiming, Balance, SetParam, Drive, GyroZero };
+enum class ReqKind : uint8_t { GameVector, WhoAmI, Zero, PeakStart, StartDrivers, TestCurrent, ResetTiming, Balance, SetParam, Drive, GyroZero, RefreshDrivers };
 struct Request {
     ReqKind kind;
     uint32_t arg;
@@ -530,6 +530,9 @@ void handleRequests(State &s)
                 s.gyroZero.start();
                 s.snap.gyroZero.state = GyroZeroState::Busy;
                 break;
+            case ReqKind::RefreshDrivers:
+                for (DriverLink &l : s.snap.link) l.cfg.refreshLive();
+                break;
             case ReqKind::SetParam:
                 s.snap.params.set(static_cast<int>(r.arg), r.left);
                 break;
@@ -717,6 +720,7 @@ bool ControlTask::setParam(int index, float value)
 
 void ControlTask::stop() { gStop = true; }
 
+bool ControlTask::refreshDrivers() { return send({ReqKind::RefreshDrivers, 0, 0}); }
 bool ControlTask::zeroGyro() { return send({ReqKind::GyroZero, 0, 0}); }
 
 bool ControlTask::resetTiming() { return send({ReqKind::ResetTiming, 0, 0}); }

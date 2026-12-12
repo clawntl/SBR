@@ -240,6 +240,12 @@
   .control-row { display: grid; grid-template-columns: 1fr minmax(320px, 1.2fr); gap: 0 16px; align-items: start; }
   @media (max-width: 900px) { .control-row { grid-template-columns: 1fr; } }
   .na, #selfRightBtn { display: none !important; }  /* parts of the page the Mk2 firmware doesn't have */
+  #padCard, #sideBtn { display: none; }
+  .pad #padCard { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px;
+                  background: #0e1013; border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+  .pad .joystick-pad, .pad .tracks { display: none !important; }
+  #padReadout { font-variant-numeric: tabular-nums; color: var(--muted); margin-top: 2px; }
+  #tab-drivers .panel > .actions { margin-top: 10px; }
   #fullBtn { margin-left: auto; flex: none; align-self: center; font-size: 1.05rem; line-height: 1; padding: 6px 10px; }
   .tab { flex: none; }
   body.driving { overscroll-behavior: none; }  /* no pull-to-refresh under a thumb */
@@ -290,7 +296,14 @@
     #layoutRow { grid-area: layout; }
     #layoutHelp { grid-area: help; margin: 4px 0; }
     #padPanel { grid-area: pads; }
-    .joystick-pad { grid-area: right; width: min(var(--h), 46vw); margin-right: 20px; }
+    .joystick-pad { grid-area: right; width: min(var(--h), 42vw, 310px); margin-right: 20px; }
+    .stick-left .joystick-pad { grid-area: left; margin: 0 0 0 20px; }
+    .one-stick:not(.pad) #sideBtn { display: block; flex: none; }
+    #padCard { grid-area: card; }
+    .pad .control-row {
+      grid-template-columns: minmax(0, 1fr); max-width: 760px; margin: 0 auto; grid-template-rows: none;
+      grid-template-areas: "status" "layout" "card" "help" "pads";
+    }
     .track { display: flex; flex-direction: column; align-items: center; justify-content: center; height: var(--h); }
     .track:first-child { grid-area: left; margin-left: 22px; }  /* clear of Android's back swipe */
     .track:last-child { grid-area: right; margin-right: 22px; }
@@ -360,7 +373,7 @@
     <nav class="tabs" role="tablist">
       <button type="button" class="tab" role="tab" data-tab="tune">Tune</button>
       <button type="button" class="tab" role="tab" data-tab="control">Control</button>
-      <button type="button" class="tab na" role="tab" data-tab="drivers">Drivers</button>
+      <button type="button" class="tab" role="tab" data-tab="drivers">Drivers</button>
       <button type="button" class="tab na" role="tab" data-tab="wifi">WiFi</button>
       <button type="button" class="tab" role="tab" data-tab="log">Log <span class="count" id="logCount"></span></button>
       <button type="button" class="tab" role="tab" data-tab="info">Info</button>
@@ -465,7 +478,7 @@
         <h2>Status</h2>
         <div class="tiles">
           <div class="tile"><div class="k">State</div><div class="v" id="cState">-</div></div>
-          <div class="tile"><div class="k">Battery</div><div class="v" id="cBatt">-</div></div>
+          <div class="tile"><div class="k" id="cBattK">Battery</div><div class="v" id="cBatt">-</div></div>
           <div class="tile"><div class="k">Tilt from set point</div><div class="v" id="cDev">-</div></div>
           <div class="tile"><div class="k">Wheel speed</div><div class="v" id="cWheel">-</div></div>
           <div class="tile wide"><div class="k">Driving from</div><div class="v" id="cSrc">-</div></div>
@@ -482,7 +495,9 @@
               <option value="classic">One stick, old SBR feel</option>
               <option value="split">Two sticks: move + turn</option>
               <option value="tank">Tank: left + right wheel</option>
-            </select></div>
+            </select><button type="button" id="sideBtn" title="Which end of the screen the stick is at"></button></div>
+          <div id="padCard"><div><b id="padName"></b><div id="padReadout">-</div></div>
+            <button type="button" id="padTouch">Use touch</button></div>
           <div class="joystick-wrap">
             <div class="joystick-pad" id="joystickPad"><div class="joystick-nub" id="joystickNub"></div></div>
             <div class="tracks" id="splitTracks" hidden>
@@ -522,8 +537,7 @@
           <p class="muted" id="gamepadNote">No controller detected - press a button on it, then hit Rescan.</p>
           <p class="muted">A gamepad connected to this phone or computer (USB or Bluetooth) drives with the layout chosen above.
             <b>Any face button</b> (A, B, X, Y) pauses, <b>Start</b> resumes. Built-in controls (Retroid and other handhelds) count
-            as a gamepad: press a button once to wake it. Needs Chrome or Edge: Firefox only allows gamepads on HTTPS pages. The touch joystick takes over while
-            you hold it. The stick asks for a wheel speed and a turn rate (<b>Top speed</b> and <b>Turn rate</b> under
+            as a gamepad: press a button once to wake it. Needs Chrome or Edge: Firefox only allows gamepads on HTTPS pages. Pick <b>Touch joystick only</b> to get the touch controls back. The stick asks for a wheel speed and a turn rate (<b>Top speed</b> and <b>Turn rate</b> under
             Driving on the Tune tab); let go and the robot holds its position and heading, if the hold gains are set.</p>
         </div>
       </div>
@@ -533,114 +547,40 @@
   <!-- ===================== WiFi ===================== -->
   <!-- ===================== Drivers ===================== -->
   <section class="tabpage" id="tab-drivers" hidden>
-    <p class="muted" id="drvJob">&nbsp;</p>
     <div class="pair-row">
-      <div class="panel">
-        <h2>Left driver <button class="small" data-drv="0" data-op="refresh">Refresh</button></h2>
-        <table class="ref" id="drvInfo0"></table>
-        <div class="actions" id="drvActions0"></div>
-        <p class="muted" id="drvResult0"></p>
-      </div>
-      <div class="panel">
-        <h2>Right driver <button class="small" data-drv="1" data-op="refresh">Refresh</button></h2>
-        <table class="ref" id="drvInfo1"></table>
-        <div class="actions" id="drvActions1"></div>
-        <p class="muted" id="drvResult1"></p>
-      </div>
+      <div class="panel"><h2>Left driver</h2><table class="ref" id="drvInfo0"></table></div>
+      <div class="panel"><h2>Right driver</h2><table class="ref" id="drvInfo1"></table></div>
     </div>
     <div class="panel">
-      <h2>Current loop (both drivers)</h2>
+      <h2>Settings on both boards <span class="muted" id="drvUnsaved"></span></h2>
       <div class="actions">
-        <label>P <input id="curP" type="number" class="inline" min="0" max="50" step="0.5" style="width:5em"> V/A</label>
+        <label>Battery <select id="battType" class="inline">
+          <option value="2">Li-Ion</option><option value="0">LiPo</option><option value="1">LiHV</option>
+          <option value="3">DC supply</option><option value="4">Not set</option></select></label>
+        <label>Cells <select id="battCells" class="inline">
+          <option value="0">-</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+        <button id="battApply">Apply</button>
+      </div>
+      <p class="muted">What powers the robot. With a battery type and cell count set, the boards report a low, empty or wrong
+        battery and won't start the motors on a low one; this page works out the charge from it. On a bench supply choose
+        <b>DC supply</b>. They never stop a running motor for the battery.</p>
+      <div class="actions">
+        <label>Current loop P <input id="curP" type="number" class="inline" min="0" max="50" step="0.5" style="width:5em"> V/A</label>
         <label>I <input id="curI" type="number" class="inline" min="0" max="100000" step="100" style="width:6em"> V/(A&middot;s)</label>
         <label>Filter <input id="curTf" type="number" class="inline" min="0" max="10" step="0.05" style="width:5em"> ms</label>
-        <button id="curApply">Apply to both</button>
-        <button id="curDefaults">Defaults</button>
+        <button id="curApply">Apply</button>
       </div>
-      <p class="muted" id="curNote"></p>
-      <p class="muted">The drivers' current (torque) controller: how quickly the motor current follows what the
-        balance controller asks for. It applies at once; press <b>Save &amp; reboot</b> on each driver to keep it
-        (<b>Revert</b> goes back to the saved values). The defaults (P 3, I 300, filter 0.53 ms) are slow on these
-        gimbal motors (2.8 &Omega; per phase): about 20 ms to follow a step. Raising <b>I</b> is the main way to speed it
-        up: roughly (2.8 + P) / I seconds, so I = 1500 gives about 4 ms and 3000 about 2 ms. Too much P can make the motor
-        whine or buzz. Re-run the spin test after a change. Needs driver firmware 1.4.</p>
-    </div>
-    <div class="panel">
-      <h2>Anti-cogging (both drivers)</h2>
-      <table class="ref" id="cogInfo"></table>
+      <p class="muted">How fast the motor current follows what the balance controller asks for. Motor identification sets it
+        to suit the motor, so it rarely needs changing. Too much P makes the motors whine.</p>
       <div class="actions">
-        <button id="cogOn">Turn on</button>
-        <button id="cogSlots">Slots only</button>
-        <button id="cogOff">Turn off</button>
-        <button id="cogCal">Measure</button>
-        <button id="cogRefine">Refine</button>
-        <button id="cogAbort">Stop</button>
-        <button id="cogClear">Clear</button>
-        <button id="cogRead">Read tables</button>
-        <a id="cogCsv" href="/cogging.csv" download hidden>Download CSV</a>
+        <button id="drvSave" class="primary">Save &amp; restart drivers</button>
+        <button id="drvRevert">Revert</button>
+        <button id="drvReboot">Restart only</button>
       </div>
-      <p class="muted" id="cogNote"></p>
-      <div class="chart-wrap" id="cogChartWrap" hidden><canvas id="cogChart"></canvas></div>
-      <p class="muted" id="cogChartNote" hidden>Current each driver adds at each encoder angle (mA): <span style="color:#4fa3ff">left</span>,
-        <span style="color:#ff9f43">right</span>. The angle is the encoder's own, so the two wheels don't line up with each other.</p>
-      <p class="muted">The motors' magnets pull towards the stator teeth (264 steps per turn on these motors), so the wheels
-        have slightly preferred positions. Standing still, the balance controller feels them as bumps: a small sway, worse
-        on motors that cog more. Anti-cogging measures the bumps once on each driver and then cancels them by adding the
-        opposite current at every angle, at low wheel speeds (it fades out between 6 and 15 rad/s).
-        <b>Read tables</b> shows what each driver has stored (and offers it as a CSV).
-        <b>Measure</b>: lay the robot down with both wheels free; each driver turns its wheel slowly one turn each way
-        (about a minute, the controller sends no current meanwhile). <b>Agreement</b> above about 85% is good; if the
-        <b>largest position error</b> is over about 5 mrad, run <b>Refine</b> once (it measures again with the
-        correction applied and adds what's left). Then <b>Turn on</b> and press <b>Save &amp; reboot</b> on each driver to
-        keep the tables and the setting. <b>Slots only</b> leaves out the slowest bumps (1&ndash;3 per turn): on e4a7d0 full
-        compensation calmed the sway but let the robot wander slowly, probably because the 2-per-turn part changes with
-        the load on the bearings. On/off/slots applies at once, also while balancing, so you can compare. Re-measure after
-        changing a motor or its magnet. Needs driver firmware 1.7.</p>
-    </div>
-    <div class="panel">
-      <h2>Wheel spin test (for tuning)</h2>
-      <div class="actions">
-        <label>Current <input id="spinAmps" type="number" class="inline" value="0.1" min="0.02" max="0.5" step="0.02" style="width:5em"> A</label>
-        <label>Step <input id="spinMs" type="number" class="inline" value="200" min="50" max="2000" step="50" style="width:5em"> ms</label>
-        <button id="spinBtn">Run spin test</button>
-      </div>
-      <p class="muted">Measures how much the wheels accelerate per amp (the motors' torque constant, which the balance
-        model needs). Lay the robot down so both wheels turn freely, then run it: both wheels get the current forwards,
-        nothing, backwards, nothing, one step each, and it's recorded - download the CSV from Record on the Tune tab.
-        Start small: 0.1 A for 200 ms spins a free wheel up to a few tens of rad/s.</p>
-    </div>
-    <div class="panel">
-      <h2>Self-righting push test</h2>
-      <div class="actions">
-        <label>Push <input id="srPushMs" type="number" class="inline" value="150" min="50" max="500" step="10" style="width:5em"> ms</label>
-        <button id="srPushBtn" disabled>Push once</button>
-      </div>
-      <p class="muted">Checks the rocking direction before the robot first rights itself. Lay it on its hoop, then push:
-        both wheels get the rocking current (Tune tab: Self-righting) for this long, in the direction that should rock
-        it <b>towards upright</b>, and it's recorded. If it rocks further over instead, set <b>Flip rocking
-        direction</b> to 1. Pausing stops it.</p>
-    </div>
-    <div class="panel">
-      <h2>About</h2>
-      <p class="muted">Settings on the motor driver boards themselves, changed over CAN (driver firmware 1.1 or later;
-        older firmware is set up over USB serial). <b>Invert</b> and the alignment are pending until <b>Save &amp;
-        reboot</b>, which stops that motor, writes the driver's flash and restarts it. Nothing here works while the
-        robot is balancing - pause it or lay it down first.</p>
-      <p class="muted"><b>Re-run alignment</b> finds the angle between the motor's magnet sensor and its windings
-        again (needed after the motor, magnet or sensor is remounted). The driver reboots twice and the wheel turns a
-        little, so lay the robot on its side or lift that wheel.</p>
-      <h2 style="margin-top:14px">Wheels</h2>
-      <div class="actions">
-        <label>Left wheel: node <select id="drvNodeL" class="inline"></select></label>
-        <label>Right wheel: node <select id="drvNodeR" class="inline"></select></label>
-        <button id="drvSwap">Swap</button>
-      </div>
-      <p class="muted">Each driver board has a CAN node ID (1-15); these choose which boards are this robot's wheels
-        (saved here, nothing changes on the boards). <b>Swap</b> if the wheels respond to the wrong side's commands.
-        Nodes marked "heard" are reporting on the bus now. <b>Change node ID</b> (under a driver) changes the ID saved
-        on that board itself, e.g. to make room for more boards; this robot follows it.</p>
-      <p class="bad-text" id="drvLegacy" hidden>A board with firmware 1.0/1.1 set to "right" is reporting on the
-        bus (ID 0x100). Update it to 1.2 over USB: this firmware sends motor currents in the new format.</p>
+      <p class="muted"><b>Apply</b> works at once but is lost when the boards lose power; <b>Save</b> keeps it. Saving stops the
+        motors and restarts both boards: press <b>Start motors</b> afterwards. Pause the robot first for anything here.</p>
+      <p class="muted">Use <b>CAN Bench</b> for anti-cogging, motor identification and the sensor alignment (the board turns
+        the wheel by itself), and for the node ID and direction.</p>
     </div>
   </section>
 
@@ -704,59 +644,57 @@
         <div class="panel">
           <h2>This robot</h2>
           <table class="ref">
-            <tr><td>Name / WiFi</td><td id="iName">-</td></tr>
-            <tr><td>WiFi password</td><td id="iPass">-</td></tr>
-            <tr><td>Address</td><td>http://192.168.71.1/ on its own access point;
-              <span id="iHost">-</span> on a home network</td></tr>
-            <tr><td>Scan-to-join sign</td><td>Run <code>python tools/wifi_qr.py <span id="iSuffix">xxxxxx</span></code>
-              in the EBS-SBR repo.</td></tr>
-            <tr><td>Firmware</td><td id="buildInfo">-</td></tr>
+            <tr><td>Name / Wi-Fi</td><td id="iName">-</td></tr>
+            <tr><td>Password</td><td id="iPass">-</td></tr>
+            <tr><td>Address</td><td id="pageAddr">-</td></tr>
+            <tr><td>Controller</td><td>ESP32-S31, firmware <span id="buildInfo">-</span></td></tr>
+            <tr><td>Left driver</td><td id="iDrvL">-</td></tr>
+            <tr><td>Right driver</td><td id="iDrvR">-</td></tr>
+            <tr><td>Power</td><td id="iBatt">-</td></tr>
           </table>
         </div>
         <div class="panel">
-          <h2>Motor drivers</h2>
-          <table class="ref" id="drvTable">
-            <tr><td>Left</td><td id="iDrvL">-</td></tr>
-            <tr><td>Right</td><td id="iDrvR">-</td></tr>
+          <h2>Status light</h2>
+          <table class="ref">
+            <tr><td>Rainbow</td><td>Motors not started.</td></tr>
+            <tr><td>Green</td><td>Motors on at 0 A: paused.</td></tr>
+            <tr><td>Yellow</td><td>Waiting to be held upright.</td></tr>
+            <tr><td>White</td><td>Balancing.</td></tr>
+            <tr><td>Red</td><td>Fell over or stopped for safety, or a driver has a fault.</td></tr>
+            <tr><td>Bright red flash</td><td>The IMU stopped answering for a moment. If it happens when the robot is
+              touched or knocked, check the IMU's solder joints.</td></tr>
+            <tr><td>Magenta</td><td>Motor test from the serial console.</td></tr>
           </table>
-          <p class="muted">The controller starts FOC on the drivers once the gyro is calibrated: together if both have a
-            stored alignment, otherwise one at a time (the wheel turns during its alignment, and booting takes longer),
-            and restarts a driver that resets. After 3 failed starts it
-            gives up; <b>Retry motor start</b> (Tune tab) lets it try again.</p>
         </div>
       </div>
       <div>
         <div class="panel">
-          <h2>Starting up</h2>
+          <h2>How to use it</h2>
           <table class="ref">
-            <tr><td>Power on</td><td>The gyro offsets saved by <b>Zero IMU</b> (Tune tab) are used from the start, and it keeps
-              learning them. Press <b>Start motors</b> on the Tune tab if the motors don't start by themselves.</td></tr>
-            <tr><td>Balancing</td><td>Stand it upright and hold it still for a moment: it starts once it's within the
-              start angle of the set point and steady, then balances until it tips past the cut-out angle. Lay it down
-              (or let it fall) and the motors switch off. If the wheels spin up (lifted, or after a crash) it stops
-              and waits to be stood up again.</td></tr>
-            <tr><td>On its side</td><td>Leaning sideways past the side cut-out angle (Tune tab, Balance) it won't
-              balance or self-right: on its side the forward/back tilt reads about 0, like standing up. Stand it up or lay
-              it on its front or back.</td></tr>
-            <tr><td>Pause</td><td>Holds the motors at 0 A until resumed (not saved: it's balancing again after a restart).</td></tr>
-            <tr><td>Low battery</td><td>Below the battery cutoff (Tune tab, System) it stops balancing until the pack
-              is charged or swapped.</td></tr>
-            <tr><td>OLED</td><td>While booting: the step it's on, with a progress bar. Then shows the state, tilt, set point, motor currents and driver states, or a fault
-              screen naming the problem.</td></tr>
+            <tr><td>Start</td><td>Press <b>Start motors</b> (Tune tab) and wait for both drivers to show RUN, about 3 s. Press
+              <b>Resume</b>, then hold the robot upright and still: it takes over by itself.</td></tr>
+            <tr><td>Stop</td><td><b>Pause</b>, any face button on a gamepad, or the BOOT button on the controller board. Hold the
+              robot first: it falls over.</td></tr>
+            <tr><td>After a fall</td><td>The motors cut out past 25&deg; forwards or back, or 30&deg; sideways. Press
+              <b>Resume</b> and stand it up again.</td></tr>
+            <tr><td>Driving</td><td>The layout on the Control tab applies to touch and gamepads alike. Let go and it stops and
+              holds its place. It also stops if this page loses its connection.</td></tr>
+            <tr><td>Gamepads</td><td>Press a button once to wake it; the touch controls then hide. Any face button pauses and
+              <b>Start</b> resumes. One stick: left stick. Two sticks: left moves, right turns. Tank: one stick per wheel.</td></tr>
+            <tr><td>Turns by itself</td><td>Lay it down still and press <b>Zero IMU</b> (Tune tab).</td></tr>
+            <tr><td>Creeps or leans</td><td>Adjust the trim on the Tune tab, then <b>Save to flash</b>.</td></tr>
+            <tr><td>Settings</td><td>Sliders work at once. <b>Save to flash</b> keeps them; pause first.</td></tr>
           </table>
         </div>
         <div class="panel">
-          <h2>Using this page</h2>
-          <p class="intro">When a phone or Mac joins the robot's access point it opens this page in a captive-portal
-            window. That's a cut-down browser: it can block buttons, gamepads and downloads. If anything misbehaves,
-            open the page in a normal browser instead:</p>
+          <h2>Phone or handheld</h2>
+          <p class="intro">The window that opens by itself when you join the Wi-Fi is a cut-down browser: gamepads and full
+            screen don't work there. Open the page in Chrome instead. If Android says the network has no internet, choose
+            to stay connected.</p>
           <div class="actions">
             <a id="openBrowser2" class="button" href="/" target="_blank" rel="noopener">Open in browser ↗</a>
             <button type="button" id="copyAddr">Copy address</button>
           </div>
-          <p class="muted" id="pageAddr"></p>
-          <p class="intro">On iOS, choose "Use Other Network" / "Use Without Internet" if asked, so the phone stays
-            connected to the robot.</p>
         </div>
       </div>
     </div>
@@ -865,7 +803,7 @@ $("logClear").onclick = () => { $("log").textContent = ""; };
 // ---------------------------------------------------------------------
 // Tabs
 // ---------------------------------------------------------------------
-const TABS = ["tune", "control", "log", "info"];  // not drivers, wifi: not in the Mk2 firmware
+const TABS = ["tune", "control", "drivers", "log", "info"];  // not wifi: not in the Mk2 firmware
 let currentTab = "tune";
 function showTab(name) {
   if (!TABS.includes(name)) name = "tune";
@@ -921,7 +859,7 @@ function setConnected(on, text) {
   $("dot").classList.toggle("connected", on);
   $("statusText").textContent = text;
   for (const id of ["saveBtn", "loadBtn", "defaultsBtn", "pauseBtn", "pauseBtn2", "wifiScanBtn", "wifiConnectBtn",
-                    "wifiAddBtn", "capBtn", "apOnly", "selfRightBtn", "srPushBtn", "exportBtn", "importBtn"]) $(id).disabled = !on;
+                    "wifiAddBtn", "capBtn", "apOnly", "selfRightBtn", "exportBtn", "importBtn"]) $(id).disabled = !on;
   $("gyroRezeroBtn").disabled = !on || gyroBusy;
   $("joystickPad").classList.toggle("disabled", !on);
   if (on) { updateSaveButton(); if (wifi) renderWifi(wifi, true); }
@@ -1423,10 +1361,21 @@ function driverClass(d) {
 
 function batteryText(t) {
   if (!t.battKnown) return "-";
-  return `${t.battPct}% · ${t.batt.toFixed(2)} V` + (t.battLow ? " LOW" : "");
+  return (t.battPct >= 0 ? `${t.battPct}% · ` : "") + `${t.batt.toFixed(2)} V`;
+}
+// What the driver boards say powers them (battery type and cells, set on the
+// Drivers tab) and their own battery warnings.
+function batterySource(t) {
+  if (!t.battKnown) return "No reading from the motor drivers";
+  if (t.battType < 0) return "Reading the type from the drivers...";
+  if (t.battType === 3) return "DC supply";
+  const name = battName(t.battType, t.battCells);
+  if (name === "not set") return "Type not set: see Drivers";
+  return name + (t.battFlags & 32 ? ": EMPTY, stop now" : t.battFlags & 16 ? ": low, charge it"
+    : t.battFlags & 64 ? ": above full, wrong type?" : t.battPct < 0 ? ": not connected" : "");
 }
 function batteryClass(t) {
-  return !t.battKnown ? "" : t.battLow || t.battPct <= 10 ? "bad" : t.battPct <= 25 ? "warn" : "";
+  return !t.battKnown ? "" : t.battFlags & 48 ? "bad" : t.battFlags & 64 ? "warn" : t.battPct < 0 ? "" : t.battPct <= 10 ? "bad" : t.battPct <= 25 ? "warn" : "";
 }
 
 function showTelemetry(t) {
@@ -1438,15 +1387,11 @@ function showTelemetry(t) {
   const battCls = batteryClass(t);
   setTile("tBatt", batteryText(t), battCls);
   setTile("cBatt", batteryText(t), battCls);
+  setText($("cBattK"), t.battKnown ? batterySource(t) : "Battery");
   const bar = $("tBattBar");
-  bar.style.width = (t.battKnown ? t.battPct : 0) + "%";
+  bar.style.width = (t.battKnown ? Math.max(0, t.battPct) : 0) + "%";
   bar.style.background = `var(--${battCls === "bad" ? "bad" : battCls === "warn" ? "warn" : "ok"})`;
-  setText($("tBattTime"), !t.battKnown ? "No reading from the motor drivers"
-    : t.battLow ? "Low - charge it soon"
-    : t.battMins === -3 ? `Left ${t.battL.toFixed(2)} V, right ${t.battR.toFixed(2)} V`
-    : t.battMins >= 0 ? `~${t.battMins >= 60 ? Math.floor(t.battMins / 60) + " h " : ""}${t.battMins % 60} min left`
-    : t.battMins === -2 ? "Not discharging"
-    : "Estimating time left...");
+  setText($("tBattTime"), batterySource(t));
   $("tBattTime").title = "Estimated from how fast the level has fallen over the last 10 minutes; " +
     "needs ~2 minutes of use, and shows nothing on a bench supply or while idle.";
 
@@ -1490,7 +1435,8 @@ function showTelemetry(t) {
   }
 
   showCapture(t.cap);
-  setText($("battChartNow"), t.battKnown ? `${t.batt.toFixed(2)} V · ${t.battPct}%` : "no reading");
+  setText($("battChartNow"), t.battKnown ? batteryText(t) : "no reading");
+  setText($("iBatt"), t.battKnown ? `${batteryText(t)}, ${batterySource(t)}` : batterySource(t));
   hist.push(t);
   charts.changed();
 }
@@ -1914,12 +1860,23 @@ function setLayout(name) {
   driveLayout = LAYOUT_HELP[name] ? name : "stick";
   layoutSelect.value = driveLayout;
   $("joystickPad").hidden = driveLayout === "split" || driveLayout === "tank";
+  document.body.classList.toggle("one-stick", !$("joystickPad").hidden);
   $("splitTracks").hidden = driveLayout !== "split";
   $("tankTracks").hidden = driveLayout !== "tank";
   setText($("layoutHelp"), LAYOUT_HELP[driveLayout] + " It stops when you let go, or if this page loses its connection.");
   storageSet(LAYOUT_KEY, driveLayout);
 }
 layoutSelect.addEventListener("change", () => setLayout(layoutSelect.value));
+
+// Held sideways, the single stick goes under the thumb of choice.
+const SIDE_KEY = "sbr.stickSide";
+function setSide(side) {
+  joystickUp();
+  document.body.classList.toggle("stick-left", side === "left");
+  $("sideBtn").textContent = side === "left" ? "Move right \u2192" : "\u2190 Move left";
+  storageSet(SIDE_KEY, side);
+}
+$("sideBtn").onclick = () => setSide(document.body.classList.contains("stick-left") ? "right" : "left");
 
 function joystickDown(e) {
   if (!isOpen()) return;
@@ -1985,12 +1942,22 @@ function stopGamepadDrive() {
   for (const t of Object.values(tracks)) if (!t.held) t.show(0);
   selectedGamepadIndex = -1;
   gamepadSelect.value = "-1";
+  showPadMode();
   if (!joyDragging) {
     joyX = 0; joyY = 0;
     updateNub(0, 0);
     sendJoystick();
   }
 }
+
+// A gamepad in use replaces the touch controls (body.pad in the CSS).
+function showPadMode() {
+  const gp = selectedGamepadIndex === -1 ? null : getPads()[selectedGamepadIndex];
+  if (gp && joyDragging) joystickUp();
+  document.body.classList.toggle("pad", !!gp);
+  if (gp) setText($("padName"), gp.id.replace(/\s*\(.*$/, "") || "Gamepad");
+}
+$("padTouch").onclick = () => { gamepadSelect.value = "-1"; gamepadSelect.dispatchEvent(new Event("change")); };
 
 function refreshGamepadList() {
   const pads = getPads();
@@ -2025,6 +1992,7 @@ function refreshGamepadList() {
     ? "This browser doesn't support gamepads here (try Chrome or Edge, outside the captive-portal window)."
     : found ? `${found} controller${found > 1 ? "s" : ""} detected.`
     : "No controller detected - press a button on it, then hit Rescan.";
+  showPadMode();
 }
 
 gamepadSelect.addEventListener("change", () => {
@@ -2037,6 +2005,7 @@ gamepadSelect.addEventListener("change", () => {
   selectedGamepadIndex = idx;
   const gp = getPads()[idx];
   if (gp) { storageSet(GAMEPAD_ID_KEY, gp.id); log(`Gamepad: ${gp.id}`); }
+  showPadMode();
 });
 
 $("gamepadRescan").addEventListener("click", refreshGamepadList);
@@ -2081,6 +2050,7 @@ function pollGamepadDrive() {
   }
 
   joyX = x; joyY = y;
+  setText($("padReadout"), `move ${y.toFixed(2)} · turn ${x.toFixed(2)}`);
   updateNub(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y)));
   sendJoystick();
 }
@@ -2281,271 +2251,89 @@ $("copyAddr").onclick = () => {
 // Message handlers
 // ---------------------------------------------------------------------
 // ---------------------------------------------------------------------
-// Drivers tab
+// Drivers tab: what the two MiniFOC boards report about themselves, and the
+// settings that don't make a board turn its motor by itself.
 // ---------------------------------------------------------------------
-let driversMsg = null;
+const BATT_NAMES = ["LiPo", "LiHV", "Li-Ion"];
+const DRV_ERRORS = { 1: "motor set-up failed", 2: "current sensor failed", 3: "alignment failed (sensor or current sense)",
+                     4: "motor chip fault: over-current, too hot or low voltage", 5: "start refused: battery low" };
+const battName = (type, cells) => type === 3 ? "DC supply" : type >= 0 && type <= 2 && cells >= 2 ? `${cells}S ${BATT_NAMES[type]}` : "not set";
+const fixed = (v, n, unit) => v === null ? "-" : v.toFixed(n) + " " + unit;
+
+function driverRows(d) {
+  const off = d.link === "Offline";
+  const live = [];
+  if (d.flags & 8) live.push("MOTOR CHIP FAULT");
+  if (d.flags & 32) live.push("BATTERY EMPTY"); else if (d.flags & 16) live.push("battery low");
+  if (d.flags & 64) live.push("battery above full: wrong type or cells?");
+  return [
+    ["State", off ? "Not answering: check its power and the CAN cable" : [d.link, ...live].join(" · ")],
+    ["Last error", !d.errs ? "None" : `${DRV_ERRORS[d.err] || "code " + d.err} (${d.errs} since power-on)`],
+    ["Supply", fixed(d.v, 2, "V") + (d.a === null ? "" : `, ${d.a.toFixed(2)} A, ${(d.v * d.a).toFixed(1)} W`)],
+    ["Battery type", d.batt === null ? "-" : battName(d.batt, d.cells)],
+    ["Motor now", d.iq === null ? "-" : `${d.iq.toFixed(2)} A, ${d.w.toFixed(1)} rad/s`],
+    ["Motor", d.pp === null ? "-" : `${d.pp} pole pairs, ${fixed(d.r, 2, "Ω")}` +
+      (d.l ? `, ${(d.l * 1000).toFixed(2)} mH` : "") + (d.kv ? `, ${d.kv.toFixed(0)} rpm/V` : "")],
+    ["Current limit", fixed(d.lim, 2, "A")],
+    ["Current loop", d.p === null || d.i === null || d.tf === null ? "-"
+      : `P ${+d.p.toFixed(2)}, I ${Math.round(d.i)}, filter ${(d.tf * 1000).toFixed(2)} ms` + (d.hz ? `, ${(d.hz / 1000).toFixed(1)} kHz` : "")],
+    ["Anti-cogging", d.cog === null ? "-" : ["off", "on", "slots only"][d.cog] ?? "?"],
+    ["Alignment", d.cfg === null ? "-" : (d.cfg & 2 ? "stored" : "not stored: the wheel turns at each start") +
+      (d.cfg & 1 ? ", direction inverted" : "")],
+    ["Board", (d.name || "-") + (d.rev ? ` rev ${d.rev}` : "") + `, CAN node ${d.node}`],
+    ["Firmware", d.proto ? `${d.fw} (CAN protocol ${d.proto})` + (d.proto < 10 ? ": update it for the battery type" : "") : "-"],
+    ["Serial", d.sn || "-"],
+  ];
+}
+
+// The forms follow the left board until they're edited.
+const drvEdited = { batt: false, cur: false };
+for (const [id, k] of [["battType", "batt"], ["battCells", "batt"], ["curP", "cur"], ["curI", "cur"], ["curTf", "cur"]]) {
+  $(id).addEventListener("input", () => { drvEdited[k] = true; });
+}
 
 function renderDrivers(m) {
-  driversMsg = m;
-  const busy = !!m.job;
-  setText($("drvJob"), m.job ? "Working: " + m.job : m.balancing ? "Balancing - pause it or lay it down to change driver settings." : "\u00a0");
-  const heard = new Set(m.heard || []);
-  m.d.forEach((d, i) => {
-    const nodeName = (v) => v ? `${v}` : "not set";
-    const rows = [["CAN node", `${d.node} (commands 0x${(0x20 + d.node).toString(16).padStart(3, "0")}, ` +
-                               `telemetry 0x${(0x100 + d.node).toString(16)})`], ["State", d.link]];
-    if (d.known) rows.push(["Board", d.model || "not reported (firmware before 1.3)"]);
-    if (d.serial) rows.push(["Serial number", d.serial]);
-    if (d.known) rows.push(["Firmware", `${d.fw} (CAN protocol ${d.proto}, ${d.kb} KB)` +
-                                        (d.proto < 3 ? " - update to 1.2: it won't receive motor currents from this controller" : "")]);
-    else if (d.old) rows.push(["Firmware", "1.0 or older: settings over CAN need 1.1 (update over USB)"]);
-    else rows.push(["Firmware", "-"]);
-    const a = d.active, p = d.pending;
-    if (a) {
-      const pendNote = (now, next) => (p && next !== now) ? ` \u2192 ${next} after save` : "";
-      if (p && p.node !== a.node) rows.push(["Node ID", `${nodeName(a.node)} \u2192 ${nodeName(p.node)} after save`]);
-      rows.push(["Direction", (a.invert ? "inverted" : "normal") + pendNote(a.invert ? "inverted" : "normal", p && (p.invert ? "inverted" : "normal"))]);
-      const calNow = a.cal ? `stored (${a.ccw ? "CCW" : "CW"}, ${a.zero.toFixed(3)} rad)` : "none: aligns at every start";
-      rows.push(["Alignment", calNow + (p && p.cal !== a.cal ? (p.cal ? " \u2192 new one after save" : " \u2192 cleared after save") : "")
-        + (a.cal ? (d.calUsed ? ", used at the last start" : ", not used at the last start") : "")]);
-    }
-    if (d.loop) rows.push(["Current loop", `P ${+d.loop.p.toFixed(3)} V/A, I ${+d.loop.i.toFixed(1)} V/(A\u00b7s), ` +
-                                          `filter ${(d.loop.tf * 1000).toFixed(2)} ms` +
-                                          (d.loop.hz > 0 ? ` (FOC loop ${(d.loop.hz / 1000).toFixed(1)} kHz)` : "")]);
-    const t = $("drvInfo" + i);
-    t.innerHTML = "";
-    for (const [k, v] of rows) {
-      const tr = document.createElement("tr");
-      const td1 = document.createElement("td"), td2 = document.createElement("td");
-      td1.textContent = k; td2.textContent = v;
-      tr.append(td1, td2);
-      t.appendChild(tr);
-    }
-    const can = d.known && d.proto >= 2 && d.link !== "OFFLINE" && !busy && !m.balancing;
-    const acts = $("drvActions" + i);
-    acts.innerHTML = "";
-    const btn = (label, op, opts = {}) => {
-      const b = document.createElement("button");
-      b.textContent = label;
-      if (opts.cls) b.className = opts.cls;
-      b.disabled = !can || opts.disabled;
-      b.onclick = async () => {
-        if (opts.ask && !(await ask(opts.ask, opts.okLabel || label, !!opts.danger))) return;
-        send({ cmd: "driver", side: i, op, value: opts.value });
-      };
-      acts.appendChild(b);
-    };
-    if (a) {
-      const inv = p ? p.invert : a.invert;
-      btn(inv ? "Normal direction" : "Invert direction", "invert", { value: inv ? 0 : 1,
-        ask: "Flipping this wheel's direction makes the balance controller push it the wrong way unless the motor " +
-             "is mounted or wired differently from the other one. It takes effect after Save & reboot. Change it?" });
-      btn("Save & reboot", "save", { cls: d.unsaved ? "primary" : "", disabled: !d.unsaved });
-      btn("Revert", "revert", { disabled: !d.unsaved });
-      btn("Re-run alignment", "recal", { ask: "The " + (i ? "right" : "left") + " driver reboots twice and its wheel " +
-        "turns a little while it aligns (about 15 s). Lay the robot on its side or lift that wheel first.", okLabel: "Align" });
-      btn("Reboot", "reboot");
-      // Change the node ID saved on this board.
-      if (d.proto >= 3) {
-        const sel = document.createElement("select");
-        sel.className = "inline";
-        sel.setAttribute("aria-label", "New node ID");
-        for (let n = 1; n <= 15; n++) {
-          if (n === d.node || n === m.d[1 - i].node || heard.has(n)) continue;
-          const o = document.createElement("option");
-          o.value = n; o.textContent = `node ${n}`;
-          sel.appendChild(o);
-        }
-        sel.disabled = !can;
-        acts.appendChild(sel);
-        btn("Change node ID", "setNode", { get value() { return +sel.value; },
-          ask: "Change the node ID saved on the " + (i ? "right" : "left") + " driver board? It reboots with new CAN " +
-               "IDs and this robot uses the new ID for that wheel.", okLabel: "Change" });
-      }
-    }
-    setText($("drvResult" + i), d.result || "");
+  m.drv.forEach((d, i) => {
+    const table = $("drvInfo" + i);
+    driverRows(d).forEach(([name, text], r) => {
+      if (!table.rows[r]) { const row = table.insertRow(); row.insertCell().textContent = name; row.insertCell(); }
+      setText(table.rows[r].cells[1], text);
+    });
+    table.rows[0].cells[1].className = d.link === "Running" && !(d.flags & 0x78) ? "ok-text" : d.link === "Fault" || d.flags & 0x28 ? "bad-text" : "warn-text";
   });
-  // Wheel -> node dropdowns (don't rebuild while one is open).
-  for (const [id, i] of [["drvNodeL", 0], ["drvNodeR", 1]]) {
-    const sel = $(id);
-    if (document.activeElement === sel) continue;
-    sel.innerHTML = "";
-    for (let n = 1; n <= 15; n++) {
-      const o = document.createElement("option");
-      o.value = n;
-      o.textContent = n + (heard.has(n) ? " (heard)" : "");
-      sel.appendChild(o);
-    }
-    sel.value = m.d[i].node;
-    sel.disabled = busy || m.balancing;
+  const [a, b] = m.drv;
+  setText($("drvUnsaved"), m.drv.some(d => d.cfg & 8) ? "Not saved yet" : "");
+  if (!drvEdited.batt && a.batt !== null) { $("battType").value = a.batt; $("battCells").value = a.cells || 0; }
+  if (!drvEdited.cur && a.p !== null && a.i !== null && a.tf !== null) {
+    $("curP").value = +a.p.toFixed(3); $("curI").value = Math.round(a.i); $("curTf").value = +(a.tf * 1000).toFixed(3);
   }
-  $("drvLegacy").hidden = !heard.has(0);
-  $("drvSwap").disabled = busy || m.balancing;
-  renderCurrentLoop(m, busy);
-  renderCogging(m, busy);
+  const differ = a.batt !== null && b.batt !== null && battName(a.batt, a.cells) !== battName(b.batt, b.cells);
+  if (differ) setText($("drvUnsaved"), "The two boards have different battery settings");
 }
 
-// Anti-cogging panel.
-const COG_FAIL = { 1: "FOC stopped", 2: "a current command arrived", 3: "the wheel didn't follow (blocked?)",
-                   4: "stopped", 5: "angles missed", 6: "no table to refine" };
-function cogText(g) {
-  if (!g) return "-";
-  const parts = [];
-  if (g.st >= 1 && g.st <= 3) parts.push(`measuring: ${["", "settling", "forwards", "backwards"][g.st]} ${g.det}%`);
-  if (g.fl & 1) {
-    let t = `table ${g.amp} mA peak-to-peak, friction ${g.fric} mA`;
-    if (g.q !== undefined) t += `, agreement ${g.q}%`;
-    if (g.err !== undefined && g.st >= 4) t += `, largest position error ${g.err >= 25.5 ? "> 25" : g.err.toFixed(1)} mrad`;
-    if (g.noise !== undefined) t += `, noise left out ${g.noise.toFixed(1)} mA`;
-    if (g.fl & 32) t += " (refined)";
-    parts.push(t);
-  } else parts.push("no table");
-  if (g.fl & 8) parts.push("measured with the other sensor direction - not used, measure again");
-  if (g.st === 5) parts.push("last measurement failed: " + (COG_FAIL[g.det] || g.det));
-  parts.push((g.fl & 2) ? ((g.fl & 64) ? "SLOTS ONLY" : "ON") + ((g.fl & 16) ? " (applied)" : "") : "off");
-  if (g.fl & 4) parts.push("UNSAVED");
-  return parts.join("; ");
-}
-function renderCogging(m, busy) {
-  const [l, r] = m.d;
-  const ok = m.d.every((d) => d.known && d.proto >= 7 && d.link !== "OFFLINE");
-  const t = $("cogInfo");
-  t.innerHTML = "";
-  [["Left", l], ["Right", r]].forEach(([k, d]) => {
-    const tr = document.createElement("tr");
-    const td1 = document.createElement("td"), td2 = document.createElement("td");
-    td1.textContent = k;
-    td2.textContent = d.known && d.proto >= 7 ? cogText(d.cog) : "needs driver firmware 1.7";
-    tr.append(td1, td2);
-    t.appendChild(tr);
-  });
-  const tables = m.d.every((d) => d.cog && (d.cog.fl & 1) && !(d.cog.fl & 8));
-  const on = m.d.every((d) => d.cog && (d.cog.fl & 2));
-  const measure = ok && !busy && m.tipped;
-  $("cogCal").disabled = !measure;
-  $("cogRefine").disabled = !measure || !tables;
-  $("cogAbort").disabled = !m.cogCal;
-  $("cogClear").disabled = !ok || busy || m.balancing;
-  const slots = m.d.every((d) => d.cog && (d.cog.fl & 2) && (d.cog.fl & 64));
-  $("cogOn").disabled = !ok || busy || (on && !m.d.some((d) => d.cog && (d.cog.fl & 64)));
-  $("cogSlots").disabled = !ok || busy || slots;
-  $("cogOff").disabled = !ok || busy || !m.d.some((d) => d.cog && (d.cog.fl & 2));
-  $("cogRead").disabled = !ok || busy || m.balancing || !m.d.some((d) => d.cog && (d.cog.fl & 1));
-  $("cogCsv").hidden = !m.cogTab;
-  if (m.cogTab && m.cogTabV !== cogTabSeen) { cogTabSeen = m.cogTabV; loadCogTables(); }
-  setText($("cogNote"), !ok ? "Both drivers need firmware 1.7 or later (and to be online)."
-    : m.cogCal ? "Measuring - keep both wheels free. Stop cancels it."
-    : !m.tipped ? "Lay the robot down (past the cut-out angle) with both wheels free to measure."
-    : (on && !tables) ? "Turned on, but a driver has no table: measure first." : "");
-}
-$("cogCal").onclick = async () => {
-  if (!(await ask("Both wheels turn slowly, one turn each way, for about a minute. Make sure they're free to turn " +
-                  "(robot lying down, nothing touching the wheels).", "Measure"))) return;
-  send({ cmd: "driver", op: "cogCal" });
+const drvSend = (op, more = {}) => {
+  if (!pausedNow) { toast("Pause first", false); return false; }
+  send({ cmd: "drv", op, ...more });
+  return true;
 };
-$("cogRefine").onclick = () => send({ cmd: "driver", op: "cogRefine" });
-$("cogRead").onclick = () => send({ cmd: "driver", op: "cogRead" });
-
-// Chart of the tables last read (fetched from /cogging.csv).
-let cogTabSeen = -1, cogRows = null;
-async function loadCogTables() {
-  try {
-    const r = await fetch("/cogging.csv", { cache: "no-store" });
-    if (!r.ok) return;
-    const lines = (await r.text()).trim().split("\n").slice(1);
-    cogRows = lines.map((l) => l.split(",").map((v) => (v === "" ? NaN : Number(v))));
-    $("cogChartWrap").hidden = false;
-    $("cogChartNote").hidden = false;
-    drawCogChart();
-  } catch (e) { /* page offline: leave the old chart */ }
-}
-function drawCogChart() {
-  const cv = $("cogChart");
-  if (!cogRows || cv.offsetParent === null) return;
-  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
-  cv.width = W * dpr; cv.height = H * dpr;
-  const g = cv.getContext("2d");
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.clearRect(0, 0, W, H);
-  let max = 10;
-  for (const row of cogRows) for (const v of [row[2], row[3]]) if (Number.isFinite(v)) max = Math.max(max, Math.abs(v));
-  max = Math.ceil(max / 10) * 10;
-  const L = 40, R = 6, T = 6, B = 18, x = (deg) => L + (W - L - R) * deg / 360, y = (v) => T + (H - T - B) * (0.5 - v / (2 * max));
-  const css = getComputedStyle(document.documentElement);
-  g.strokeStyle = css.getPropertyValue("--muted") || "#888"; g.fillStyle = g.strokeStyle;
-  g.lineWidth = 0.5; g.font = "11px sans-serif"; g.globalAlpha = 0.6;
-  for (const v of [-max, 0, max]) { g.beginPath(); g.moveTo(L, y(v)); g.lineTo(W - R, y(v)); g.stroke(); g.fillText(String(v), 2, y(v) + 4); }
-  for (let d = 0; d <= 360; d += 90) g.fillText(d + "\u00b0", Math.min(x(d) - 8, W - 28), H - 4);
-  g.globalAlpha = 1; g.lineWidth = 1;
-  [[2, "#4fa3ff"], [3, "#ff9f43"]].forEach(([col, colour]) => {
-    g.strokeStyle = colour; g.beginPath();
-    let started = false;
-    for (const row of cogRows) {
-      if (!Number.isFinite(row[col])) continue;
-      const px = x(row[1]), py = y(row[col]);
-      if (started) g.lineTo(px, py); else { g.moveTo(px, py); started = true; }
-    }
-    g.stroke();
-  });
-}
-window.addEventListener("resize", () => requestAnimationFrame(drawCogChart));
-document.querySelector('.tab[data-tab="drivers"]').addEventListener("click", () => requestAnimationFrame(drawCogChart));
-$("cogAbort").onclick = () => send({ cmd: "driver", op: "cogAbort" });
-$("cogClear").onclick = async () => {
-  if (!(await ask("Forget both drivers' anti-cogging tables? (Revert or not saving brings them back.)", "Clear", true))) return;
-  send({ cmd: "driver", op: "cogClear" });
-};
-$("cogOn").onclick = () => send({ cmd: "driver", op: "cogOn" });
-$("cogSlots").onclick = () => send({ cmd: "driver", op: "cogSlots" });
-$("cogOff").onclick = () => send({ cmd: "driver", op: "cogOff" });
-
-// Current loop panel: shows the left driver's values until edited.
-let curEdited = false;
-function renderCurrentLoop(m, busy) {
-  const [l, r] = [m.d[0], m.d[1]];
-  const ok = m.d.every((d) => d.known && d.proto >= 5 && d.link !== "OFFLINE");
-  const ids = ["curP", "curI", "curTf"];
-  if (!curEdited && l.loop && !ids.includes(document.activeElement && document.activeElement.id)) {
-    $("curP").value = +l.loop.p.toFixed(3);
-    $("curI").value = +l.loop.i.toFixed(1);
-    $("curTf").value = +(l.loop.tf * 1000).toFixed(3);
-  }
-  for (const id of ids) $(id).disabled = !ok;
-  $("curApply").disabled = !ok || busy || m.balancing;
-  $("curDefaults").disabled = !ok;
-  const same = l.loop && r.loop && l.loop.p === r.loop.p && l.loop.i === r.loop.i && l.loop.tf === r.loop.tf;
-  setText($("curNote"), !ok ? "Both drivers need firmware 1.4 or later (and to be online)."
-    : m.balancing ? "Pause it or lay it down to change the current loop."
-    : (l.loop && r.loop && !same) ? "The two drivers have different values - Apply to both to match them." : "");
-}
-for (const id of ["curP", "curI", "curTf"]) $(id).addEventListener("input", () => { curEdited = true; });
-$("curDefaults").onclick = () => {
-  $("curP").value = 3; $("curI").value = 300; $("curTf").value = 0.53;
-  curEdited = true;
+$("battApply").onclick = () => {
+  const type = +$("battType").value, cells = type <= 2 ? +$("battCells").value : 0;
+  if (type <= 2 && cells < 2) { toast("Choose the number of cells", false); return; }
+  if (drvSend("battery", { type, cells })) drvEdited.batt = false;
 };
 $("curApply").onclick = () => {
-  const p = Number($("curP").value), i = Number($("curI").value), tfMs = Number($("curTf").value);
-  if (![p, i, tfMs].every(Number.isFinite)) return;
-  curEdited = false;
-  send({ cmd: "driver", op: "currentLoop", p, i, tf: tfMs / 1000 });
+  const p = +$("curP").value, i = +$("curI").value, tf = +$("curTf").value / 1000;
+  if (drvSend("loop", { p, i, tf })) drvEdited.cur = false;
+};
+$("drvRevert").onclick = () => { if (drvSend("revert")) drvEdited.batt = drvEdited.cur = false; };
+$("drvSave").onclick = async () => {
+  if (await ask("Both boards stop their motors, save and restart. Lay the robot down first.", "Save & restart")) drvSend("save");
+};
+$("drvReboot").onclick = async () => {
+  if (await ask("Both boards stop their motors and restart. Changes that aren't saved are lost.", "Restart")) drvSend("reboot");
 };
 
-function sendDriverNodes() {
-  send({ cmd: "driver", op: "nodes", left: +$("drvNodeL").value, right: +$("drvNodeR").value });
-}
-$("drvNodeL").onchange = sendDriverNodes;
-$("drvNodeR").onchange = sendDriverNodes;
-
-document.querySelectorAll("[data-drv]").forEach((b) => {
-  b.onclick = () => send({ cmd: "driver", side: +b.dataset.drv, op: b.dataset.op });
-});
-$("spinBtn").onclick = () => send({ cmd: "spinTest", amps: Number($("spinAmps").value), ms: Number($("spinMs").value) });
-$("srPushBtn").onclick = () => send({ cmd: "selfRightPush", ms: Number($("srPushMs").value) });
 $("gpPairBtn").onclick = () => send({ cmd: "gpPair" });
-$("gpForgetBtn").onclick = async () => {
-  if (await ask("Forget the paired controller? You'll need to pair it again to use it.", "Forget", true)) send({ cmd: "gpForget" });
-};
-$("drvSwap").onclick = () => send({ cmd: "driver", op: "swap" });
 
 const handlers = {
   info(m) {
@@ -2554,12 +2342,9 @@ const handlers = {
     document.title = `${m.name} - Self-balancing Robot`;
     setText($("iName"), m.name);
     setText($("iPass"), m.apPassword);
-    setText($("iHost"), `http://${m.hostname}.local/`);
-    setText($("iSuffix"), m.suffix);
     fwVersion = m.fw || "";
     buildDate = m.build || "";
-    $("buildInfo").textContent = (m.fw ? `Version ${m.fw}, built ${m.build}.` : `Built ${m.build}.`) +
-      (m.psram ? "" : " No PSRAM found: recordings are limited to a few seconds.");
+    $("buildInfo").textContent = `${m.fw} (${m.build})`;
   },
   log(m) { deviceLog(m.boot, m.lines); },
   wifi: (m) => renderWifi(m),
@@ -2601,6 +2386,7 @@ const handlers = {
 connect(); // first, so nothing below can prevent the socket coming up
 refreshGamepadList();
 setLayout(storageGet(LAYOUT_KEY) || "stick");
+setSide(storageGet(SIDE_KEY) || "right");
 setInterval(pollGamepadDrive, GAMEPAD_POLL_MS);
 </script>
 </body>

@@ -2,6 +2,7 @@
 // replies, latest telemetry. Owned by the control task. Pure C++.
 #pragma once
 
+#include "can/DriverConfig.h"
 #include "can/MinifocProtocol.h"
 
 enum class LinkState : uint8_t { Offline, Idle, Starting, Running, Fault };
@@ -48,6 +49,7 @@ struct DriverLink {
     uint8_t lastError   = 0;  // last ERR_* code
     uint32_t errorCount = 0, nackCount = 0;
     uint8_t lastNack    = 0;
+    DriverConfig cfg;
 
     void onFrame(const uint8_t *d, uint8_t len, uint32_t now)
     {
@@ -80,8 +82,14 @@ struct DriverLink {
                 infoOk = true;
                 break;
             case kSetParam:
+                cfg.onFrame(d, len);
                 if (len < 7 || d[1] != kParamVelocityIntervalMs) return;
                 intervalOk = d[2] == 0 && getF32(&d[3]) == kVelocityIntervalMs;
+                break;
+            case kSave:
+            case kReboot:
+                cfg.onFrame(d, len);
+                if (len >= 2 && d[1] == 0) goOffline();  // it restarts now: read everything again
                 break;
             case kNack:
                 ++nackCount;
@@ -92,6 +100,7 @@ struct DriverLink {
                 if (len >= 5) lastError = static_cast<uint8_t>(getF32(&d[1]));
                 break;
             default:
+                cfg.onFrame(d, len);
                 break;
         }
     }
@@ -120,6 +129,7 @@ private:
         iq = id    = 0.0f;
         intervalOk = false;
         infoOk     = false;
+        cfg.clear();
     }
 
     void onStatus(const uint8_t *d, uint8_t len, uint32_t now)

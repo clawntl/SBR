@@ -159,7 +159,7 @@ const uint32_t err = can0.begin(s);              // call from a task pinned to c
 
 ### 4.2 Frames (BLDC-Driver protocol 11, firmware ≥ 1.12)
 
-Always target the latest BLDC-Driver; checked against firmware 1.12.1 (2026-12-12) and the unmerged `feature/sound` branch (1.13.0, protocol 12, which the robot's drivers run; it only adds `CMD_SOUND`).
+Always target the latest BLDC-Driver; checked against firmware 1.12.1 (2026-12-12) and the unmerged `feature/sound` branch (1.13.0, protocol 12, which the robot's drivers run; it only adds `CMD_SOUND`, which this firmware never sends).
 
 Changes since protocol 7 that matter here: battery flags in the status frame (8), CAN FD (9: the driver answers in the host's format, so this classic CAN host is unaffected), motor settings and a configurable current limit (10), firmware update over CAN (11: driver state 4 = bootloader, treated as Offline). The FOC loop runs at about 15 kHz; the current loop is tuned to about 80 Hz (use it in the Stage 6 model).
 
@@ -188,10 +188,12 @@ Controller → driver commands used, on `0x020 + n`:
 
 - `[0x10]` Start FOC. Blocks the driver (no status frames) about 3 s on a MiniFOC Mk2 with a stored alignment, up to about 7 s without (sensor alignment), then it replies. The start timeout is 10 s (§4.3).
 - `[0x20]` GET_INFO.
+- `[0x21][1]` GET_CONFIG, `[0x28][param]` GET_PARAM: read once when a driver comes online (loop rate and config flags every 2 s unless `Active`), for the page's Drivers tab and the battery display (`can/DriverConfig.h`). The battery type and cell count (`0x25`, `0x24`) decide how the voltage is shown.
+- From the Drivers tab only, with the motors off (user, 2026-12-12): SET_PARAM battery type and cells, current loop P/I/filter; SAVE, REVERT, REBOOT.
 - `[0x27][page]` GET_BOARD_INFO.
 - `[0x22][0x10][f32 ms]` SET_PARAM velocity interval. Runtime only: re-send after every driver reset.
 
-**Never send** SAVE (`0x24`), REBOOT (`0x26`) or node/invert changes while balancing; both stop the motor. Driver configuration is done with CAN Bench, not from this firmware, unless the user asks.
+**Never send** SAVE (`0x24`), REBOOT (`0x26`) or node/invert changes while balancing; both stop the motor. Other driver configuration is done with CAN Bench, not from this firmware, unless the user asks.
 
 **Anti-cogging** (`CMD_COGGING` `0x29`, `PARAM_COG_COMP`, protocol 7) is configured and calibrated with CAN Bench only; this firmware never sends them. A calibration aborts if a current command above 50 mA arrives, so calibrate with the controller off the bus or in `Disabled` (it sends 0 A).
 

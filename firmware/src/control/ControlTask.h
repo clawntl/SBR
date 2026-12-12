@@ -130,6 +130,9 @@ bool peakStart();
 
 // `start`: START_FOC to both drivers. Ignored unless Disabled.
 bool startDrivers();
+// Marks the driver settings that change as unknown, so the supervisor reads
+// them again.
+bool refreshDrivers();
 // `cur`: test currents, A, clamped to kTestCurrentMaxA; 0 A after
 // kTestCurrentMs without a repeat. Through the safety gate.
 bool testCurrent(float left, float right);

@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+#include <string.h>
 
 #include "can/CanBus.h"
 #include "control/ControlTask.h"
@@ -11,19 +12,44 @@ namespace {
 
 constexpr uint32_t kPeriodMs = 20;
 constexpr uint32_t kRetryMs  = 500;
+constexpr uint32_t kReadMs   = 60;    // between two settings read from a driver
+constexpr uint32_t kLiveMs   = 2000;  // the settings that change, while not balancing
 
 struct Node {
     LinkState state     = LinkState::Offline;
     uint32_t errorCount = 0;
     uint8_t battery     = 0;
     uint32_t sentMs     = 0;
+    uint32_t askedMs    = 0, liveMs = 0;
+    uint8_t item        = 0;
+    uint8_t tries[DriverConfig::ItemCount] = {};
 };
 
-void checkNode(const DriverLink &l, Node &n)
+// Reads the driver's settings for the page, one at a time, until it has them
+// all. Older firmware doesn't know some: three tries each.
+void readConfig(const DriverLink &l, Node &n, uint32_t now)
+{
+    if (now - n.askedMs < kReadMs) return;
+    for (uint8_t k = 0; k < DriverConfig::ItemCount; ++k) {
+        n.item = (n.item + 1) % DriverConfig::ItemCount;
+        if (l.cfg.has(n.item)) n.tries[n.item] = 0;
+        if (l.cfg.has(n.item) || n.tries[n.item] >= 3) continue;
+        ++n.tries[n.item];
+        n.askedMs = now;
+        CanBus::queueCommand(DriverConfig::request(l.node, n.item));
+        return;
+    }
+    if (now - n.liveMs < kLiveMs) return;
+    n.liveMs = now;
+    ControlTask::refreshDrivers();
+}
+
+void checkNode(const DriverLink &l, Node &n, bool balancing)
 {
     if (l.state != n.state) {
         Serial.printf("DRV %u: %s -> %s\n", l.node, linkStateName(n.state), linkStateName(l.state));
         n.state = l.state;
+        memset(n.tries, 0, sizeof(n.tries));
     }
     if (l.errorCount != n.errorCount) {
         Serial.printf("DRV %u: error %u (%lu so far)\n", l.node, l.lastError,
@@ -49,6 +75,8 @@ void checkNode(const DriverLink &l, Node &n)
     } else if (!l.infoOk) {
         CanBus::queueCommand(Minifoc::command(l.node, Minifoc::kGetInfo));
         n.sentMs = now;
+    } else if (!balancing) {
+        readConfig(l, n, now);
     }
 }
 
@@ -81,7 +109,7 @@ void supervisorTask(void *)
             Serial.println();
             state = s.state;
         }
-        for (int i = 0; i < 2; ++i) checkNode(s.link[i], nodes[i]);
+        for (int i = 0; i < 2; ++i) checkNode(s.link[i], nodes[i], s.state == RunState::Active);
     }
 }
 

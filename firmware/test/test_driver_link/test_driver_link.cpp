@@ -185,6 +185,61 @@ void test_telemetry_frame_and_ring()
     TEST_ASSERT_FALSE(q.pop(v));
 }
 
+// The Drivers page: what is asked for, and the replies.
+void test_driver_settings()
+{
+    DriverLink l;
+    l.node = 2;
+    const uint8_t idle[] = {Minifoc::kStatus, Minifoc::kStateIdle, 0, 0x2C, 0x7E};
+    l.onFrame(idle, 5, 0);
+
+    CanFrame f = DriverConfig::request(2, DriverConfig::Battery);
+    TEST_ASSERT_EQUAL_HEX16(0x022, f.id);
+    TEST_ASSERT_EQUAL_HEX8(0x28, f.data[0]);
+    TEST_ASSERT_EQUAL_HEX8(0x25, f.data[1]);
+    f = DriverConfig::request(2, DriverConfig::Serial2);
+    TEST_ASSERT_EQUAL_HEX8(0x27, f.data[0]);
+    TEST_ASSERT_EQUAL_HEX8(7, f.data[1]);
+
+    uint8_t r[8] = {0x28, 0x25, 0};
+    Minifoc::putF32(&r[3], 2.0f);
+    TEST_ASSERT_TRUE(isnan(l.cfg.param[DriverConfig::Battery]));
+    l.onFrame(r, 7, 1);
+    TEST_ASSERT_EQUAL_FLOAT(2.0f, l.cfg.param[DriverConfig::Battery]);
+    TEST_ASSERT_TRUE(l.cfg.has(DriverConfig::Battery));
+
+    const uint8_t p1[] = {0x27, 1, 'M', 'i', 'n', 'i', 'F', 'O'}, p2[] = {0x27, 2, 'C', 0, 0, 0, 0, 0};
+    l.onFrame(p1, 8, 1);
+    TEST_ASSERT_FALSE(l.cfg.has(DriverConfig::Name5));
+    l.onFrame(p2, 8, 1);
+    TEST_ASSERT_EQUAL_STRING("MiniFOC", l.cfg.name);
+    TEST_ASSERT_TRUE(l.cfg.has(DriverConfig::Name5));  // pages 3-5 aren't needed
+    const uint8_t bad[] = {0x27, 250, 1, 1, 1, 1, 1, 1};
+    l.onFrame(bad, 8, 1);  // ignored
+
+    // Refused change: the reply gives the value still in use.
+    uint8_t w[8] = {0x22, 0x20, 2};
+    Minifoc::putF32(&w[3], 3.0f);
+    l.onFrame(w, 7, 1);
+    TEST_ASSERT_EQUAL_FLOAT(3.0f, l.cfg.param[DriverConfig::LoopP]);
+    TEST_ASSERT_EQUAL_UINT8(2, l.cfg.opStatus);
+
+    // Live values get asked for again, but stay known.
+    const uint8_t conf[] = {0x21, 1, 2, 0x0A, 0, 0, 0, 0};
+    l.onFrame(conf, 8, 1);
+    l.cfg.refreshLive();
+    TEST_ASSERT_FALSE(l.cfg.has(DriverConfig::Flags));
+    TEST_ASSERT_TRUE(l.cfg.knows(DriverConfig::Flags));
+    TEST_ASSERT_EQUAL_HEX8(DriverConfig::kCfgAligned | DriverConfig::kCfgUnsaved, l.cfg.flags);
+
+    // Saved: it restarts, so everything is read again.
+    const uint8_t saved[] = {0x24, 0};
+    l.onFrame(saved, 2, 1);
+    TEST_ASSERT_TRUE(l.state == LinkState::Offline);
+    TEST_ASSERT_EQUAL_UINT32(0, l.cfg.have);
+    TEST_ASSERT_EQUAL_UINT8(2, l.cfg.opCount);
+}
+
 int main()
 {
     UNITY_BEGIN();
@@ -196,5 +251,6 @@ int main()
     RUN_TEST(test_gate_each_reason_forces_zero);
     RUN_TEST(test_gate_open_clamps);
     RUN_TEST(test_telemetry_frame_and_ring);
+    RUN_TEST(test_driver_settings);
     return UNITY_END();
 }

@@ -567,10 +567,17 @@ void test_gyro_zero()
 
 void test_battery_percent()
 {
-    TEST_ASSERT_EQUAL_INT(0, liIonPercent(2.0f));
-    TEST_ASSERT_EQUAL_INT(100, liIonPercent(4.2f));
-    TEST_ASSERT_EQUAL_INT(40, liIonPercent(3.7f));
-    for (float v = 3.0f; v < 4.2f; v += 0.01f) TEST_ASSERT_TRUE(liIonPercent(v + 0.01f) >= liIonPercent(v));
+    TEST_ASSERT_EQUAL_INT(100, Battery::percent(Battery::LiIon, 3, 12.6f));
+    TEST_ASSERT_EQUAL_INT(0, Battery::percent(Battery::LiIon, 3, 9.0f));
+    TEST_ASSERT_EQUAL_INT(45, Battery::percent(Battery::LiPo, 3, 11.4f));
+    TEST_ASSERT_EQUAL_INT(-1, Battery::percent(Battery::LiIon, 3, 4.0f));       // USB only
+    TEST_ASSERT_EQUAL_INT(-1, Battery::percent(Battery::LiIon, 0, 11.4f));      // cells not set
+    TEST_ASSERT_EQUAL_INT(-1, Battery::percent(Battery::DcSupply, 3, 11.4f));
+    for (int type = Battery::LiPo; type <= Battery::LiIon; ++type) {
+        for (float v = 9.0f; v < 13.2f; v += 0.02f) {
+            TEST_ASSERT_TRUE(Battery::percent(type, 3, v + 0.02f) >= Battery::percent(type, 3, v));
+        }
+    }
 }
 
 int main()
