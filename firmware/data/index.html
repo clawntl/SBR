@@ -85,6 +85,20 @@
     color: var(--muted); margin: 0 0 10px;
     display: flex; justify-content: space-between; align-items: center; gap: 8px;
   }
+  /* Cards that fold away to their heading */
+  .panel.foldable > h2 { cursor: pointer; }
+  .fold {
+    background: none; border: 0; padding: 6px 0; margin: -6px auto -6px 0; min-width: 0; color: inherit; font: inherit;
+    letter-spacing: inherit; text-transform: inherit; text-align: left; display: flex; align-items: center; gap: 8px;
+  }
+  .fold::before {
+    content: ""; flex: none; width: 6px; height: 6px; margin: -3px 2px 0; border: solid currentColor;
+    border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform 0.15s;
+  }
+  .folded > h2 .fold::before { margin-top: 0; transform: rotate(-45deg); }
+  .panel.folded { align-self: start; }
+  .panel.folded > h2 { margin-bottom: 0; }
+  .panel.folded > :not(h2) { display: none; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(440px, 100%), 1fr)); gap: 0 16px; }
 
   /* Live readouts */
@@ -1031,6 +1045,39 @@ let schemaList = [];       // every parameter, hidden ones included (for export 
 let settingValues = {};    // latest values from the robot
 let fwVersion = "", buildDate = "";
 
+// Cards fold away to their heading; which ones is remembered on this phone or
+// computer. Not the Control tab's driving cards (a stray thumb could fold the
+// stick away) nor the Log (the only card there).
+const FOLD_KEY = "sbr.folded";
+let folded = [];
+try { folded = JSON.parse(storageGet(FOLD_KEY)) || []; } catch (e) {}
+function makeFoldable(panel) {
+  const h = panel.querySelector(":scope > h2");
+  if (!h || panel.id === "driveStatus" || panel.id === "drivePanel") return;
+  const title = h.firstChild.textContent.trim();
+  const key = panel.closest(".tabpage").id + "/" + title;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "fold";
+  btn.textContent = title;
+  h.replaceChild(btn, h.firstChild);
+  const show = () => {
+    const on = folded.includes(key);
+    panel.classList.toggle("folded", on);
+    btn.setAttribute("aria-expanded", !on);
+  };
+  // Anywhere on the heading, except its own buttons and lists.
+  h.addEventListener("click", (e) => {
+    const own = e.target.closest("button, select, input, a, label");
+    if (own && own !== btn) return;
+    folded = folded.includes(key) ? folded.filter(k => k !== key) : [...folded, key];
+    storageSet(FOLD_KEY, JSON.stringify(folded));
+    show();
+  });
+  panel.classList.add("foldable");
+  show();
+}
+
 function buildSettings(list) {
   schemaList = list.map(p => ({ ...p, defMin: p.min, defMax: p.max })); // min, max: the limits in use
   list = schemaList;
@@ -1056,6 +1103,7 @@ function buildSettings(list) {
         panel.appendChild(intro);
       }
       container.appendChild(panel);
+      makeFoldable(panel);
       panels[p.group] = panel;
     }
     const wrap = document.createElement("div");
@@ -2904,6 +2952,7 @@ refreshGamepadList();
 setLayout(storageGet(LAYOUT_KEY) || "stick");
 setSide(storageGet(SIDE_KEY) || "right");
 setLock(storageGet(LOCK_KEY) === "1");
+document.querySelectorAll(".tabpage:not(#tab-log) .panel:not(.foldable)").forEach(makeFoldable);
 setInterval(pollGamepadDrive, GAMEPAD_POLL_MS);
 </script>
 </body>
