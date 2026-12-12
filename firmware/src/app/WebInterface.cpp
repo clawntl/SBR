@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "BuildInfo.h"
 #include "Config.h"
 #include "WebIndexHtml.h"
 #include "app/DriverUpdate.h"
@@ -18,6 +19,7 @@
 #include "can/DriverConfig.h"
 #include "can/MinifocProtocol.h"
 #include "control/ControlTask.h"
+#include "control/SafetyGate.h"
 #include "util/Battery.h"
 
 namespace {
@@ -88,11 +90,12 @@ void gyroJson(Text &t, const ControlTask::Snapshot &s)
     else t.add("null}");
 }
 
-void telemetryJson(Text &t, const ControlTask::Snapshot &s)
+void telemetryJson(Text &t, const ControlTask::Snapshot &s, bool running)
 {
     static const char *const kLink[] = {"OFFLINE", "IDLE", "START..", "RUN", "FAULT"};
     const bool drivers = s.link[0].state == LinkState::Running && s.link[1].state == LinkState::Running;
-    const char *state  = s.state == RunState::Active    ? "balancing"
+    const char *state  = !running || (s.gate & SafetyGate::kImuStale) ? "imu-stall"
+                         : s.state == RunState::Active  ? "balancing"
                          : !drivers                     ? "motors-off"
                          : s.state == RunState::Waiting ? "waiting"
                          : s.state == RunState::Tripped ? "tipped"
@@ -263,18 +266,20 @@ void followGyroZero(const ControlTask::Snapshot &s)
     sendAll(t);
 }
 
-// Flash writes need the motors off. After a trip they are: make it Disabled,
-// so nothing starts them meanwhile.
-bool motorsOff()
+constexpr const char *kNoImu = "The IMU isn't answering, so the control loop isn't running";
+
+// Flash writes and driver changes need the motors off. Anything but balancing
+// is ended here (waiting to be stood up, a trip, a motor test), so nothing
+// starts them meanwhile. Null if they are off, or what to tell the user.
+const char *motorsOn()
 {
     ControlTask::Snapshot s;
-    if (!ControlTask::read(s)) return false;
-    if (s.state == RunState::Tripped) {
-        ControlTask::stop();
-        vTaskDelay(pdMS_TO_TICKS(20));
-        return ControlTask::read(s) && s.state == RunState::Disabled;
-    }
-    return s.state == RunState::Disabled;
+    if (!ControlTask::read(s)) return kNoImu;
+    if (s.state == RunState::Active) return "Pause first";
+    if (s.state == RunState::Disabled) return nullptr;
+    ControlTask::stop();
+    vTaskDelay(pdMS_TO_TICKS(20));
+    return ControlTask::read(s) && s.state == RunState::Disabled ? nullptr : "Pause first";
 }
 
 // The page sends flat JSON with no nested quotes: find "key": and return what
@@ -315,11 +320,13 @@ void driverCommand(const char *msg)
     }
     if (isString(op, "test")) {
         const float l = numberOf(msg, "l"), r = numberOf(msg, "r");
+        ControlTask::Snapshot s;
+        if (!ControlTask::read(s) || (s.state != RunState::Test && motorsOn() != nullptr)) return;
         if (isfinite(l) && isfinite(r)) ControlTask::testCurrent(l, r);  // clamped, gated, times out
         return;
     }
-    if (!motorsOff()) {
-        notice("Pause first", false);
+    if (const char *why = motorsOn()) {
+        notice(why, false);
         return;
     }
     if (DriverUpdate::busy()) {
@@ -360,7 +367,16 @@ void broadcast(void *)
 {
     gWorkQueued = false;
     ControlTask::Snapshot s;
-    if (!ControlTask::read(s)) return;
+    const bool running = ControlTask::read(s);
+    if (!running) {
+        // No control task (no IMU): the page still gets its settings list, the
+        // version and the reason.
+        static const BalanceParams saved = Settings::loadBalance();
+        s              = ControlTask::Snapshot{};
+        s.params       = saved;
+        s.link[0].node = kNodeLeft;
+        s.link[1].node = kNodeRight;
+    }
     greetNew(s);
     followGyroZero(s);
     static uint8_t beat = 0;
@@ -377,7 +393,7 @@ void broadcast(void *)
         sendAll(t);
     }
     Text t(gBuf, sizeof(gBuf));
-    telemetryJson(t, s);
+    telemetryJson(t, s, running);
     sendAll(t);
 }
 
@@ -401,10 +417,11 @@ void handleMessage(const char *msg)
             ControlTask::stop();
         }
     } else if (isString(cmd, "save")) {
-        const bool idle = motorsOff();
+        const char *why = motorsOn();
+        const bool idle = why == nullptr;
         ControlTask::Snapshot s;
         const bool ok   = idle && ControlTask::read(s) && Settings::saveBalance(s.params);
-        notice(ok ? "Saved" : idle ? "Not saved (flash error)" : "Pause first: saving stalls the control loop", ok);
+        notice(ok ? "Saved" : idle ? "Not saved (flash error)" : why, ok);
         gSettingsChanged = true;
     } else if (isString(cmd, "load") || isString(cmd, "defaults")) {
         BalanceParams p;
@@ -416,7 +433,8 @@ void handleMessage(const char *msg)
     } else if (isString(cmd, "drv")) {
         driverCommand(msg);
     } else if (isString(cmd, "gyroRezero")) {
-        if (!motorsOff()) notice("Pause first, then lay it down", false);
+        const char *why = motorsOn();
+        if (why != nullptr) notice(why, false);
         else if (!ControlTask::zeroGyro()) notice("Not ready", false);
     }
 }
@@ -478,7 +496,7 @@ esp_err_t driverFirmwareHandler(httpd_req_t *req)
     httpd_query_key_value(query, "node", value, sizeof(value));
     const int node = atoi(value);
     if (node < 1 || node > 15) return answer("400 Bad Request", "Which board?");
-    if (!motorsOff()) return answer("409 Conflict", "Pause first");
+    if (const char *why = motorsOn()) return answer("409 Conflict", why);
     uint8_t *data = DriverUpdate::allocate(req->content_len);
     if (data == nullptr) return answer("400 Bad Request", "Not possible now, or not an update image (wrong size)");
     size_t got = 0;
@@ -505,9 +523,8 @@ esp_err_t firmwareHandler(httpd_req_t *req)
         httpd_resp_sendstr(req, why);
         return ESP_FAIL;  // closes the connection: the rest of the upload isn't read
     };
-    ControlTask::Snapshot s;
-    // No snapshot: the control task isn't running (no IMU), so nothing drives.
-    if (ControlTask::read(s) && !motorsOff()) return fail("Pause first");
+    // Without an IMU nothing drives, and an update may be just what it needs.
+    if (const char *on = motorsOn(); on != nullptr && on != kNoImu) return fail(on);
     if (DriverUpdate::busy()) return fail("wait for the driver firmware update");
     const char *why = Ota::begin(req->content_len);
     if (why != nullptr) return fail(why);
@@ -645,5 +662,5 @@ void WebInterface::print(bool json)
     { Text t(buf, sizeof(buf)); infoJson(t); Serial.println(buf); }
     { Text t(buf, sizeof(buf)); schemaJson(t); Serial.println(buf); }
     { Text t(buf, sizeof(buf)); settingsJson(t, s); Serial.println(buf); }
-    { Text t(buf, sizeof(buf)); telemetryJson(t, s); Serial.println(buf); }
+    { Text t(buf, sizeof(buf)); telemetryJson(t, s, true); Serial.println(buf); }
 }

@@ -256,6 +256,10 @@
   .hold { touch-action: none; -webkit-user-select: none; user-select: none; }
   #fullBtn { margin-left: auto; flex: none; align-self: center; font-size: 1.05rem; line-height: 1; padding: 6px 10px; }
   .tab { flex: none; }
+  #lockBtn { flex: none; padding: 8px 10px; line-height: 1; }
+  .locked #lockBtn { border-color: var(--accent); background: #16324d; }
+  html.locked:has(body.driving) { overflow: hidden; touch-action: none; }
+  html.locked body.driving { overflow: hidden; height: 100dvh; touch-action: none; }
   body.driving { overscroll-behavior: none; }  /* no pull-to-refresh under a thumb */
   #tab-control button, .joystick-wrap { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 
@@ -503,7 +507,8 @@
               <option value="classic">One stick, old SBR feel</option>
               <option value="split">Two sticks: move + turn</option>
               <option value="tank">Tank: left + right wheel</option>
-            </select><button type="button" id="sideBtn" title="Which end of the screen the stick is at"></button></div>
+            </select><button type="button" id="sideBtn" title="Which end of the screen the stick is at"></button>
+            <button type="button" id="lockBtn" title="Stops the page scrolling or zooming while you drive"></button></div>
           <div id="padCard"><div><b id="padName"></b><div id="padReadout">-</div></div>
             <button type="button" id="padTouch">Use touch</button></div>
           <div class="joystick-wrap">
@@ -725,8 +730,8 @@
             <tr><td>Yellow</td><td>Waiting to be held upright.</td></tr>
             <tr><td>White</td><td>Balancing.</td></tr>
             <tr><td>Red</td><td>Fell over or stopped for safety, or a driver has a fault.</td></tr>
-            <tr><td>Bright red flash</td><td>The IMU stopped answering for a moment. If it happens when the robot is
-              touched or knocked, check the IMU's solder joints.</td></tr>
+            <tr><td>Bright red</td><td>The IMU isn't answering. A flash: for a moment. Steady: not since switching on; it keeps
+              trying. If touching or pressing the IMU changes it, its connection is bad.</td></tr>
             <tr><td>Magenta</td><td>Motor test from the serial console.</td></tr>
           </table>
         </div>
@@ -1379,6 +1384,7 @@ $("defaultsBtn").onclick = async () => {
 // Live readouts
 // ---------------------------------------------------------------------
 let pausedNow = false;
+let balancingNow = false;  // the only state in which the motors have to be paused first
 function togglePause() {
   send({ cmd: "pause", paused: !pausedNow });
   log(pausedNow ? "Resume" : "Pause");
@@ -1405,7 +1411,7 @@ function setTile(id, text, cls = "") {
 
 const STATE_TEXT = {
   "balancing": "balancing", "tipped": "lying down / fallen", "paused": "paused",
-  "motors-off": "motors not ready", "imu-stall": "IMU stalled", "battery-low": "battery low",
+  "motors-off": "motors not ready", "imu-stall": "IMU not answering", "battery-low": "battery low",
   "waiting": "hold it upright and still to start", "runaway": "stopped: wheels ran away (lifted?)",
   "righting": "self-righting", "on-side": "lying on its side (past the side cut-out angle)",
 };
@@ -1500,6 +1506,7 @@ function showTelemetry(t) {
   }
 
   pausedNow = t.paused;
+  balancingNow = t.state === "balancing";
   for (const id of ["pauseBtn", "pauseBtn2"]) {
     const btn = $(id);
     setText(btn, pausedNow ? "Resume" : "Pause");
@@ -1948,6 +1955,22 @@ function setSide(side) {
   $("sideBtn").textContent = side === "left" ? "Move right \u2192" : "\u2190 Move left";
   storageSet(SIDE_KEY, side);
 }
+
+// Scroll lock: the Control tab stays put under your thumbs.
+const LOCK_KEY = "sbr.scrollLock";
+function setLock(on) {
+  document.documentElement.classList.toggle("locked", on);
+  $("lockBtn").textContent = on ? "\u{1F512}" : "\u{1F513}";
+  $("lockBtn").setAttribute("aria-label", on ? "Scrolling is locked: unlock" : "Lock scrolling");
+  $("lockBtn").setAttribute("aria-pressed", on);
+  storageSet(LOCK_KEY, on ? "1" : "0");
+}
+$("lockBtn").onclick = () => {
+  const on = !document.documentElement.classList.contains("locked");
+  if (on) window.scrollTo(0, 0);  // where all the controls are in view
+  setLock(on);
+  toast(on ? "Scrolling locked" : "Scrolling unlocked");
+};
 $("sideBtn").onclick = () => setSide(document.body.classList.contains("stick-left") ? "right" : "left");
 
 function joystickDown(e) {
@@ -2478,7 +2501,7 @@ async function drvRunning(i) {
 // Runs a procedure on the chosen boards, one after the other.
 async function drvJob(title, fn, boards = drvTargets()) {
   if (drvBusy || !drvNow) return;
-  if (!pausedNow) { toast("Pause first", false); return; }
+  if (balancingNow) { toast("Pause first", false); return; }
   drvBusy = title; drvStop = false;
   let side = "";
   try {
@@ -2599,7 +2622,7 @@ $("cogClear").onclick = async () => { if (await ask("Forget the measured table? 
 let testTimer = null;
 const testAmps = () => Math.max(0, Math.min(0.5, +$("testAmps").value || 0));
 function testHold(sign) {
-  if (!pausedNow || drvBusy) { toast(drvBusy ? "Wait for " + drvBusy : "Pause first", false); return; }
+  if (balancingNow || drvBusy) { toast(drvBusy ? "Wait for " + drvBusy : "Pause first", false); return; }
   if (drvTargets().some(i => !drvNow || drvNow.drv[i].link !== "Running")) { toast("Press Start motors first", false); return; }
   const on = drvTargets(), a = sign * testAmps();
   const go = () => send({ cmd: "drv", op: "test", l: on.includes(0) ? a : 0, r: on.includes(1) ? a : 0 });
@@ -2679,7 +2702,7 @@ $("otaBtn").onclick = async () => {
   const found = new TextDecoder("latin1").decode(bytes).match(/@SBR-MK2-FW:([0-9.]+)@/);
   if (!found) { toast("Not firmware for this robot", false); return; }
   if (!await ask(`Update this robot from ${fwVersion} to ${found[1]}? It restarts. Lay it down and keep the power on.`, "Update")) return;
-  if (!pausedNow) { toast("Pause first", false); return; }
+  if (balancingNow) { toast("Pause first", false); return; }
   if (drvBusy) { toast("Wait for " + drvBusy, false); return; }
   $("otaBtn").disabled = true; $("otaGauge").hidden = false;
   const x = new XMLHttpRequest();
@@ -2711,7 +2734,7 @@ $("fwBtn").onclick = async () => {
     if (d.proto && !d.bl) { toast(`The ${SIDES[i].toLowerCase()} board has no CAN bootloader: update it once over USB`, false); return; }
   }
   if (!await ask(`Put firmware ${version} on the ${boards.length > 1 ? "left and right boards" : SIDES[boards[0]].toLowerCase() + " board"}? The motors stop. Keep the power on and this page open.`, "Update")) return;
-  if (!pausedNow) { toast("Pause first", false); return; }
+  if (balancingNow) { toast("Pause first", false); return; }
   drvBusy = "Driver firmware"; drvStop = false;
   let result = "";
   for (const i of boards) {
@@ -2785,6 +2808,7 @@ connect(); // first, so nothing below can prevent the socket coming up
 refreshGamepadList();
 setLayout(storageGet(LAYOUT_KEY) || "stick");
 setSide(storageGet(SIDE_KEY) || "right");
+setLock(storageGet(LOCK_KEY) === "1");
 setInterval(pollGamepadDrive, GAMEPAD_POLL_MS);
 </script>
 </body>

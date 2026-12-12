@@ -20,7 +20,10 @@ constexpr uint8_t  kLevel        = 32;   // LED brightness (of 255); the LED is 
 void stateColour(Rgb &c)
 {
     ControlTask::Snapshot s;
-    if (!ControlTask::read(s)) return;
+    if (!ControlTask::read(s)) {
+        c = {200, 0, 0};  // not running: the IMU has not answered since the start
+        return;
+    }
 
     // Bright red for 0.5 s after any IMU data fault (no INT1, corrupt words):
     // finds a bad connection by hand.

@@ -2,14 +2,12 @@
 #pragma once
 
 #define FW_NAME    "SBR controller"
-#define FW_VERSION "0.8.5"
+#define FW_VERSION "0.8.6"
 #define FW_STAGE   8
 
-// Set by scripts/build_info.py from git. No build date or time anywhere in
-// the image, so the same commit builds the same binary (Stage 0 acceptance).
-#ifndef FW_GIT_REV
-#define FW_GIT_REV "unknown"
-#endif
+// The git revision (FW_GIT_REV) is in BuildInfo.h, written by
+// scripts/build_info.py. No build date or time anywhere in the image, so the
+// same commit builds the same binary (Stage 0 acceptance).
 
 // Pinned toolchain (platformio.ini). Printed in the banner; the build checks
 // the core version so a platform change can't slip in unnoticed.

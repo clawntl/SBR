@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "BuildInfo.h"
 #include "Config.h"
 #include "app/Settings.h"
 #include "app/Telemetry.h"
