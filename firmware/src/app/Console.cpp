@@ -167,6 +167,26 @@ void cmdZero()
                   mount * kRadToDeg, saved ? "saved" : "NOT SAVED (NVS error)");
 }
 
+// `gyrozero`: the same as the button on the page; WebInterface saves it.
+void cmdGyroZero()
+{
+    constexpr float kRadToDeg = 57.29578f;
+    ControlTask::Snapshot s;
+    if (!ControlTask::read(s) || s.state != RunState::Disabled || !ControlTask::zeroGyro()) {
+        Serial.println("gyrozero: refused, not Disabled");
+        return;
+    }
+    const uint32_t before = s.gyroZero.count;
+    for (int i = 0; i < 80 && s.gyroZero.count == before; ++i) {
+        vTaskDelay(pdMS_TO_TICKS(100));
+        ControlTask::read(s);
+    }
+    static const char *const kText[] = {"idle", "no answer", "done", "IT MOVED", "OFFSET TOO LARGE", "NO IMU DATA"};
+    Serial.printf("gyrozero: %s; bias %+.3f %+.3f %+.3f deg/s, noise %.3f deg/s\n",
+                  kText[static_cast<int>(s.gyroZero.state)], s.gyroZero.bias[0] * kRadToDeg,
+                  s.gyroZero.bias[1] * kRadToDeg, s.gyroZero.bias[2] * kRadToDeg, s.gyroZero.noise * kRadToDeg);
+}
+
 // `peak start` / `peak`: peak theta errors against the integrated gyro, for
 // the swing and slide tests.
 void cmdPeak(const char *arg)
@@ -401,11 +421,13 @@ void handleLine(char *line)
         cmdImu();
     } else if (strcmp(line, "zero") == 0 && *arg == '\0') {
         cmdZero();
+    } else if (strcmp(line, "gyrozero") == 0) {
+        cmdGyroZero();
     } else if (strcmp(line, "peak") == 0) {
         cmdPeak(arg);
     } else {
         Serial.printf("unknown command: %s%s%s\n", line, *arg ? " " : "", arg);
-        Serial.println("commands: ver, imuid [n], imu, stream q|e|off, zero, peak [start], "
+        Serial.println("commands: ver, imuid [n], imu, stream q|e|off, zero, gyrozero, peak [start], "
                        "canping, canloop, drv, start, cur <L> <R>, stop, balance, drive <m/s> <deg/s>, get, "
                        "set <key> <value>, save, web, bin on|off, timing");
     }

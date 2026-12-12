@@ -240,3 +240,11 @@ ContactMode nextContactMode(ContactMode current, float theta, float thetaC, floa
     if (current == ContactMode::Ring && a < thetaC - hysteresis) return ContactMode::Wheel;
     return current;
 }
+
+void GravityFilter::correctTurnRate(float trueRate, float gainDt)
+{
+    const Vec3 db = u_ * ((psiDot() - trueRate) * gainDt);
+    b_.x = clampf(b_.x + db.x, -cfg_.biasLimit, cfg_.biasLimit);
+    b_.y = clampf(b_.y + db.y, -cfg_.biasLimit, cfg_.biasLimit);
+    b_.z = clampf(b_.z + db.z, -cfg_.biasLimit, cfg_.biasLimit);
+}

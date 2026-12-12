@@ -11,6 +11,7 @@
 
 #include "can/DriverLink.h"
 #include "control/Balance.h"
+#include "est/GyroZero.h"
 
 struct ControlSample;
 
@@ -54,6 +55,13 @@ struct PeakStats {
     float sflp;     // same for theta_sflp
 };
 
+struct GyroZeroStatus {
+    GyroZeroState state;
+    uint32_t count;   // goes up each time one finishes, well or not
+    float noise;      // rad/s RMS, worst axis
+    float bias[3];    // rad/s, sensor mounting (before the offset), as stored
+};
+
 struct Snapshot {
     bool int1Ok;          // GPIO ISR on INT1 installed
     bool spiBusOk;        // control task holds the SPI bus
@@ -81,6 +89,7 @@ struct Snapshot {
     uint32_t telemetryDropped;
     uint16_t cycleUs, cycleMaxUs;      // wake-up to the end of the cycle
     uint16_t latencyUs, latencyMaxUs;  // INT1 to the current frame queued
+    GyroZeroStatus gyroZero;
     uint32_t zeroAck;     // id of the last `zero` request done
 };
 
@@ -90,10 +99,11 @@ struct WhoAmIResult {
     uint8_t lastWrong;
 };
 
-// Creates the control task on core 1 with the stored mounting offset. It
+// Creates the control task on core 1 with the stored mounting offset and gyro
+// bias (see GyroZeroStatus::bias). It
 // installs the GPIO ISR service and the INT1 handler from there (spec §8.2
 // rule 1). Call after the IMU is configured.
-bool start(float mountPitch, const BalanceParams &params);
+bool start(float mountPitch, const Vec3 &gyroBias, const BalanceParams &params);
 
 // The robot's wheels-touch limit from Config.h (spec §7.1), rad: the wheels
 // touch the floor for |theta| < this; 0 if they never do. profileOk: false if
@@ -133,6 +143,9 @@ bool drive(float forward, float left, uint32_t holdMs);
 bool setParam(int index, float value);
 // `stop`, BOOT button: Disabled, 0 A.
 void stop();
+// Gyro zeroing: 3 s lying still, only while Disabled. Progress and result in
+// Snapshot::gyroZero; WebInterface saves it.
+bool zeroGyro();
 // Restarts the cycle time and latency maxima.
 bool resetTiming();
 

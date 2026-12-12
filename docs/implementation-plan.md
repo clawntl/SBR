@@ -456,7 +456,7 @@ Runaway (in mode W), lifted-wheel and battery cut-outs are **not** included unti
 | `supervisor` | 0 | 5 | 50 Hz | Driver link states, start requests, velocity-interval re-send, bus-off recovery, LED |
 | `console` | 0 | 3 | On serial input | Text commands; queues requests to `control` |
 | `telemetry` | 0 | 2 | Drains ring buffer | Binary stream over USB; decimated text streams for IMU-Visualiser |
-| `web` | 0 | 3 (HTTP server 4) | 10 Hz | **Temporary** (user, 2026-12-12): the EBS-SBR page, embedded in flash, on the robot's own access point, for tuning and driving (joystick as 5-byte binary WebSocket frames) (`app/WebInterface.cpp`, ESP-IDF HTTP server, no extra library). No EBS-SBR gains or parameters |
+| `web` | 0 | 3 (HTTP server 4) | 10 Hz | **Temporary** (user, 2026-12-12): the EBS-SBR page, embedded in flash, on the robot's own access point, for tuning and driving (joystick as 5-byte binary WebSocket frames; stick, split and tank layouts; gamepads of the phone or handheld through the browser; laid out for a Pixel 6 and a Retroid Pocket G2) (`app/WebInterface.cpp`, ESP-IDF HTTP server, no extra library). No EBS-SBR gains or parameters |
 
 ### 8.2 Rules (the web page depends on them)
 
@@ -491,6 +491,7 @@ Runaway (in mode W), lifted-wheel and battery cut-outs are **not** included unti
 | `cur <L> <R>` | 4 | Test currents, clamped to 0.5 A, auto-zero after 2 s without a repeat |
 | `stop` | 4 | Disable, 0 A |
 | `zero` | 3 | Store mounting offset so θ = 0 now. Refused unless `Disabled` |
+| `gyrozero` | 8 | Gyro zeroing, same as **Zero IMU** on the page: averages the gyro for 3 s, refused if it moves or unless `Disabled`. Bias saved in NVS (before the mounting offset) and used from each start; the filter keeps learning from there (user, 2026-12-12) |
 | `get/set <key> [value]`, `save` | 5 | Plain key-value settings. `save` refused while balancing |
 | `pose <deg>` | 9 | Mode R target pose, e.g. `pose 180` |
 | `drive <speed> <turn>` | 8 | Speed and turn-rate references |

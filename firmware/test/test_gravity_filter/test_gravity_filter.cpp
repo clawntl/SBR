@@ -4,6 +4,8 @@
 #include <unity.h>
 
 #include "est/GravityFilter.h"
+#include "est/GyroZero.h"
+#include "util/Battery.h"
 #include "util/Wrap.h"
 
 void setUp() {}
@@ -499,6 +501,78 @@ static void test_contact_mode_hysteresis()
     TEST_ASSERT_TRUE(m == ContactMode::Ring);
 }
 
+// Gyro bias about the vertical, invisible to gravity: learned from a known turn
+// rate, without disturbing the tilt.
+void test_turn_rate_bias_learned()
+{
+    GravityFilter f;
+    f.reset(Vec3(0, 0, 1));
+    const float dt = 1.0f / 960.0f, bias = 0.005f, turn = 0.02f;
+    for (int i = 0; i < 960 * 40; ++i) {
+        GravityInput in;
+        in.gyro  = Vec3(0, 0, bias + turn);
+        in.accel = Vec3(0, 0, GravityFilter::kG);
+        in.dt    = dt;
+        in.mode  = ContactMode::Wheel;
+        f.update(in);
+        f.correctTurnRate(turn, 0.2f * dt);
+    }
+    TEST_ASSERT_FLOAT_WITHIN(1e-4f, turn, f.psiDot());
+    TEST_ASSERT_FLOAT_WITHIN(1e-4f, bias, f.bias().z);
+    TEST_ASSERT_FLOAT_WITHIN(1e-4f, 0.0f, f.theta());
+}
+
+// Runs a zeroing with the given rotation on top of the bias.
+template <typename Rate>
+GyroZero runGyroZero(const Vec3 &bias, Rate rate, int samples = 4 * 960)
+{
+    GyroZero z;
+    z.start();
+    float angle = 0.0f;  // about y
+    for (int i = 0; i < samples && z.state() == GyroZeroState::Busy; ++i) {
+        const Vec3 w   = rate(i * kDt);
+        angle += w.y * kDt;
+        const float n  = 0.001f * ((i % 7) - 3);  // a little noise, zero mean
+        z.add(bias + w + Vec3(n, -n, n), rotateY(Vec3(0.0f, 0.0f, 1.0f), angle), kDt);
+        z.tick(kDt);
+    }
+    return z;
+}
+
+void test_gyro_zero()
+{
+    const Vec3 bias(0.005f, -0.012f, 0.004f);
+    GyroZero z = runGyroZero(bias, [](float) { return Vec3(); });
+    TEST_ASSERT_TRUE(z.state() == GyroZeroState::Done);
+    TEST_ASSERT_FLOAT_WITHIN(1e-4f, bias.x, z.bias().x);
+    TEST_ASSERT_FLOAT_WITHIN(1e-4f, bias.y, z.bias().y);
+    TEST_ASSERT_FLOAT_WITHIN(1e-4f, bias.z, z.bias().z);
+    TEST_ASSERT_FLOAT_WITHIN(5e-4f, 0.002f, z.noise());
+
+    // Rocking slowly on the rings, a knock, and a slow steady roll.
+    TEST_ASSERT_TRUE(runGyroZero(bias, [](float t) { return Vec3(0, 0.03f * sinf(3.0f * t), 0); }).state() ==
+                     GyroZeroState::Moved);
+    TEST_ASSERT_TRUE(runGyroZero(bias, [](float t) { return Vec3(0, 0, t > 1.5f && t < 1.6f ? 0.3f : 0.0f); })
+                         .state() == GyroZeroState::Moved);
+    TEST_ASSERT_TRUE(runGyroZero(bias, [](float) { return Vec3(0, 0.02f, 0); }).state() == GyroZeroState::Moved);
+    // Turning steadily about the vertical: only the size gives it away.
+    TEST_ASSERT_TRUE(runGyroZero(bias, [](float) { return Vec3(0, 0, 0.1f); }).state() == GyroZeroState::TooLarge);
+
+    // No samples: gives up.
+    GyroZero none;
+    none.start();
+    for (int i = 0; i < 7 * 960; ++i) none.tick(kDt);
+    TEST_ASSERT_TRUE(none.state() == GyroZeroState::NoData);
+}
+
+void test_battery_percent()
+{
+    TEST_ASSERT_EQUAL_INT(0, liIonPercent(2.0f));
+    TEST_ASSERT_EQUAL_INT(100, liIonPercent(4.2f));
+    TEST_ASSERT_EQUAL_INT(40, liIonPercent(3.7f));
+    for (float v = 3.0f; v < 4.2f; v += 0.01f) TEST_ASSERT_TRUE(liIonPercent(v + 0.01f) >= liIonPercent(v));
+}
+
 int main()
 {
     UNITY_BEGIN();
@@ -518,5 +592,8 @@ int main()
     RUN_TEST(test_flat_ring_support);
     RUN_TEST(test_wheel_contact_limit);
     RUN_TEST(test_contact_mode_hysteresis);
+    RUN_TEST(test_turn_rate_bias_learned);
+    RUN_TEST(test_gyro_zero);
+    RUN_TEST(test_battery_percent);
     return UNITY_END();
 }

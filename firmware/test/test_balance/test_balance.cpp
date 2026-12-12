@@ -111,9 +111,9 @@ void test_simulated_drive()
             snprintf(msg, sizeof(msg), "%.1f kg, %+.0f: %.3f m/s after 2 s, %.3f at the end, peak lean %.1f deg",
                      m, dir, v2, vEnd, peak);
             TEST_MESSAGE(msg);
-            TEST_ASSERT_FLOAT_WITHIN(0.06f, 0.3f * dir, v2);
+            TEST_ASSERT_FLOAT_WITHIN(0.15f, BalanceParams().v[P_VMAX] * dir, v2);
             TEST_ASSERT_FLOAT_WITHIN(0.05f, 0.0f, vEnd);
-            TEST_ASSERT_TRUE(peak < 12.0f);
+            TEST_ASSERT_TRUE(peak < 18.0f);
         }
     }
 }

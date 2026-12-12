@@ -2,7 +2,7 @@
 #pragma once
 
 #define FW_NAME    "SBR controller"
-#define FW_VERSION "0.8.0"
+#define FW_VERSION "0.8.2"
 #define FW_STAGE   8
 
 // Set by scripts/build_info.py from git. No build date or time anywhere in
@@ -72,7 +72,13 @@ constexpr uint8_t kNodeRight         = 2;
 static_assert(kNodeLeft % 2 == 1 && kNodeRight == kNodeLeft + 1, "both nodes share one 0x010 frame");
 constexpr float kTestCurrentMaxA     = 0.5f;  // `cur`
 constexpr uint32_t kTestCurrentMs    = 2000;  // `cur` goes to 0 A without a repeat
+constexpr int kBatteryCells          = 3;     // Li-ion in series, for the charge on the page
 constexpr float kTiltCutoutDeg       = 25.0f;
 constexpr float kSideCutoutDeg       = 30.0f;
+// Gyro bias about the vertical (heading drift), learned at rest: no rotation
+// above kRestRate for kRestS. Tight enough that holding it by hand doesn't count.
+constexpr float kRestRate            = 0.02f;  // rad/s (1.1 deg/s)
+constexpr float kRestS               = 2.0f;
+constexpr float kTurnBiasGain        = 0.5f;   // 1/s
 constexpr float kAccelRefCutoffHz    = 20.0f;  // low-pass on the differentiated wheel speed
 #endif

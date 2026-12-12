@@ -59,7 +59,7 @@ void setup()
                 Serial.println("EST: GEOMETRY ERROR: the rings stop the wheels reaching the floor "
                                "(check Config.h, spec 7.1)");
             }
-            if (!ControlTask::start(mount, Settings::loadBalance())) Serial.println("control task: start FAILED");
+            if (!ControlTask::start(mount, Settings::loadGyroBias(), Settings::loadBalance())) Serial.println("control task: start FAILED");
         } else {
             Serial.println("IMU: not configured; control task not started");
         }

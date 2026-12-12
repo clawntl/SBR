@@ -7,12 +7,20 @@
 #pragma once
 
 #include "control/BalanceParams.h"
+#include "est/Vec3.h"
 
 namespace Settings {
 
 // Mounting offset about body y, rad (0 if never stored).
 float loadMountPitch();
 bool saveMountPitch(float rad);
+
+// Gyro bias from the last zeroing, rad/s, before the mounting offset (0 if
+// never stored). hasGyroBias, gyroBias: what is stored, without a flash read.
+Vec3 loadGyroBias();
+bool saveGyroBias(const Vec3 &b);
+bool hasGyroBias();
+Vec3 gyroBias();
 
 // Balance settings (defaults for any never stored). balanceDirty: differs
 // from what is stored.

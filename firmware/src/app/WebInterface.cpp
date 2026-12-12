@@ -2,10 +2,9 @@
 
 #include <Arduino.h>
 #include <DNSServer.h>
-#include <Preferences.h>
 #include <WiFi.h>
 #include <esp_http_server.h>
-#include <esp_random.h>
+#include <esp_wifi.h>
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,15 +12,17 @@
 #include "Config.h"
 #include "WebIndexHtml.h"
 #include "app/Settings.h"
+#include "can/MinifocProtocol.h"
 #include "control/ControlTask.h"
+#include "util/Battery.h"
 
 namespace {
 
 constexpr uint32_t kTelemetryMs = 100;
 constexpr const char *kSsid     = "SBR-Mk2";
+constexpr const char *kPassword = "robotrobot";  // WPA2 needs at least 8 characters
 constexpr float kDeg            = 57.29578f;
 
-char gPassword[12] = "";
 httpd_handle_t gServer = nullptr;
 DNSServer gDns;
 volatile bool gWorkQueued = false;
@@ -48,7 +49,7 @@ void infoJson(Text &t)
 {
     t.add("{\"type\":\"info\",\"name\":\"%s\",\"hostname\":\"192.168.4.1\",\"suffix\":\"\","
           "\"apPassword\":\"%s\",\"fw\":\"%s\",\"build\":\"git %s\",\"psram\":true}",
-          kSsid, gPassword, FW_VERSION, FW_GIT_REV);
+          kSsid, kPassword, FW_VERSION, FW_GIT_REV);
 }
 
 void schemaJson(Text &t)
@@ -70,6 +71,18 @@ void settingsJson(Text &t, const ControlTask::Snapshot &s)
     t.add("},\"dirty\":%s}", Settings::balanceDirty(s.params) ? "true" : "false");
 }
 
+// Gyro offsets in use and stored, deg/s.
+void gyroJson(Text &t, const ControlTask::Snapshot &s)
+{
+    const ControlTask::GyroZeroStatus &z = s.gyroZero;
+    const Vec3 k = Settings::gyroBias() * kDeg;
+    t.add("{\"type\":\"gyro\",\"busy\":%s,\"off\":[%.3f,%.3f,%.3f],\"noise\":%.3f,\"saved\":",
+          z.state == GyroZeroState::Busy ? "true" : "false", s.est.bias[0] * kDeg, s.est.bias[1] * kDeg,
+          s.est.bias[2] * kDeg, z.noise * kDeg);
+    if (Settings::hasGyroBias()) t.add("[%.3f,%.3f,%.3f]}", k.x, k.y, k.z);
+    else t.add("null}");
+}
+
 void telemetryJson(Text &t, const ControlTask::Snapshot &s)
 {
     static const char *const kLink[] = {"OFFLINE", "IDLE", "START..", "RUN", "FAULT"};
@@ -81,7 +94,20 @@ void telemetryJson(Text &t, const ControlTask::Snapshot &s)
                                                         : "paused";
     const bool paused  = s.state != RunState::Active && s.state != RunState::Waiting;
     const float tilt = s.est.theta * kDeg, sp = s.thetaRef * kDeg;
-    const float vl = s.link[0].supplyMv * 1e-3f, vr = s.link[1].supplyMv * 1e-3f;
+    // Supply voltage as the drivers measure it: the mean of those that answer.
+    float volts[2], sum = 0.0f;
+    int heard = 0;
+    uint8_t flags = 0;
+    for (int i = 0; i < 2; ++i) {
+        const DriverLink &l = s.link[i];
+        volts[i] = l.state == LinkState::Offline ? 0.0f : l.supplyMv * 1e-3f;
+        if (volts[i] < 1.0f) continue;
+        sum += volts[i];
+        flags |= l.flags;
+        ++heard;
+    }
+    const float batt = heard ? sum / heard : 0.0f;
+    const bool low   = (flags & (Minifoc::kFlagBatteryLow | Minifoc::kFlagBatteryCritical)) != 0;
     t.add("{\"type\":\"telemetry\",\"t\":%lu,\"state\":\"%s\",\"paused\":%s,\"tilt\":%.2f,\"rate\":%.2f,"
           "\"sp\":%.2f,\"dev\":%.2f,\"phi\":%.2f,\"wheel\":%.2f,\"wl\":%.2f,\"wr\":%.2f,\"yaw\":%.2f,"
           "\"lqr\":%.3f,\"cl\":%.3f,\"cr\":%.3f,\"ml\":%.3f,\"mr\":%.3f,\"perr\":%.3f,\"vref\":%.2f,"
@@ -91,11 +117,12 @@ void telemetryJson(Text &t, const ControlTask::Snapshot &s)
           s.est.psiDot * kDeg, s.iCmd[0] + s.iCmd[1], s.iCmd[0], s.iCmd[1], s.link[0].iq, s.link[1].iq,
           s.phi - s.phiRef, s.speedRef, s.est.psi * kDeg, s.turnRef * kDeg, 0.5f * (s.iCmd[1] - s.iCmd[0]), tilt);
     t.add("\"gx\":%.2f,\"gy\":%.2f,\"gz\":%.2f,\"ax\":%.3f,\"ay\":%.3f,\"az\":%.3f,\"hz\":962,\"jx\":%.2f,"
-          "\"jy\":%.2f,\"src\":\"%s\",\"batt\":%.2f,\"battL\":%.2f,\"battR\":%.2f,\"battKnown\":false,"
-          "\"battPct\":0,\"battMins\":-2,\"battLow\":false,\"drv\":[",
+          "\"jy\":%.2f,\"src\":\"%s\",\"batt\":%.2f,\"battL\":%.2f,\"battR\":%.2f,\"battKnown\":%s,"
+          "\"battPct\":%d,\"battMins\":-3,\"battLow\":%s,\"drv\":[",
           s.gyro[0] * kDeg, s.gyro[1] * kDeg, s.gyro[2] * kDeg, s.accel[0], s.accel[1], s.accel[2],
           -s.drive[1], s.drive[0], s.drive[0] != 0.0f || s.drive[1] != 0.0f ? "web" : "none",
-          0.5f * (vl + vr), vl, vr);
+          batt, volts[0], volts[1], heard ? "true" : "false", liIonPercent(batt / kBatteryCells),
+          low ? "true" : "false");
     for (int i = 0; i < 2; ++i) {
         const DriverLink &l = s.link[i];
         t.add("%s{\"link\":\"%s\",\"flags\":%u,\"tries\":0,\"iq\":%.3f,\"id\":%.3f}", i ? "," : "",
@@ -142,8 +169,58 @@ void greetNew(const ControlTask::Snapshot &s)
         { Text t(gBuf, sizeof(gBuf)); infoJson(t); sendTo(fd, t); }
         { Text t(gBuf, sizeof(gBuf)); schemaJson(t); sendTo(fd, t); }
         { Text t(gBuf, sizeof(gBuf)); settingsJson(t, s); sendTo(fd, t); }
+        { Text t(gBuf, sizeof(gBuf)); gyroJson(t, s); sendTo(fd, t); }
         httpd_sess_set_ctx(gServer, fd, &greeted, [](void *) {});
     }
+}
+
+void notice(const char *text, bool ok)
+{
+    char buf[160];
+    Text t(buf, sizeof(buf));
+    t.add("{\"type\":\"notice\",\"text\":\"%s\",\"ok\":%s}", text, ok ? "true" : "false");
+    sendAll(t);
+}
+
+// Saves a finished gyro zeroing (the robot is Disabled then, so the flash
+// write can't upset the balance) and tells the pages.
+void followGyroZero(const ControlTask::Snapshot &s)
+{
+    static GyroZeroState last = GyroZeroState::Idle;
+    static uint32_t count     = 0;
+    const ControlTask::GyroZeroStatus &z = s.gyroZero;
+    if (z.state == last && z.count == count) return;
+    const bool finished = z.count != count;
+    last  = z.state;
+    count = z.count;
+    if (finished) {
+        const bool done  = z.state == GyroZeroState::Done;
+        const bool saved = done && s.state == RunState::Disabled &&
+                           Settings::saveGyroBias(Vec3(z.bias[0], z.bias[1], z.bias[2]));
+        notice(saved                                ? "IMU zeroed and saved"
+               : done                               ? "IMU zeroed, but not saved"
+               : z.state == GyroZeroState::Moved    ? "IMU not zeroed: it moved. Keep it still and try again"
+               : z.state == GyroZeroState::TooLarge ? "IMU not zeroed: offset too large. Was it turning?"
+                                                    : "IMU not zeroed: no data from the IMU",
+               saved);
+    }
+    Text t(gBuf, sizeof(gBuf));
+    gyroJson(t, s);
+    sendAll(t);
+}
+
+// Flash writes need the motors off. After a trip they are: make it Disabled,
+// so nothing starts them meanwhile.
+bool motorsOff()
+{
+    ControlTask::Snapshot s;
+    if (!ControlTask::read(s)) return false;
+    if (s.state == RunState::Tripped) {
+        ControlTask::stop();
+        vTaskDelay(pdMS_TO_TICKS(20));
+        return ControlTask::read(s) && s.state == RunState::Disabled;
+    }
+    return s.state == RunState::Disabled;
 }
 
 // Runs in the HTTP server task (httpd_queue_work).
@@ -153,6 +230,7 @@ void broadcast(void *)
     ControlTask::Snapshot s;
     if (!ControlTask::read(s)) return;
     greetNew(s);
+    followGyroZero(s);
     if (gSettingsChanged) {
         gSettingsChanged = false;
         Text t(gBuf, sizeof(gBuf));
@@ -161,14 +239,6 @@ void broadcast(void *)
     }
     Text t(gBuf, sizeof(gBuf));
     telemetryJson(t, s);
-    sendAll(t);
-}
-
-void notice(const char *text, bool ok)
-{
-    char buf[160];
-    Text t(buf, sizeof(buf));
-    t.add("{\"type\":\"notice\",\"text\":\"%s\",\"ok\":%s}", text, ok ? "true" : "false");
     sendAll(t);
 }
 
@@ -207,9 +277,9 @@ void handleMessage(const char *msg)
             ControlTask::stop();
         }
     } else if (isString(cmd, "save")) {
+        const bool idle = motorsOff();
         ControlTask::Snapshot s;
-        const bool idle = ControlTask::read(s) && s.state == RunState::Disabled;
-        const bool ok   = idle && Settings::saveBalance(s.params);
+        const bool ok   = idle && ControlTask::read(s) && Settings::saveBalance(s.params);
         notice(ok ? "Saved" : idle ? "Not saved (flash error)" : "Pause first: saving stalls the control loop", ok);
         gSettingsChanged = true;
     } else if (isString(cmd, "load") || isString(cmd, "defaults")) {
@@ -219,6 +289,9 @@ void handleMessage(const char *msg)
         gSettingsChanged = true;
     } else if (isString(cmd, "motorRetry")) {
         ControlTask::startDrivers();
+    } else if (isString(cmd, "gyroRezero")) {
+        if (!motorsOff()) notice("Pause first, then lay it down", false);
+        else if (!ControlTask::zeroGyro()) notice("Not ready", false);
     }
 }
 
@@ -274,27 +347,27 @@ esp_err_t redirectHandler(httpd_req_t *req, httpd_err_code_t)
     return httpd_resp_send(req, nullptr, 0);
 }
 
-// A password of its own per robot, made once: nothing secret in the repo.
-void loadPassword()
+// WiFi 6 (802.11ax) as well as b/g/n; ax needs 20 MHz channels. Older phones
+// still connect with WiFi 4.
+constexpr uint8_t kProtocols = WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G | WIFI_PROTOCOL_11N | WIFI_PROTOCOL_11AX;
+
+void enableWifi6()
 {
-    Preferences p;
-    if (!p.begin("sbr", false)) return;
-    if (p.getString("apPass", gPassword, sizeof(gPassword)) < 8) {
-        snprintf(gPassword, sizeof(gPassword), "%08lu", static_cast<unsigned long>(esp_random() % 100000000u));
-        p.putString("apPass", gPassword);
-    }
-    p.end();
+    esp_wifi_set_bandwidth(WIFI_IF_AP, WIFI_BW20);
+    const esp_err_t err = esp_wifi_set_protocol(WIFI_IF_AP, kProtocols);
+    if (err != ESP_OK) Serial.printf("WEB: WiFi 6 not available (%s)\n", esp_err_to_name(err));
 }
 
 void webTask(void *)
 {
-    loadPassword();
     WiFi.persistent(false);
     WiFi.mode(WIFI_AP);
-    if (strlen(gPassword) < 8 || !WiFi.softAP(kSsid, gPassword)) {
+    enableWifi6();
+    if (!WiFi.softAP(kSsid, kPassword)) {
         Serial.println("WEB: access point FAILED");
         vTaskDelete(nullptr);
     }
+    enableWifi6();  // again: starting the network may reset it
 
     httpd_config_t c   = HTTPD_DEFAULT_CONFIG();
     c.core_id          = 0;
@@ -337,7 +410,10 @@ void WebInterface::start()
 
 void WebInterface::print(bool json)
 {
-    Serial.printf("WEB: WiFi \"%s\", password %s, http://%s/ (%d connected)\n", kSsid, gPassword,
+    uint8_t proto = 0;
+    esp_wifi_get_protocol(WIFI_IF_AP, &proto);
+    Serial.printf("WEB: WiFi %d \"%s\", password %s, http://%s/ (%d connected)\n",
+                  proto & WIFI_PROTOCOL_11AX ? 6 : 4, kSsid, kPassword,
                   WiFi.softAPIP().toString().c_str(), WiFi.softAPgetStationNum());
     ControlTask::Snapshot s;
     if (!json || !ControlTask::read(s)) return;

@@ -1,11 +1,15 @@
 #include "app/Settings.h"
 
 #include <Preferences.h>
+#include <math.h>
 
 namespace {
 constexpr const char *kNamespace = "sbr";
 constexpr const char *kMountPitch = "mountPitch";
 BalanceParams gSaved;  // what NVS holds
+constexpr const char *kGyroBias = "gyroBias";
+Vec3 gGyroBias;
+bool gHasGyroBias = false;
 }  // namespace
 
 float Settings::loadMountPitch()
@@ -25,6 +29,35 @@ bool Settings::saveMountPitch(float rad)
     p.end();
     return ok;
 }
+
+Vec3 Settings::loadGyroBias()
+{
+    Preferences p;
+    float b[3];
+    if (p.begin(kNamespace, true)) {
+        gHasGyroBias = p.getBytes(kGyroBias, b, sizeof(b)) == sizeof(b) && isfinite(b[0] + b[1] + b[2]);
+        p.end();
+    }
+    if (gHasGyroBias) gGyroBias = Vec3(b[0], b[1], b[2]);
+    return gGyroBias;
+}
+
+bool Settings::saveGyroBias(const Vec3 &v)
+{
+    const float b[3] = {v.x, v.y, v.z};
+    Preferences p;
+    if (!p.begin(kNamespace, false)) return false;
+    const bool ok = p.putBytes(kGyroBias, b, sizeof(b)) == sizeof(b);
+    p.end();
+    if (ok) {
+        gGyroBias    = v;
+        gHasGyroBias = true;
+    }
+    return ok;
+}
+
+bool Settings::hasGyroBias() { return gHasGyroBias; }
+Vec3 Settings::gyroBias() { return gGyroBias; }
 
 BalanceParams Settings::loadBalance()
 {

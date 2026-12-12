@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Self-balancing Robot</title>
 <!-- Everything is inline: in access point mode there is no internet, so no CDNs. -->
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='11' y='3' width='10' height='18' rx='2' fill='%234fa3ff'/%3E%3Ccircle cx='10' cy='24' r='6' fill='%234fa3ff'/%3E%3Ccircle cx='22' cy='24' r='6' fill='%234fa3ff'/%3E%3C/svg%3E">
@@ -222,8 +222,81 @@
     background: var(--accent); transform: translate(-50%, -50%); pointer-events: none; z-index: 1;
   }
   .joystick-pad.disabled .joystick-nub { background: var(--muted); }
+  /* Control: sliders (two-stick and tank layouts) */
+  .tracks { display: flex; justify-content: space-around; align-items: center; gap: 16px; width: 100%; padding: 4px 0; }
+  .tracks[hidden], .joystick-pad[hidden] { display: none; }
+  .track { text-align: center; }
+  .track-bar {
+    position: relative; width: 96px; height: min(52vh, 320px); border-radius: 48px; margin-bottom: 6px;
+    background: #0e1013; border: 1px solid var(--border); touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  .track-bar.across { width: min(44vw, 260px); height: 96px; }
+  .track-bar::before { content: ""; position: absolute; background: var(--border); left: 12%; right: 12%; top: 50%; height: 1px; }
+  .track-bar.across::before { left: 50%; right: auto; top: 12%; bottom: 12%; width: 1px; height: auto; }
+  .track-nub {
+    position: absolute; left: 50%; top: 50%; width: 80px; height: 80px; border-radius: 50%;
+    background: var(--accent); transform: translate(-50%, -50%); pointer-events: none;
+  }
   .control-row { display: grid; grid-template-columns: 1fr minmax(320px, 1.2fr); gap: 0 16px; align-items: start; }
   @media (max-width: 900px) { .control-row { grid-template-columns: 1fr; } }
+  .na, #selfRightBtn { display: none !important; }  /* parts of the page the Mk2 firmware doesn't have */
+  #fullBtn { margin-left: auto; flex: none; align-self: center; font-size: 1.05rem; line-height: 1; padding: 6px 10px; }
+  .tab { flex: none; }
+  body.driving { overscroll-behavior: none; }  /* no pull-to-refresh under a thumb */
+  #tab-control button, .joystick-wrap { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+  /* Phone upright (Pixel 6: 412 px): the whole drive screen above the fold */
+  @media (max-width: 520px) and (orientation: portrait) {
+    body { padding: 0 10px 10px; }
+    header.top { padding-top: 8px; margin-bottom: 10px; }
+    h1 { font-size: 1.05rem; }
+    h1 .name, #netInfo { display: none; }
+    .tabs { margin-top: 4px; }
+    .tab { padding: 10px 12px; }
+    .panel { margin-bottom: 10px; }
+    #driveStatus h2, #drivePanel h2, #driveStatus .tile.wide { display: none; }
+    #driveStatus .tile { padding: 5px 10px; }
+    #driveStatus .tile .v { font-size: 1rem; margin-top: 0; }
+    .joystick-pad { width: min(100%, 50dvh); }
+    .track-bar { height: 42dvh; }
+    .track-bar.across { width: 46vw; height: 96px; }
+  }
+
+  /* Held sideways (Pixel 6: 915 x 412, less the browser's bars; Retroid Pocket
+     G2: 16:9): thumbs at the two ends, status between them, no scrolling.
+     --h: what is left under the header. */
+  @media (orientation: landscape) and (max-height: 600px) {
+    :root { --h: calc(100dvh - 58px); }
+    body { max-width: none; padding: 0 max(14px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left)); }
+    header.top { display: flex; align-items: center; gap: 12px; padding: 4px 0 0; margin-bottom: 8px; }
+    header.top h1, #netInfo { display: none; }
+    .titlebar { flex: none; order: 2; }
+    .tabs { margin: 0; flex: 1; min-width: 0; }
+    .tab { padding: 9px 12px; }
+    #log { height: calc(100dvh - 130px); min-height: 120px; }
+
+    #driveSide, #drivePanel, .joystick-wrap, .tracks:not([hidden]) { display: contents; }
+    #drivePanel h2, #driveStatus h2, #driveStatus .tile.wide { display: none; }
+    .control-row {
+      grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 16px; align-items: center;
+      grid-template-areas: "left . right" "left status right" "left layout right" "left . right" "help help help" "pads pads pads";
+      grid-template-rows: 1fr auto auto 1fr auto auto;
+    }
+    #driveStatus { grid-area: status; margin: 0 0 8px; padding: 10px; }
+    #driveStatus .tiles { gap: 6px; }
+    #driveStatus .tile { padding: 4px 10px; }
+    #driveStatus .tile .v { font-size: 1rem; margin-top: 0; }
+    #driveStatus button.big { padding: 12px; }
+    #layoutRow { grid-area: layout; }
+    #layoutHelp { grid-area: help; margin: 4px 0; }
+    #padPanel { grid-area: pads; }
+    .joystick-pad { grid-area: right; width: min(var(--h), 46vw); margin-right: 20px; }
+    .track { display: flex; flex-direction: column; align-items: center; justify-content: center; height: var(--h); }
+    .track:first-child { grid-area: left; margin-left: 22px; }  /* clear of Android's back swipe */
+    .track:last-child { grid-area: right; margin-right: 22px; }
+    .track-bar { height: calc(var(--h) - 26px); max-height: 420px; }
+    .track-bar.across { width: min(30vw, 280px); height: 104px; }
+  }
   .gp-row { display: flex; gap: 10px; align-items: center; }
   .gp-row select { flex: 1; min-width: 0; }
 
@@ -287,10 +360,11 @@
     <nav class="tabs" role="tablist">
       <button type="button" class="tab" role="tab" data-tab="tune">Tune</button>
       <button type="button" class="tab" role="tab" data-tab="control">Control</button>
-      <button type="button" class="tab" role="tab" data-tab="drivers">Drivers</button>
-      <button type="button" class="tab" role="tab" data-tab="wifi">WiFi</button>
+      <button type="button" class="tab na" role="tab" data-tab="drivers">Drivers</button>
+      <button type="button" class="tab na" role="tab" data-tab="wifi">WiFi</button>
       <button type="button" class="tab" role="tab" data-tab="log">Log <span class="count" id="logCount"></span></button>
       <button type="button" class="tab" role="tab" data-tab="info">Info</button>
+      <button type="button" class="small" id="fullBtn" title="Full screen">&#x26F6;</button>
     </nav>
   </header>
 
@@ -330,7 +404,7 @@
           <div class="legend" id="legend"><span><span class="swatch shade-rec"></span> Recorded</span></div>
         </div>
         <div class="panel">
-          <h2>IMU (raw axes) <button id="gyroRezeroBtn" class="small" disabled>Re-zero gyro</button></h2>
+          <h2>IMU <button id="gyroRezeroBtn" class="small" disabled>Zero IMU</button></h2>
           <div class="chart-wrap short"><canvas id="imuChart"></canvas></div>
           <div class="legend" id="imuLegend"><span><span class="swatch shade-rec"></span> Recorded</span></div>
           <p class="muted" id="gyroInfo" style="margin:8px 0 0">Gyro offsets: -</p>
@@ -341,7 +415,7 @@
       </div>
 
       <div class="live-side">
-      <div class="panel">
+      <div class="panel na">
         <h2>Record</h2>
         <div class="actions">
           <select id="capSecs" class="inline" aria-label="Duration">
@@ -387,7 +461,7 @@
   <!-- ===================== Control ===================== -->
   <section class="tabpage" id="tab-control" hidden>
     <div class="control-row">
-      <div class="panel">
+      <div class="panel" id="driveStatus">
         <h2>Status</h2>
         <div class="tiles">
           <div class="tile"><div class="k">State</div><div class="v" id="cState">-</div></div>
@@ -399,16 +473,30 @@
         <div style="margin-top:12px"><button id="pauseBtn2" class="big" disabled>Pause</button>
           <button id="selfRightBtn" class="big" style="margin-top:8px" disabled title="Lying on its hoop: rock itself up and start balancing (X on the Xbox controller)">Self-right</button></div>
       </div>
-      <div>
-        <div class="panel">
+      <div id="driveSide">
+        <div class="panel" id="drivePanel">
           <h2>Drive <span class="muted" id="joyReadout"></span></h2>
+          <div class="gp-row" id="layoutRow"><label for="layoutSelect">Layout</label>
+            <select id="layoutSelect">
+              <option value="stick">One stick</option>
+              <option value="classic">One stick, old SBR feel</option>
+              <option value="split">Two sticks: move + turn</option>
+              <option value="tank">Tank: left + right wheel</option>
+            </select></div>
           <div class="joystick-wrap">
             <div class="joystick-pad" id="joystickPad"><div class="joystick-nub" id="joystickNub"></div></div>
+            <div class="tracks" id="splitTracks" hidden>
+              <div class="track"><div class="track-bar" id="trackMove"><div class="track-nub"></div></div>Move</div>
+              <div class="track"><div class="track-bar across" id="trackTurn"><div class="track-nub"></div></div>Turn</div>
+            </div>
+            <div class="tracks" id="tankTracks" hidden>
+              <div class="track"><div class="track-bar" id="trackLeft"><div class="track-nub"></div></div>Left wheel</div>
+              <div class="track"><div class="track-bar" id="trackRight"><div class="track-nub"></div></div>Right wheel</div>
+            </div>
           </div>
-          <p class="muted" style="text-align:center">Drag to drive: up/down moves, left/right turns. It stops as soon as
-            you let go (or if this page loses its connection).</p>
+          <p class="muted" style="text-align:center" id="layoutHelp"></p>
         </div>
-        <div class="panel">
+        <div class="panel na">
           <h2>Xbox controller (Bluetooth) <span class="muted" id="gpState"></span></h2>
           <div class="actions">
             <button id="gpPairBtn" class="primary">Pair a controller</button>
@@ -425,15 +513,16 @@
             once at the start and twice at the end of a recording. Any stick
             movement takes over from a CAN module.</p>
         </div>
-        <div class="panel">
+        <div class="panel" id="padPanel">
           <h2>Gamepad on this phone or computer</h2>
           <div class="gp-row">
             <select id="gamepadSelect" aria-label="Controller"><option value="-1">Touch joystick only</option></select>
             <button type="button" id="gamepadRescan" class="small">Rescan</button>
           </div>
           <p class="muted" id="gamepadNote">No controller detected - press a button on it, then hit Rescan.</p>
-          <p class="muted">A gamepad connected to this phone or computer (USB or Bluetooth) drives with its left stick.
-            Needs Chrome or Edge: Firefox only allows gamepads on HTTPS pages. The touch joystick takes over while
+          <p class="muted">A gamepad connected to this phone or computer (USB or Bluetooth) drives with the layout chosen above.
+            <b>Any face button</b> (A, B, X, Y) pauses, <b>Start</b> resumes. Built-in controls (Retroid and other handhelds) count
+            as a gamepad: press a button once to wake it. Needs Chrome or Edge: Firefox only allows gamepads on HTTPS pages. The touch joystick takes over while
             you hold it. The stick asks for a wheel speed and a turn rate (<b>Top speed</b> and <b>Turn rate</b> under
             Driving on the Tune tab); let go and the robot holds its position and heading, if the hold gains are set.</p>
         </div>
@@ -640,9 +729,8 @@
         <div class="panel">
           <h2>Starting up</h2>
           <table class="ref">
-            <tr><td>Power on</td><td>Leave it lying still for the first second or two: the gyro is checked against the
-              saved offsets, or zeroed (status LED flashing purple), before the motor drivers start. The OLED shows each
-              boot step; WiFi comes up meanwhile, then the motors start and it's ready within a few seconds.</td></tr>
+            <tr><td>Power on</td><td>The gyro offsets saved by <b>Zero IMU</b> (Tune tab) are used from the start, and it keeps
+              learning them. Press <b>Start motors</b> on the Tune tab if the motors don't start by themselves.</td></tr>
             <tr><td>Balancing</td><td>Stand it upright and hold it still for a moment: it starts once it's within the
               start angle of the set point and steady, then balances until it tips past the cut-out angle. Lay it down
               (or let it fall) and the motors switch off. If the wheels spin up (lifted, or after a crash) it stops
@@ -777,12 +865,13 @@ $("logClear").onclick = () => { $("log").textContent = ""; };
 // ---------------------------------------------------------------------
 // Tabs
 // ---------------------------------------------------------------------
-const TABS = ["tune", "control", "drivers", "wifi", "log", "info"];
+const TABS = ["tune", "control", "log", "info"];  // not drivers, wifi: not in the Mk2 firmware
 let currentTab = "tune";
 function showTab(name) {
   if (!TABS.includes(name)) name = "tune";
   currentTab = name;
   for (const t of TABS) $("tab-" + t).hidden = t !== name;
+  document.body.classList.toggle("driving", name === "control");
   document.querySelectorAll(".tab").forEach(b => {
     const on = b.dataset.tab === name;
     b.classList.toggle("active", on);
@@ -795,6 +884,13 @@ function showTab(name) {
     el.scrollTop = el.scrollHeight;
   }
   try { history.replaceState(null, "", "#" + name); } catch (e) {}
+}
+// Full screen: hides the browser's bars, which take a third of a phone on its side.
+if (document.documentElement.requestFullscreen) {
+  $("fullBtn").onclick = () => (document.fullscreenElement ? document.exitFullscreen()
+    : document.documentElement.requestFullscreen({ navigationUI: "hide" })).catch(() => {});
+} else {
+  $("fullBtn").hidden = true;
 }
 document.querySelectorAll(".tab").forEach(b => { b.onclick = () => showTab(b.dataset.tab); });
 showTab(location.hash.slice(1));
@@ -1281,13 +1377,12 @@ $("pauseBtn").onclick = togglePause;
 $("pauseBtn2").onclick = togglePause;
 $("retryBtn").onclick = () => { send({ cmd: "motorRetry" }); log("Retry motor start"); };
 
-// Gyro re-zero (IMU panel): measured for 1 s on the robot, then saved as the
-// reference the boot-time gyro check compares against.
+// Gyro zeroing (IMU panel): 3 s on the robot, then saved and used from each start.
 $("gyroRezeroBtn").onclick = async () => {
-  if (await ask("Lay the robot down (or prop it up) and keep it completely still for about a second. The gyro offsets " +
-                "are measured, used straight away and saved; each boot then only does a quick check against them.", "Re-zero")) {
+  if (await ask("Lay the robot down so it can't rock, with the motors paused, and don't touch it for 3 seconds. The gyro " +
+                "offsets are measured, used straight away and saved for the next start. It is refused if the robot moves.", "Zero IMU")) {
     send({ cmd: "gyroRezero" });
-    log("Re-zero gyro");
+    log("Zero IMU");
   }
 };
 $("selfRightBtn").onclick = () => send({ cmd: "selfRight" });
@@ -1347,7 +1442,8 @@ function showTelemetry(t) {
   bar.style.width = (t.battKnown ? t.battPct : 0) + "%";
   bar.style.background = `var(--${battCls === "bad" ? "bad" : battCls === "warn" ? "warn" : "ok"})`;
   setText($("tBattTime"), !t.battKnown ? "No reading from the motor drivers"
-    : t.battLow ? "Balancing stopped - charge me"
+    : t.battLow ? "Low - charge it soon"
+    : t.battMins === -3 ? `Left ${t.battL.toFixed(2)} V, right ${t.battR.toFixed(2)} V`
     : t.battMins >= 0 ? `~${t.battMins >= 60 ? Math.floor(t.battMins / 60) + " h " : ""}${t.battMins % 60} min left`
     : t.battMins === -2 ? "Not discharging"
     : "Estimating time left...");
@@ -1714,6 +1810,22 @@ const joystickNub = $("joystickNub");
 const JOYSTICK_KEEPALIVE_MS = 100;
 let joyX = 0, joyY = 0, joyDragging = false, joyTimer = null;
 
+// Layouts. Every one ends up as turn (joyX, right positive) and move (joyY,
+// forward positive), so the robot sees no difference between them.
+const LAYOUT_KEY = "sbr.driveLayout";
+const LAYOUT_HELP = {
+  stick: "Up/down moves, left/right turns. Gamepad: left stick.",
+  classic: "As the old SBR page: 10 % deadzone and a squared curve on each axis, so it is gentle near the centre. Gamepad: left stick.",
+  split: "Left slider moves, right slider turns. Gamepad: left stick up/down moves, right stick left/right turns.",
+  tank: "One slider per wheel: both up drives forwards, one up and one down spins on the spot. Gamepad: left and right stick up/down.",
+};
+const layoutSelect = $("layoutSelect");
+let driveLayout = "stick";
+
+// Old SBR page: deadzone 0.1, exponent 2, each axis on its own.
+const classicCurve = (v) => Math.abs(v) < 0.1 ? 0 : Math.sign(v) * v * v;
+const tankMix = (left, right) => ({ x: (left - right) / 2, y: (left + right) / 2 });
+
 function joystickPosFromEvent(e) {
   const rect = joystickPad.getBoundingClientRect();
   const cx = rect.left + rect.width / 2;
@@ -1737,10 +1849,77 @@ function sendJoystick() {
   if (!isOpen()) return;
   const m = new DataView(new ArrayBuffer(5));
   m.setUint8(0, 1);
-  m.setInt16(1, Math.round(joyX * 32767), true);
-  m.setInt16(3, Math.round(joyY * 32767), true);
+  const shape = driveLayout === "classic" ? classicCurve : (v) => v;
+  m.setInt16(1, Math.round(shape(joyX) * 32767), true);
+  m.setInt16(3, Math.round(shape(joyY) * 32767), true);
   ws.send(m.buffer);
 }
+
+// Spring-back sliders. Each follows its own finger, so two work at once.
+const tracks = {};
+function makeTrack(name, id, across) {
+  const bar = $(id), nub = bar.firstElementChild;
+  const t = { value: 0, held: false, bar };
+  t.show = (v) => {
+    t.value = v;
+    if (across) nub.style.left = `${50 + v * 35}%`; else nub.style.top = `${50 - v * 37}%`;
+  };
+  const move = (e) => {
+    if (!t.held) return;
+    const b = bar.getBoundingClientRect();
+    const v = across ? (e.clientX - b.left - b.width / 2) / (b.width * 0.35)
+                     : (b.top + b.height / 2 - e.clientY) / (b.height * 0.37);
+    t.show(Math.max(-1, Math.min(1, v)));
+    tracksChanged();
+  };
+  const up = () => {
+    if (!t.held) return;
+    t.held = false;
+    t.show(0);
+    tracksChanged();
+  };
+  t.release = up;
+  bar.addEventListener("pointerdown", (e) => {
+    if (!isOpen()) return;
+    bar.setPointerCapture(e.pointerId);
+    t.held = true;
+    move(e);
+  });
+  bar.addEventListener("pointermove", move);
+  for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) bar.addEventListener(n, up);
+  tracks[name] = t;
+}
+makeTrack("move", "trackMove", false);
+makeTrack("turn", "trackTurn", true);
+makeTrack("left", "trackLeft", false);
+makeTrack("right", "trackRight", false);
+
+function tracksChanged() {
+  const d = driveLayout === "tank" ? tankMix(tracks.left.value, tracks.right.value)
+                                   : { x: tracks.turn.value, y: tracks.move.value };
+  joyX = d.x; joyY = d.y;
+  joyDragging = Object.values(tracks).some(t => t.held);
+  showDrive();
+  sendJoystick();
+  if (joyDragging && !joyTimer) joyTimer = setInterval(sendJoystick, JOYSTICK_KEEPALIVE_MS);
+  if (!joyDragging && joyTimer) { clearInterval(joyTimer); joyTimer = null; }
+}
+
+function showDrive() {
+  setText($("joyReadout"), joyX || joyY ? `turn ${joyX.toFixed(2)} · move ${joyY.toFixed(2)}` : "");
+}
+
+function setLayout(name) {
+  joystickUp();  // never change layout with the robot moving
+  driveLayout = LAYOUT_HELP[name] ? name : "stick";
+  layoutSelect.value = driveLayout;
+  $("joystickPad").hidden = driveLayout === "split" || driveLayout === "tank";
+  $("splitTracks").hidden = driveLayout !== "split";
+  $("tankTracks").hidden = driveLayout !== "tank";
+  setText($("layoutHelp"), LAYOUT_HELP[driveLayout] + " It stops when you let go, or if this page loses its connection.");
+  storageSet(LAYOUT_KEY, driveLayout);
+}
+layoutSelect.addEventListener("change", () => setLayout(layoutSelect.value));
 
 function joystickDown(e) {
   if (!isOpen()) return;
@@ -1762,6 +1941,7 @@ function joystickMove(e) {
 }
 
 function joystickUp() {
+  for (const t of Object.values(tracks)) t.release();
   if (!joyDragging) return;
   joyDragging = false;
   joyX = 0; joyY = 0;
@@ -1792,6 +1972,8 @@ const GAMEPAD_ID_KEY = "sbr.gamepadId";
 const gamepadSelect = $("gamepadSelect");
 const gamepadNote = $("gamepadNote");
 let selectedGamepadIndex = -1;
+let touchOnly = false;      // "Touch joystick only" was picked
+let padPauseHeld = true, padResumeHeld = true;  // buttons held when it connects do nothing
 
 // Captive-portal browsers may lack the Gamepad API (or throw from it), so
 // every access goes through this guard.
@@ -1800,6 +1982,7 @@ function getPads() {
 }
 
 function stopGamepadDrive() {
+  for (const t of Object.values(tracks)) if (!t.held) t.show(0);
   selectedGamepadIndex = -1;
   gamepadSelect.value = "-1";
   if (!joyDragging) {
@@ -1832,9 +2015,10 @@ function refreshGamepadList() {
     gamepadSelect.value = String(selectedGamepadIndex);
   } else if (selectedGamepadIndex !== -1) {
     stopGamepadDrive(); // the selected pad disappeared
-  } else if (rememberedIndex !== -1) {
-    selectedGamepadIndex = rememberedIndex;
-    gamepadSelect.value = String(rememberedIndex);
+  } else if (!touchOnly && (rememberedIndex !== -1 || found)) {
+    // The one used last, or else the first (a handheld's own controls).
+    selectedGamepadIndex = rememberedIndex !== -1 ? rememberedIndex : pads.findIndex ? Array.from(pads).findIndex(p => p) : 0;
+    gamepadSelect.value = String(selectedGamepadIndex);
   }
 
   gamepadNote.textContent = !navigator.getGamepads
@@ -1845,6 +2029,7 @@ function refreshGamepadList() {
 
 gamepadSelect.addEventListener("change", () => {
   const idx = Number(gamepadSelect.value);
+  touchOnly = idx === -1;
   if (idx === -1) {
     stopGamepadDrive();
     return;
@@ -1860,23 +2045,43 @@ window.addEventListener("gamepaddisconnected", refreshGamepadList);
 
 function pollGamepadDrive() {
   if (selectedGamepadIndex === -1) return;
-  if (joyDragging) return; // touch joystick wins while it's actively held
-
   const gp = getPads()[selectedGamepadIndex];
   if (!gp || gp.connected === false) {
     stopGamepadDrive();
+    padPauseHeld = padResumeHeld = true;
     refreshGamepadList();
     return;
   }
+  // Any face button pauses, whatever the handheld calls them; Start resumes.
+  const down = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed);
+  const pausePressed = down(0) || down(1) || down(2) || down(3), resumePressed = down(9);
+  if (pausePressed && !padPauseHeld) { send({ cmd: "pause", paused: true }); log("Pause (gamepad)"); }
+  else if (resumePressed && !padResumeHeld && !pausePressed) { send({ cmd: "pause", paused: false }); log("Resume (gamepad)"); }
+  padPauseHeld = pausePressed;
+  padResumeHeld = resumePressed;
+  if (joyDragging) return; // touch joystick wins while it's actively held
 
-  let x = gp.axes[0] || 0;
-  let y = -(gp.axes[1] || 0);
-  const mag = Math.hypot(x, y);
-  if (mag < GAMEPAD_DEADZONE) { x = 0; y = 0; }
-  else if (mag > 1) { x /= mag; y /= mag; }
+  const axis = (i) => gp.axes[i] || 0;
+  const dead = (v) => Math.abs(v) < GAMEPAD_DEADZONE ? 0 : Math.max(-1, Math.min(1, v));
+  let x, y;
+  if (driveLayout === "tank") {
+    const l = dead(-axis(1)), r = dead(-axis(3));
+    ({ x, y } = tankMix(l, r));
+    tracks.left.show(l); tracks.right.show(r);
+  } else if (driveLayout === "split") {
+    x = dead(axis(2)); y = dead(-axis(1));
+    tracks.turn.show(x); tracks.move.show(y);
+  } else if (driveLayout === "classic") {
+    x = axis(0); y = -axis(1);  // its own deadzone and curve: sendJoystick()
+  } else {
+    x = axis(0); y = -axis(1);
+    const mag = Math.hypot(x, y);
+    if (mag < GAMEPAD_DEADZONE) { x = 0; y = 0; }
+    else if (mag > 1) { x /= mag; y /= mag; }
+  }
 
   joyX = x; joyY = y;
-  updateNub(joyX, joyY);
+  updateNub(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y)));
   sendJoystick();
 }
 
@@ -2384,17 +2589,18 @@ const handlers = {
   gyro(m) {
     gyroBusy = m.busy;
     const fmt = (a) => a.map((v, i) => "XYZ"[i] + " " + (v >= 0 ? "+" : "") + v.toFixed(3)).join(", ");
-    setText($("gyroInfo"), `Gyro offsets in use: ${fmt(m.off)} \u00b0/s (${m.source}` +
-      (m.noise ? `, noise ${m.noise.toFixed(2)} \u00b0/s` : "") + "). " +
-      (m.saved ? `Saved: ${fmt(m.saved)} \u00b0/s.` : "None saved: the next boot zeroes the gyro and saves it."));
+    setText($("gyroInfo"), `Gyro offsets in use: ${fmt(m.off)} \u00b0/s` +
+      (m.noise ? ` (noise ${m.noise.toFixed(2)} \u00b0/s)` : "") + ". " +
+      (m.saved ? `Zeroed and saved: ${fmt(m.saved)} \u00b0/s.` : "Never zeroed: press Zero IMU with the robot lying still."));
     const b = $("gyroRezeroBtn");
-    b.textContent = m.busy ? "Re-zeroing..." : "Re-zero gyro";
+    b.textContent = m.busy ? "Keep it still..." : "Zero IMU";
     b.disabled = m.busy || !isOpen();
   },
 };
 
 connect(); // first, so nothing below can prevent the socket coming up
 refreshGamepadList();
+setLayout(storageGet(LAYOUT_KEY) || "stick");
 setInterval(pollGamepadDrive, GAMEPAD_POLL_MS);
 </script>
 </body>

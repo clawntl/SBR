@@ -5,7 +5,8 @@ console commands at set times.
   python tools/telemetry.py --port COM17 --seconds 4 --out spin.csv \
       --at "0.5:cur 0.1 0.1" --at "2.0:stop"
 
-`stop` is always sent at the end, also after Ctrl+C. Needs pyserial (PlatformIO's
+With --at, `stop` is sent at the end, also after Ctrl+C. Without it the robot is left
+alone, so it can be recorded while balancing. Needs pyserial (PlatformIO's
 Python has it). Keep the layout in step with firmware/src/app/TelemetryFrame.h.
 """
 import argparse
@@ -64,7 +65,7 @@ def record(port, seconds, schedule):
                 s.write((todo.pop(0)[1] + "\n").encode())
             buf += s.read(8192)
     finally:
-        s.write(b"stop\nbin off\n")
+        s.write(b"stop\nbin off\n" if schedule else b"bin off\n")
         time.sleep(0.1)
         buf += s.read(1 << 20)
         s.close()

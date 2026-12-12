@@ -31,7 +31,7 @@ constexpr float kDegToRad           = 0.017453292519943f;
 // the ODR (so INTERNAL_FREQ_FINE scales both). Checked with `imu`.
 constexpr float kTsTicksPerSecond   = 46080.0f;
 
-enum class ReqKind : uint8_t { GameVector, WhoAmI, Zero, PeakStart, StartDrivers, TestCurrent, ResetTiming, Balance, SetParam, Drive };
+enum class ReqKind : uint8_t { GameVector, WhoAmI, Zero, PeakStart, StartDrivers, TestCurrent, ResetTiming, Balance, SetParam, Drive, GyroZero };
 struct Request {
     ReqKind kind;
     uint32_t arg;
@@ -48,6 +48,7 @@ volatile bool gStop       = false;  // `stop` or BOOT: works even with a full re
 volatile bool gSampling   = false;
 SpscRing<ControlSample, 256> gSamples;
 float gStartMountPitch    = 0.0f;
+Vec3 gStartGyroBias;
 BalanceParams gStartParams;
 
 void IRAM_ATTR int1Isr(void *)
@@ -98,6 +99,8 @@ struct State {
     uint32_t testMs     = 0;
     uint32_t noImuCycles = 0;
     Balance balance;
+    GyroZero gyroZero;
+    float stillS = 0.0f;  // s at rest, for the turn-rate bias
     float driveFwd = 0.0f, driveLeft = 0.0f;
     uint32_t driveMs = 0, driveHoldMs = 0;
 
@@ -131,6 +134,13 @@ struct State {
         snap.est.thetaC = thetaC;
         hyst      = kModeHysteresisDeg * kDegToRad;
         snap.est.mountPitch = mount;
+        setGyroBias(rotateY(gStartGyroBias, mount));
+    }
+
+    void setGyroBias(const Vec3 &b)
+    {
+        filter.setBias(b);
+        filterNoComp.setBias(b);
     }
 
     // Sensor axes -> body axes (R_sb), then the mounting offset.
@@ -233,6 +243,7 @@ struct State {
         in.accel = a * GravityFilter::kG;
         in.dt    = dt;
         in.mode  = mode;
+        gyroZero.add(g, a, dt);
         in.v     = vGround;
         in.vDot  = vDot;
         filter.update(in);
@@ -301,6 +312,41 @@ void updateWheels(State &s)
     s.vDot += k * ((v - s.vGround) / dt - s.vDot);
     if (!rolling) s.vDot = 0.0f;
     s.vGround = v;
+}
+
+// Learns the gyro bias about the vertical while the robot rests (Config.h);
+// it otherwise makes the heading drift, and the robot turn to follow it. Not
+// from the wheels: at standstill their velocity telemetry is off by the
+// equivalent of 0.3-1.7 deg/s of turning, more than the gyro (0.25 deg/s).
+void correctHeadingDrift(State &s)
+{
+    const ControlTask::Snapshot &sn = s.snap;
+    if (s.pairsThisDrain == 0) return;
+    const float dt   = s.pairsThisDrain * sn.est.dt;
+    const Vec3 &w    = s.filter.omega();
+    const bool still = sn.state != RunState::Active && sn.state != RunState::Test &&
+                       dot(w, w) < kRestRate * kRestRate && sn.est.accelTrust > 0.8f;
+    s.stillS = still ? s.stillS + dt : 0.0f;
+    if (s.stillS > kRestS) s.filter.correctTurnRate(0.0f, kTurnBiasGain * dt);
+}
+
+// Gyro zeroing (page, `gyrozero`): only with the motors off, as the result is
+// then saved and the robot has to lie still anyway.
+void updateGyroZero(State &s)
+{
+    if (s.gyroZero.state() != GyroZeroState::Busy && s.snap.gyroZero.state != GyroZeroState::Busy) return;
+    if (s.snap.state != RunState::Disabled) s.gyroZero.cancel();
+    s.gyroZero.tick(s.pairsThisDrain > 0 ? s.pairsThisDrain * s.snap.est.dt : kIntTimeoutMs * 1e-3f);
+    ControlTask::GyroZeroStatus &z = s.snap.gyroZero;
+    z.state = s.gyroZero.state();
+    if (z.state == GyroZeroState::Busy) return;
+    ++z.count;
+    z.noise = s.gyroZero.noise();
+    if (z.state != GyroZeroState::Done) return;
+    const Vec3 &b = s.gyroZero.bias();
+    s.setGyroBias(b);
+    const Vec3 stored = rotateY(b, -s.mount);
+    z.bias[0] = stored.x; z.bias[1] = stored.y; z.bias[2] = stored.z;
 }
 
 // The only place a current frame is built (spec §7.7). One per cycle, 0 A
@@ -479,6 +525,11 @@ void handleRequests(State &s)
                 s.driveHoldMs = r.arg;
                 s.driveMs     = nowMs();
                 break;
+            case ReqKind::GyroZero:
+                if (s.snap.state != RunState::Disabled) break;
+                s.gyroZero.start();
+                s.snap.gyroZero.state = GyroZeroState::Busy;
+                break;
             case ReqKind::SetParam:
                 s.snap.params.set(static_cast<int>(r.arg), r.left);
                 break;
@@ -552,6 +603,8 @@ void controlTask(void *)
         s.noImuCycles = s.pairsThisDrain > 0 ? 0 : s.noImuCycles + 1;
         drainCan(s);
         updateWheels(s);
+        correctHeadingDrift(s);
+        updateGyroZero(s);
         sendCurrents(s);
         const uint32_t sentUs = static_cast<uint32_t>(esp_timer_get_time());
         CanFrame cmd;
@@ -582,8 +635,9 @@ uint32_t nextId()
 
 }  // namespace
 
-bool ControlTask::start(float mountPitch, const BalanceParams &params)
+bool ControlTask::start(float mountPitch, const Vec3 &gyroBias, const BalanceParams &params)
 {
+    gStartGyroBias = gyroBias;
     gStartParams     = params;
     gStartMountPitch = mountPitch;
     gQueue           = xQueueCreate(16, sizeof(Request));
@@ -662,6 +716,8 @@ bool ControlTask::setParam(int index, float value)
 }
 
 void ControlTask::stop() { gStop = true; }
+
+bool ControlTask::zeroGyro() { return send({ReqKind::GyroZero, 0, 0}); }
 
 bool ControlTask::resetTiming() { return send({ReqKind::ResetTiming, 0, 0}); }
 

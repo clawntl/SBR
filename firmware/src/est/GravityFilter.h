@@ -130,6 +130,14 @@ public:
     // rotateY(., angle) from now on (mounting offset change, `zero`).
     void rotateAboutY(float angle);
 
+    // Gravity says nothing about the gyro bias along the vertical. The caller
+    // knows the true turn rate at times (standing still, or from the wheels):
+    // moves the bias by gainDt of the difference.
+    void correctTurnRate(float trueRate, float gainDt);
+
+    // Known gyro bias (gyro zeroing, or stored from the last one).
+    void setBias(const Vec3 &b) { b_ = b; }
+
     void resetHeading() { psi_ = 0.0f; }
 
     bool initialised() const { return init_; }
