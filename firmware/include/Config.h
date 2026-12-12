@@ -2,8 +2,8 @@
 #pragma once
 
 #define FW_NAME    "SBR controller"
-#define FW_VERSION "0.3.0"
-#define FW_STAGE   3
+#define FW_VERSION "0.8.0"
+#define FW_STAGE   8
 
 // Set by scripts/build_info.py from git. No build date or time anywhere in
 // the image, so the same commit builds the same binary (Stage 0 acceptance).
@@ -65,4 +65,14 @@ constexpr float kModeHysteresisDeg = 2.0f;   // contact-mode hysteresis (spec §
 constexpr float kFilterKp            = 1.0f;    // rad/s
 constexpr float kFilterKi            = 0.1f;    // rad/s^2
 constexpr float kFilterAlphaCutoffHz = 40.0f;   // angular-acceleration low-pass
+
+// Drivers (spec §4.2) and limits (§7.5, §7.7).
+constexpr uint8_t kNodeLeft          = 1;   // odd node, then the next one: one current frame
+constexpr uint8_t kNodeRight         = 2;
+static_assert(kNodeLeft % 2 == 1 && kNodeRight == kNodeLeft + 1, "both nodes share one 0x010 frame");
+constexpr float kTestCurrentMaxA     = 0.5f;  // `cur`
+constexpr uint32_t kTestCurrentMs    = 2000;  // `cur` goes to 0 A without a repeat
+constexpr float kTiltCutoutDeg       = 25.0f;
+constexpr float kSideCutoutDeg       = 30.0f;
+constexpr float kAccelRefCutoffHz    = 20.0f;  // low-pass on the differentiated wheel speed
 #endif

@@ -1,0 +1,200 @@
+// MiniFOC protocol, driver link (spec §4.2, §4.3), safety gate (§7.7) and
+// telemetry framing (§8.4).
+#include <unity.h>
+
+#include "app/TelemetryFrame.h"
+#include "can/DriverLink.h"
+#include "control/SafetyGate.h"
+#include "util/SpscRing.h"
+
+void setUp() {}
+void tearDown() {}
+
+namespace {
+void status(DriverLink &l, uint8_t st, uint32_t now, uint8_t flags = 0)
+{
+    const uint8_t d[7] = {0x03, st, flags, 0x2E, 0xE0, 0xFF, 0x9C};  // 12000 mV, -100 mA
+    l.onFrame(d, 7, now);
+}
+void reply(DriverLink &l, uint8_t cmd, float v, uint32_t now)
+{
+    uint8_t d[5] = {cmd};
+    Minifoc::putF32(&d[1], v);
+    l.onFrame(d, 5, now);
+}
+DriverLink running(uint32_t now)
+{
+    DriverLink l;
+    status(l, 2, now);
+    return l;
+}
+SafetyGate::Input good()
+{
+    SafetyGate::Input in;
+    in.enabled = in.leftRunning = in.rightRunning = in.poseValid = in.busOk = true;
+    return in;
+}
+const SafetyGate::Limits kLim = {0.4363f, 0.5236f};
+}  // namespace
+
+void test_frames()
+{
+    const CanFrame f = Minifoc::currentFrame(1, 1.0f, -2.0f);
+    const uint8_t want[8] = {0x3F, 0x80, 0, 0, 0xC0, 0, 0, 0};
+    TEST_ASSERT_EQUAL_HEX16(0x010, f.id);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(want, f.data, 8);
+    const CanFrame p = Minifoc::setParam(2, 0x10, 1.0f);
+    const uint8_t wantP[6] = {0x22, 0x10, 0x3F, 0x80, 0, 0};
+    TEST_ASSERT_EQUAL_HEX16(0x022, p.id);
+    TEST_ASSERT_EQUAL(6, p.len);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(wantP, p.data, 6);
+}
+
+void test_velocity_and_status()
+{
+    DriverLink l;
+    const uint8_t v[8] = {0x02, 0xC1, 0x20, 0, 0, 0xFE, 0x0C, 0xFF};  // -10 rad/s, -500 mA, -16 mA
+    l.onFrame(v, 8, 0);
+    TEST_ASSERT_EQUAL_FLOAT(-10.0f, l.velocity);
+    TEST_ASSERT_FLOAT_WITHIN(1e-6f, -0.5f, l.iq);
+    TEST_ASSERT_FLOAT_WITHIN(1e-6f, -0.016f, l.id);
+    status(l, 1, 5, 0x04);
+    TEST_ASSERT_EQUAL(12000, l.supplyMv);
+    TEST_ASSERT_EQUAL(-100, l.inputMa);
+    TEST_ASSERT_TRUE(l.state == LinkState::Idle);
+    l.onFrame(v, 3, 6);  // short frame ignored
+    TEST_ASSERT_EQUAL(1, l.velocityCount);
+}
+
+void test_offline_after_300ms()
+{
+    DriverLink l = running(1000);
+    l.poll(1300);
+    TEST_ASSERT_TRUE(l.state == LinkState::Running);
+    l.poll(1301);
+    TEST_ASSERT_TRUE(l.state == LinkState::Offline);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, l.velocity);
+    // Millisecond counter wrap.
+    DriverLink w = running(0xFFFFFFF0u);
+    w.poll(0x10);
+    TEST_ASSERT_TRUE(w.state == LinkState::Running);
+}
+
+void test_start()
+{
+    DriverLink l;
+    TEST_ASSERT_FALSE(l.canStart());
+    status(l, 1, 0);
+    TEST_ASSERT_TRUE(l.canStart());
+    l.onStartSent(10);
+    status(l, 1, 50);  // crossed with the command
+    TEST_ASSERT_TRUE(l.state == LinkState::Starting);
+    l.poll(7000);  // blocked, silent
+    TEST_ASSERT_TRUE(l.state == LinkState::Starting);
+    reply(l, 0x10, 1.0f, 7001);
+    TEST_ASSERT_TRUE(l.state == LinkState::Running);
+    l.poll(7200);
+    TEST_ASSERT_TRUE(l.state == LinkState::Running);
+
+    status(l, 1, 8000);  // reset
+    TEST_ASSERT_TRUE(l.state == LinkState::Idle);
+    l.onStartSent(8001);
+    reply(l, 0x10, 0.0f, 8500);
+    TEST_ASSERT_TRUE(l.state == LinkState::Fault);
+    TEST_ASSERT_TRUE(l.canStart());
+
+    l.onStartSent(9000);
+    l.poll(19001);
+    TEST_ASSERT_TRUE(l.state == LinkState::Fault);
+
+    status(l, 1, 20000);
+    l.onStartSent(20000);
+    status(l, 1, 21100);  // never took it
+    TEST_ASSERT_TRUE(l.state == LinkState::Idle);
+}
+
+void test_interval_confirmed_and_lost_on_reset()
+{
+    DriverLink l = running(0);
+    uint8_t d[7] = {0x22, 0x10, 0};
+    Minifoc::putF32(&d[3], 1.0f);
+    l.onFrame(d, 7, 1);
+    TEST_ASSERT_TRUE(l.intervalOk);
+    status(l, 1, 100);
+    TEST_ASSERT_FALSE(l.intervalOk);
+}
+
+void test_gate_each_reason_forces_zero()
+{
+    using namespace SafetyGate;
+    struct Case { uint16_t bit; void (*set)(Input &); };
+    const Case cases[] = {
+        {kNotEnabled, [](Input &i) { i.enabled = false; }},
+        {kLeftDriver, [](Input &i) { i.leftRunning = false; }},
+        {kRightDriver, [](Input &i) { i.rightRunning = false; }},
+        {kImuStale, [](Input &i) { i.cyclesWithoutImu = 4; }},
+        {kPoseInvalid, [](Input &i) { i.poseValid = false; }},
+        {kTilt, [](Input &i) { i.tiltError = -0.45f; }},
+        {kTilt, [](Input &i) { i.tiltError = NAN; }},
+        {kRingMode, [](Input &i) { i.ringMode = true; }},
+        {kSideLean, [](Input &i) { i.lean = 0.6f; }},
+        {kBusOff, [](Input &i) { i.busOk = false; }},
+    };
+    for (const Case &c : cases) {
+        Input in = good();
+        c.set(in);
+        float l = 0.3f, r = -0.3f;
+        TEST_ASSERT_EQUAL_HEX16(c.bit, apply(in, kLim, 0.5f, l, r));
+        TEST_ASSERT_EQUAL_FLOAT(0.0f, l);
+        TEST_ASSERT_EQUAL_FLOAT(0.0f, r);
+    }
+    float l = NAN, r = 0.1f;
+    TEST_ASSERT_EQUAL_HEX16(kBadCommand, apply(good(), kLim, 0.5f, l, r));
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, l);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, r);
+}
+
+void test_gate_open_clamps()
+{
+    SafetyGate::Input in = good();
+    in.cyclesWithoutImu  = 3;
+    float l = 0.9f, r = -0.2f;
+    TEST_ASSERT_EQUAL_HEX16(0, SafetyGate::apply(in, kLim, 0.5f, l, r));
+    TEST_ASSERT_EQUAL_FLOAT(0.5f, l);
+    TEST_ASSERT_EQUAL_FLOAT(-0.2f, r);
+}
+
+void test_telemetry_frame_and_ring()
+{
+    const uint8_t check[] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
+    TEST_ASSERT_EQUAL_HEX16(0x29B1, crc16Ccitt(check, 9));  // CRC-16/CCITT-FALSE check value
+    ControlSample s{};
+    uint8_t out[kSampleFrameBytes];
+    encodeSample(s, out);
+    TEST_ASSERT_EQUAL(68, out[2]);
+    TEST_ASSERT_EQUAL(1, out[3]);
+
+    SpscRing<int, 4> q;
+    for (int i = 0; i < 4; ++i) TEST_ASSERT_TRUE(q.push(i));
+    TEST_ASSERT_FALSE(q.push(9));
+    int v = -1;
+    for (int i = 0; i < 4; ++i) {
+        TEST_ASSERT_TRUE(q.pop(v));
+        TEST_ASSERT_EQUAL(i, v);
+    }
+    TEST_ASSERT_FALSE(q.pop(v));
+}
+
+int main()
+{
+    UNITY_BEGIN();
+    RUN_TEST(test_frames);
+    RUN_TEST(test_velocity_and_status);
+    RUN_TEST(test_offline_after_300ms);
+    RUN_TEST(test_start);
+    RUN_TEST(test_interval_confirmed_and_lost_on_reset);
+    RUN_TEST(test_gate_each_reason_forces_zero);
+    RUN_TEST(test_gate_open_clamps);
+    RUN_TEST(test_telemetry_frame_and_ring);
+    return UNITY_END();
+}

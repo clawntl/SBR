@@ -10,11 +10,15 @@
 
 #include "Config.h"
 #include "PinConfig.h"
+#include "app/TelemetryFrame.h"
+#include "can/CanBus.h"
+#include "control/SafetyGate.h"
 #include "est/GravityFilter.h"
 #include "imu/FifoDecoder.h"
 #include "imu/Lsm6dsv16x.h"
 #include "util/Half.h"
 #include "util/Snapshot.h"
+#include "util/SpscRing.h"
 #include "util/Wrap.h"
 
 namespace {
@@ -27,23 +31,28 @@ constexpr float kDegToRad           = 0.017453292519943f;
 // the ODR (so INTERNAL_FREQ_FINE scales both). Checked with `imu`.
 constexpr float kTsTicksPerSecond   = 46080.0f;
 
-enum class ReqKind : uint8_t { GameVector, WhoAmI, Zero, PeakStart };
+enum class ReqKind : uint8_t { GameVector, WhoAmI, Zero, PeakStart, StartDrivers, TestCurrent, ResetTiming, Balance, SetParam, Drive };
 struct Request {
     ReqKind kind;
     uint32_t arg;
     uint32_t id;
+    float left = 0.0f, right = 0.0f;
 };
 
 TaskHandle_t gTask    = nullptr;
 QueueHandle_t gQueue  = nullptr;
 ::Snapshot<ControlTask::Snapshot> gSnap;
 ::Snapshot<ControlTask::WhoAmIResult> gWho;
-volatile int64_t gIntUs   = 0;  // last INT1 time (Stage 5 latency)
+volatile uint32_t gIntUs  = 0;  // last INT1 time, us
+volatile bool gStop       = false;  // `stop` or BOOT: works even with a full request queue
+volatile bool gSampling   = false;
+SpscRing<ControlSample, 256> gSamples;
 float gStartMountPitch    = 0.0f;
+BalanceParams gStartParams;
 
 void IRAM_ATTR int1Isr(void *)
 {
-    gIntUs              = esp_timer_get_time();
+    gIntUs              = static_cast<uint32_t>(esp_timer_get_time());
     BaseType_t woken    = pdFALSE;
     vTaskNotifyGiveFromISR(gTask, &woken);
     portYIELD_FROM_ISR(woken);
@@ -81,6 +90,16 @@ struct State {
     FifoDecoder decoder;
     uint32_t pairsThisDrain = 0;
     bool overrunLatched     = false;
+
+    // Wheels (spec §6.2) and currents.
+    float shaftAngle    = 0.0f;  // mean of the two shafts, integrated
+    float vGround       = 0.0f, vDot = 0.0f;
+    float testL = 0.0f, testR = 0.0f;
+    uint32_t testMs     = 0;
+    uint32_t noImuCycles = 0;
+    Balance balance;
+    float driveFwd = 0.0f, driveLeft = 0.0f;
+    uint32_t driveMs = 0, driveHoldMs = 0;
 
     // Estimator.
     GravityFilter filter{filterConfig(true)};
@@ -208,13 +227,14 @@ struct State {
         ++pairsThisDrain;
 
         // One estimator update per accel + gyro pair (spec §5.2 step 4).
-        // Wheel speed is 0 until the drivers report it (Stage 4).
         const float dt = sampleDt(p.ts);
         GravityInput in;
         in.gyro  = g;
         in.accel = a * GravityFilter::kG;
         in.dt    = dt;
         in.mode  = mode;
+        in.v     = vGround;
+        in.vDot  = vDot;
         filter.update(in);
         filterNoComp.update(in);
         mode = nextContactMode(mode, filter.theta(), thetaC, hyst);
@@ -246,6 +266,145 @@ struct State {
     void onBadTag(uint8_t) { ++snap.imu.badTags; }
     void onUnpaired() { ++snap.imu.unpaired; }
 };
+
+uint32_t nowMs() { return static_cast<uint32_t>(esp_timer_get_time() / 1000); }
+
+void drainCan(State &s)
+{
+    const uint32_t now = nowMs();
+    CanFrame f;
+    while (CanBus::receive(f)) {
+        for (DriverLink &l : s.snap.link) {
+            if (f.id == Minifoc::kIdTelemetryBase + l.node) l.onFrame(f.data, f.len, now);
+        }
+    }
+    for (DriverLink &l : s.snap.link) l.poll(now);
+}
+
+// Wheel angle and speed relative to the world (spec §6.2), and the ground
+// speed for the filter's lever-arm compensation.
+void updateWheels(State &s)
+{
+    const float dt    = s.pairsThisDrain > 0 ? s.pairsThisDrain * s.snap.est.dt : s.nominalDt;
+    const float shaft = 0.5f * (s.snap.link[0].velocity + s.snap.link[1].velocity);
+    s.shaftAngle += shaft * dt;
+    s.snap.phi    = s.shaftAngle + s.filter.theta();
+    s.snap.phiDot = shaft + s.filter.thetaDot();
+
+    // Test currents are for wheels off the floor: then the wheels say nothing
+    // about how the robot moves.
+    const bool rolling = s.snap.link[0].state == LinkState::Running &&
+                         s.snap.link[1].state == LinkState::Running &&
+                         s.snap.state != RunState::Test;
+    const float v = rolling ? kWheelRadiusM * s.snap.phiDot : 0.0f;
+    const float k = 1.0f - expf(-6.2831853f * kAccelRefCutoffHz * dt);
+    s.vDot += k * ((v - s.vGround) / dt - s.vDot);
+    if (!rolling) s.vDot = 0.0f;
+    s.vGround = v;
+}
+
+// The only place a current frame is built (spec §7.7). One per cycle, 0 A
+// included, so the drivers never time out.
+void sendCurrents(State &s)
+{
+    ControlTask::Snapshot &sn = s.snap;
+
+    if (gStop) {
+        gStop    = false;
+        sn.state = RunState::Disabled;
+    }
+    if (sn.state == RunState::Test && nowMs() - s.testMs > kTestCurrentMs) {
+        sn.state = RunState::Disabled;
+    }
+
+    const BalanceParams &p = sn.params;
+    const BalanceInput bi  = {sn.est.theta, sn.est.thetaDot, sn.phi, sn.phiDot, sn.est.psi, sn.est.psiDot};
+    const float dt         = s.pairsThisDrain > 0 ? s.pairsThisDrain * sn.est.dt : s.nominalDt;
+
+    SafetyGate::Input in;
+    in.leftRunning      = sn.link[0].state == LinkState::Running;
+    in.rightRunning     = sn.link[1].state == LinkState::Running;
+    in.cyclesWithoutImu = s.noImuCycles;
+    in.poseValid        = sn.est.poseValid;
+    in.ringMode         = sn.est.ringMode;
+    in.tiltError        = wrapPi(sn.est.theta - (sn.state == RunState::Test     ? 0.0f
+                                                 : sn.state == RunState::Active ? s.balance.thetaRef(p)
+                                                                                : s.balance.trim(p)));
+    in.lean             = sn.est.lambda;
+    in.busOk            = CanBus::usable();
+    const float tiltMax = fminf(kTiltCutoutDeg * kDegToRad, s.thetaC + s.hyst);
+    const SafetyGate::Limits lim = {tiltMax, kSideCutoutDeg * kDegToRad};
+
+    if (nowMs() - s.driveMs > s.driveHoldMs) s.driveFwd = s.driveLeft = 0.0f;
+    if (sn.state == RunState::Active) s.balance.drive(s.driveFwd, s.driveLeft, p, kWheelRadiusM, dt);
+
+    // Waiting -> Active. The other gate reasons must already be clear.
+    if (sn.state == RunState::Waiting) {
+        in.enabled = true;
+        if (s.balance.readyToEngage(bi, p, SafetyGate::reasons(in, lim, 0.0f, 0.0f) == 0, dt)) {
+            sn.state = RunState::Active;
+        }
+    } else {
+        s.balance.resetHold();
+    }
+
+    float iL = 0.0f, iR = 0.0f, iMax = 0.0f;
+    if (sn.state == RunState::Test) {
+        iL   = s.testL;
+        iR   = s.testR;
+        iMax = kTestCurrentMaxA;
+    } else if (sn.state == RunState::Active) {
+        s.balance.currents(bi, p, iL, iR);
+        iMax = p.v[P_IMAX];
+    }
+    in.enabled = sn.state == RunState::Test || sn.state == RunState::Active;
+    sn.gate    = SafetyGate::apply(in, lim, iMax, iL, iR);
+    if (sn.state == RunState::Active && sn.gate != 0) {
+        sn.state    = RunState::Tripped;
+        sn.tripGate = sn.gate;
+    }
+    const bool active = sn.state == RunState::Active;
+    sn.phiRef   = active ? s.balance.phiRef() : sn.phi;
+    sn.thetaRef = active ? s.balance.thetaRef(p) : s.balance.trim(p);
+    sn.speedRef = active ? s.balance.speedRef() : 0.0f;
+    sn.turnRef  = active ? s.balance.turnRef() : 0.0f;
+    sn.drive[0] = s.driveFwd;
+    sn.drive[1] = s.driveLeft;
+
+    if (!CanBus::send(Minifoc::currentFrame(kNodeLeft, iL, iR))) ++sn.sendFail;
+    sn.iCmd[0] = iL;
+    sn.iCmd[1] = iR;
+}
+
+void pushSample(State &s)
+{
+    const ControlTask::Snapshot &sn = s.snap;
+    auto mA = [](float a) { return static_cast<int16_t>(lroundf(a * 1000.0f)); };
+    ControlSample t{};
+    t.tUs       = static_cast<uint32_t>(sn.tUs);
+    t.theta     = sn.est.theta;
+    t.thetaDot  = sn.est.thetaDot;
+    t.lambda    = sn.est.lambda;
+    t.psi       = sn.est.psi;
+    t.psiDot    = sn.est.psiDot;
+    t.phi       = sn.phi;
+    t.phiDot    = sn.phiDot;
+    t.velL      = sn.link[0].velocity;
+    t.velR      = sn.link[1].velocity;
+    t.thetaRef  = sn.thetaRef;
+    t.phiRef    = sn.phiRef;
+    t.thetaSflp = sn.est.thetaSflp;
+    t.iCmdL     = mA(sn.iCmd[0]);
+    t.iCmdR     = mA(sn.iCmd[1]);
+    t.iqL       = mA(sn.link[0].iq);
+    t.iqR       = mA(sn.link[1].iq);
+    t.gate      = sn.gate;
+    t.state     = static_cast<uint8_t>(sn.state);
+    t.mode      = sn.est.ringMode ? 1 : 0;
+    t.cycleUs   = sn.cycleUs;
+    t.latencyUs = sn.latencyUs;
+    if (!gSamples.push(t)) ++s.snap.telemetryDropped;
+}
 
 void drainFifo(State &s)
 {
@@ -301,6 +460,38 @@ void handleRequests(State &s)
             case ReqKind::PeakStart:
                 s.startPeak();
                 break;
+            case ReqKind::StartDrivers:
+                if (s.snap.state != RunState::Disabled) break;
+                for (DriverLink &l : s.snap.link) {
+                    if (l.canStart() && CanBus::send(Minifoc::command(l.node, Minifoc::kStartFoc))) {
+                        l.onStartSent(nowMs());
+                    }
+                }
+                break;
+            case ReqKind::Balance:
+                if (s.snap.state != RunState::Active && s.snap.state != RunState::Test) {
+                    s.snap.state = RunState::Waiting;
+                }
+                break;
+            case ReqKind::Drive:
+                s.driveFwd    = r.left;
+                s.driveLeft   = r.right;
+                s.driveHoldMs = r.arg;
+                s.driveMs     = nowMs();
+                break;
+            case ReqKind::SetParam:
+                s.snap.params.set(static_cast<int>(r.arg), r.left);
+                break;
+            case ReqKind::TestCurrent:
+                if (s.snap.state != RunState::Disabled && s.snap.state != RunState::Test) break;
+                s.testL  = fminf(fmaxf(r.left, -kTestCurrentMaxA), kTestCurrentMaxA);
+                s.testR  = fminf(fmaxf(r.right, -kTestCurrentMaxA), kTestCurrentMaxA);
+                s.testMs = nowMs();
+                s.snap.state = RunState::Test;
+                break;
+            case ReqKind::ResetTiming:
+                s.snap.cycleMaxUs = s.snap.latencyMaxUs = 0;
+                break;
         }
     }
 
@@ -341,11 +532,16 @@ void controlTask(void *)
 
     static State s;  // internal RAM (.bss), not the stack
     s.init(gStartMountPitch);
+    s.snap.params = gStartParams;
+    s.snap.link[0].node = kNodeLeft;
+    s.snap.link[1].node = kNodeRight;
     s.snap.int1Ok   = err == ESP_OK;
     s.snap.spiBusOk = Lsm6dsv16x::acquireBus();
 
     for (;;) {
         const uint32_t notified = ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(kIntTimeoutMs));
+        const uint32_t wakeUs   = static_cast<uint32_t>(esp_timer_get_time());
+        const uint32_t intUs    = gIntUs;
         if (notified > 0) {
             ++s.snap.imu.cycles;
         } else {
@@ -353,7 +549,22 @@ void controlTask(void *)
         }
         handleRequests(s);
         drainFifo(s);
+        s.noImuCycles = s.pairsThisDrain > 0 ? 0 : s.noImuCycles + 1;
+        drainCan(s);
+        updateWheels(s);
+        sendCurrents(s);
+        const uint32_t sentUs = static_cast<uint32_t>(esp_timer_get_time());
+        CanFrame cmd;
+        if (CanBus::nextCommand(cmd)) CanBus::send(cmd);  // at most one per cycle
+
         s.snap.tUs = esp_timer_get_time();
+        if (notified > 0) {
+            s.snap.latencyUs = static_cast<uint16_t>(sentUs - intUs);
+            if (s.snap.latencyUs > s.snap.latencyMaxUs) s.snap.latencyMaxUs = s.snap.latencyUs;
+        }
+        s.snap.cycleUs = static_cast<uint16_t>(static_cast<uint32_t>(s.snap.tUs) - wakeUs);
+        if (s.snap.cycleUs > s.snap.cycleMaxUs) s.snap.cycleMaxUs = s.snap.cycleUs;
+        if (gSampling) pushSample(s);
         gSnap.write(s.snap);
     }
 }
@@ -371,10 +582,11 @@ uint32_t nextId()
 
 }  // namespace
 
-bool ControlTask::start(float mountPitch)
+bool ControlTask::start(float mountPitch, const BalanceParams &params)
 {
+    gStartParams     = params;
     gStartMountPitch = mountPitch;
-    gQueue           = xQueueCreate(4, sizeof(Request));
+    gQueue           = xQueueCreate(16, sizeof(Request));
     if (gQueue == nullptr) return false;
     return xTaskCreatePinnedToCore(controlTask, "control", 4096, nullptr,
                                    configMAX_PRIORITIES - 2, &gTask, 1) == pdPASS;
@@ -427,3 +639,32 @@ bool ControlTask::zero(float &newMountPitch)
 }
 
 bool ControlTask::peakStart() { return send({ReqKind::PeakStart, 0, 0}); }
+
+bool ControlTask::startDrivers() { return send({ReqKind::StartDrivers, 0, 0}); }
+
+bool ControlTask::testCurrent(float left, float right)
+{
+    if (!isfinite(left) || !isfinite(right)) return false;
+    return send({ReqKind::TestCurrent, 0, 0, left, right});
+}
+
+bool ControlTask::balance() { return send({ReqKind::Balance, 0, 0}); }
+
+bool ControlTask::drive(float forward, float left, uint32_t holdMs)
+{
+    if (!isfinite(forward) || !isfinite(left)) forward = left = 0.0f;
+    return send({ReqKind::Drive, holdMs, 0, forward, left});
+}
+
+bool ControlTask::setParam(int index, float value)
+{
+    return index >= 0 && index < P_COUNT && send({ReqKind::SetParam, static_cast<uint32_t>(index), 0, value});
+}
+
+void ControlTask::stop() { gStop = true; }
+
+bool ControlTask::resetTiming() { return send({ReqKind::ResetTiming, 0, 0}); }
+
+void ControlTask::setSampling(bool on) { gSampling = on; }
+
+bool ControlTask::nextSample(ControlSample &out) { return gSamples.pop(out); }

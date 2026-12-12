@@ -15,6 +15,6 @@ Controller firmware for a two-wheeled balancing robot with rings (sister project
 
 ## Current stage
 
-Stage 3 code done 2026-11-25 (unit tests pass, stream e checked by eye). Its hardware acceptance tests (angle jig, swing, slide) are shelved by the user until an angle rig exists. Stage 4 (MiniFOC link) next.
+First balance 2026-12-12 (no battery fitted, on the bench supply; gains tuned by the user on the robot). Stages 4 to 8 were written together at the user's request, so none is formally accepted: still open are the Stage 3 jig errors at ±90° (about 1.3°), Stage 4/5 tests (unplug a driver, CAN Bench, 10 min timing), the 5 min hands-off run (Stage 7), and all driving tests (Stage 8, only simulated so far). The IMU had an intermittent connection that day: if data drops out, the LED goes bright red; check it before changing code. The web page is temporary.
 
 Update this line when a stage is accepted.

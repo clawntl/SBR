@@ -6,10 +6,18 @@
 // the robot is always Disabled until then.
 #pragma once
 
+#include "control/BalanceParams.h"
+
 namespace Settings {
 
 // Mounting offset about body y, rad (0 if never stored).
 float loadMountPitch();
 bool saveMountPitch(float rad);
+
+// Balance settings (defaults for any never stored). balanceDirty: differs
+// from what is stored.
+BalanceParams loadBalance();
+bool saveBalance(const BalanceParams &p);
+bool balanceDirty(const BalanceParams &p);
 
 }  // namespace Settings

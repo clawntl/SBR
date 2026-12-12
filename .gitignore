@@ -1,3 +1,4 @@
 .pio/
 .vscode/
 .claude/settings.local.json
+__pycache__/

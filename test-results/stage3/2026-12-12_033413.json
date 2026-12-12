@@ -1,0 +1,232 @@
+{
+  "started": "2026-12-12T03:34:13",
+  "port": "COM17",
+  "firmware": {
+    "name": "SBR controller",
+    "version": "0.7.0",
+    "stage": 7,
+    "git": "2496bb0f46-dirty"
+  },
+  "imu_before": {
+    "samples_per_s": 962.3,
+    "odr_hz": 962.5,
+    "overruns": 1,
+    "late": 3,
+    "unpaired": 1,
+    "bad_tags": 0,
+    "spi_errors": 0,
+    "ticks_per_sample": 48.0,
+    "dt_glitches": 0,
+    "theta": 0.86,
+    "theta_nocomp": 0.85,
+    "theta_sflp": 0.79,
+    "lean": 1.53,
+    "mode": "wheel mode",
+    "pose": "pose valid",
+    "theta_c": 25.0,
+    "gyro_bias_dps": [
+      0.239,
+      0.003,
+      0.003
+    ],
+    "accel_trust": 0.93,
+    "mount_offset": -4.15
+  },
+  "angle": {
+    "rows": [
+      {
+        "face": "0",
+        "expected": 0.0,
+        "theta": -0.016367346938778837,
+        "error": -0.016367346938778837,
+        "theta_std": 0.023419592249320925,
+        "lean": 1.6261700680272109,
+        "theta_nocomp": -0.02,
+        "theta_sflp": -0.03,
+        "mode": "wheel mode",
+        "pose": "pose valid",
+        "pass": true
+      },
+      {
+        "face": "10",
+        "expected": -10.0,
+        "theta": -9.629844594594601,
+        "error": 0.3701554054053986,
+        "theta_std": 0.0188014924787971,
+        "lean": 1.5235,
+        "theta_nocomp": -9.63,
+        "theta_sflp": -9.64,
+        "mode": "wheel mode",
+        "pose": "pose valid",
+        "pass": true
+      },
+      {
+        "face": "45",
+        "expected": -45.0,
+        "theta": -44.77949659863947,
+        "error": 0.22050340136053137,
+        "theta_std": 0.003080273310737503,
+        "lean": 1.2262517006802722,
+        "theta_nocomp": -44.78,
+        "theta_sflp": -44.84,
+        "mode": "ring mode",
+        "pose": "pose valid",
+        "pass": true
+      },
+      {
+        "face": "90",
+        "expected": -90.0,
+        "theta": -88.59667123287672,
+        "error": 1.4033287671232983,
+        "theta_std": 0.004493693585642914,
+        "lean": 0.3566849315068493,
+        "theta_nocomp": -88.6,
+        "theta_sflp": -88.65,
+        "mode": "ring mode",
+        "pose": "pose valid",
+        "pass": false
+      },
+      {
+        "face": "135",
+        "expected": -135.0,
+        "theta": -134.6884149659864,
+        "error": 0.3115850340136035,
+        "theta_std": 0.051899804508224734,
+        "lean": -0.33506802721088436,
+        "theta_nocomp": -134.67,
+        "theta_sflp": -134.68,
+        "mode": "ring mode",
+        "pose": "pose valid",
+        "pass": true
+      },
+      {
+        "face": "180",
+        "expected": -180.0,
+        "theta": 179.5266598639456,
+        "error": -0.4733401360543894,
+        "theta_std": 0.002562143550492095,
+        "lean": -0.8077210884353742,
+        "theta_nocomp": 179.53,
+        "theta_sflp": 179.55,
+        "mode": "ring mode",
+        "pose": "pose valid",
+        "pass": true
+      },
+      {
+        "face": "135",
+        "expected": 135.0,
+        "theta": 133.8233918918919,
+        "error": -1.1766081081080983,
+        "theta_std": 0.005557603915863679,
+        "lean": -0.4693243243243243,
+        "theta_nocomp": 133.82,
+        "theta_sflp": 133.85,
+        "mode": "ring mode",
+        "pose": "pose valid",
+        "pass": false
+      },
+      {
+        "face": "90",
+        "expected": 90.0,
+        "theta": 88.72093243243245,
+        "error": -1.2790675675675516,
+        "theta_std": 0.0036105366864719727,
+        "lean": 0.30127027027027026,
+        "theta_nocomp": 88.73,
+        "theta_sflp": 88.8,
+        "mode": "ring mode",
+        "pose": "pose valid",
+        "pass": false
+      },
+      {
+        "face": "45",
+        "expected": 45.0,
+        "theta": 44.30193464052286,
+        "error": -0.6980653594771411,
+        "theta_std": 0.006223162723449121,
+        "lean": 0.9906013071895425,
+        "theta_nocomp": 44.29,
+        "theta_sflp": 44.29,
+        "mode": "ring mode",
+        "pose": "pose valid",
+        "pass": false
+      },
+      {
+        "face": "10",
+        "expected": 10.0,
+        "theta": 9.407519736842119,
+        "error": -0.5924802631578814,
+        "theta_std": 0.09349000582631582,
+        "lean": 1.4125263157894736,
+        "theta_nocomp": 9.47,
+        "theta_sflp": 9.47,
+        "mode": "wheel mode",
+        "pose": "pose valid",
+        "pass": false
+      },
+      {
+        "face": "0",
+        "expected": 0.0,
+        "theta": -0.2272697368421177,
+        "error": -0.2272697368421177,
+        "theta_std": 0.019250758834919092,
+        "lean": 1.4753552631578948,
+        "theta_nocomp": -0.23,
+        "theta_sflp": -0.24,
+        "mode": "wheel mode",
+        "pose": "pose valid",
+        "pass": true
+      }
+    ],
+    "zero": {
+      "theta_before": 0.8,
+      "offset_old": -4.15,
+      "offset_new": -3.35,
+      "status": "saved"
+    },
+    "pass": false,
+    "complete": true
+  },
+  "slide": {
+    "0": {
+      "seconds": 10.1,
+      "swing": 7.0,
+      "theta": 1.81,
+      "nocomp": 1.74,
+      "sflp": 2.34
+    },
+    "90": {
+      "seconds": 5.8,
+      "swing": 16.8,
+      "theta": 37.51,
+      "nocomp": 38.09,
+      "sflp": 45.3
+    }
+  },
+  "imu_after": {
+    "samples_per_s": 962.3,
+    "odr_hz": 962.5,
+    "overruns": 5,
+    "late": 13,
+    "unpaired": 2,
+    "bad_tags": 11,
+    "spi_errors": 0,
+    "ticks_per_sample": 48.0,
+    "dt_glitches": 5,
+    "theta": 92.19,
+    "theta_nocomp": 92.19,
+    "theta_sflp": 89.29,
+    "lean": 0.32,
+    "mode": "ring mode",
+    "pose": "pose valid",
+    "theta_c": 25.0,
+    "gyro_bias_dps": [
+      0.08,
+      -2.296,
+      0.371
+    ],
+    "accel_trust": 0.97,
+    "mount_offset": -3.35
+  },
+  "finished": "2026-12-12T03:41:19"
+}

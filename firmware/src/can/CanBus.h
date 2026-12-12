@@ -1,44 +1,40 @@
-// CAN0 through ACAN-ESP32FD (spec §4.1). Stage 1: bus bring-up only.
-//
-// Test frame 0x7F0 (controller -> bus), first byte says what it is:
-//   [0x01][seq u32 BE]                         ping, from `canping`
-//   [0x02][id - 0x100][up to 6 data bytes]     echo of a received frame
-//   [0x03][0xFF]                               `canloop` filter probe
-// Only frames that pass the §4.1 filter (0x100-0x10F) are received, so the
-// echo test sends from CAN Bench on 0x100-0x10F. `canloop` sends its test
-// frames on 0x100-0x10F in loopback mode. Nothing here sends a current frame
-// (0x010) or a driver command (0x02x).
+// CAN0 through ACAN-ESP32FD (spec §4.1). The control task owns the traffic:
+// it drains RX and sends every frame. Other tasks queue commands
+// (queueCommand) and the supervisor handles bus-off.
 #pragma once
 
 #include <stdint.h>
 
+#include "can/MinifocProtocol.h"
+
 namespace CanBus {
 
-constexpr uint32_t kBitRate         = 1'000'000;
-constexpr uint32_t kSamplePermill   = 875;
-constexpr uint32_t kTestId          = 0x7F0;
-constexpr uint32_t kPingIntervalMs  = 100;
+constexpr uint32_t kBitRate       = 1'000'000;
+constexpr uint32_t kSamplePermill = 875;
+constexpr uint32_t kTestId        = 0x7F0;  // `canping`
 
-// Starts CAN0 in normal mode (on core 1) and the CAN service task (core 0).
-// Logs the begin() error code, actual bit rate and sample point. Returns
-// true if the bus is up. A false return is fatal for motor use (spec §4.1).
+// Starts CAN0 in normal mode (on core 1). Logs the begin() error code, bit
+// rate and sample point. False is fatal for motor use (spec §4.1).
 bool begin();
 
-bool isUp();
+// --- control task only, non-blocking ---
+// Bus started, not in the loopback test, not bus-off.
+bool usable();
+bool receive(CanFrame &f);
+bool send(const CanFrame &f);
+bool nextCommand(CanFrame &f);  // queued by queueCommand()
 
-// Sends one ping frame. False if not queued.
+// --- other tasks ---
+bool queueCommand(const CanFrame &f);
+bool isBusOff();
+void recover();  // ask the controller to leave bus-off
 bool ping();
 
-// Periodic pings every 100 ms and echo of received frames.
-void setTest(bool on);
-bool testOn();
-
-// `canloop`: restarts CAN0 in LOOP_BACK_NO_ACK, sends frames through the
-// controller and the §4.1 filter, checks what comes back, then restarts in
-// normal mode. Prints the result. Returns true on PASS.
+// `canloop`: restarts CAN0 in LOOP_BACK_NO_ACK, checks frames through the
+// controller and the filter, then goes back to normal mode. Only with the
+// drivers offline (the caller checks).
 bool loopbackSelfTest();
 
-// Prints bit timing, error counters, FIFO state and test counters.
 void printStatus();
 
 }  // namespace CanBus

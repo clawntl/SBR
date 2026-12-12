@@ -1,11 +1,18 @@
-// Control task (spec §8.1). Stage 3: driven by IMU INT1, drains the FIFO and
-// runs the gravity filter (§6) on every sample. No controller, no CAN.
+// Control task (spec §8.1). Driven by IMU INT1: FIFO drain, gravity
+// filter (§6), CAN RX, test currents, safety gate (§7.7), current frame,
+// telemetry. Currents come from the balance controller (Balance.h) in Active
+// and from `cur` in Test, both through the gate.
 //
 // Out of the task: a seqlock snapshot. Into the task: a request queue polled
 // without blocking at the start of each cycle (spec §8.2 rule 3).
 #pragma once
 
 #include <stdint.h>
+
+#include "can/DriverLink.h"
+#include "control/Balance.h"
+
+struct ControlSample;
 
 namespace ControlTask {
 
@@ -61,6 +68,19 @@ struct Snapshot {
     uint32_t quatCount;
     Estimate est;
     PeakStats peak;
+    RunState state;
+    uint16_t gate;        // SafetyGate::Reason bits of the last cycle
+    uint16_t tripGate;    // the bits that caused the last trip
+    BalanceParams params;
+    float phiRef, thetaRef, speedRef, turnRef;
+    float drive[2];       // joystick in use: forward, left, -1..1
+    float iCmd[2];        // A, sent to the left and right driver
+    float phi, phiDot;    // wheel angle and speed relative to the world
+    DriverLink link[2];   // left, right
+    uint32_t sendFail;    // current frames not queued
+    uint32_t telemetryDropped;
+    uint16_t cycleUs, cycleMaxUs;      // wake-up to the end of the cycle
+    uint16_t latencyUs, latencyMaxUs;  // INT1 to the current frame queued
     uint32_t zeroAck;     // id of the last `zero` request done
 };
 
@@ -73,7 +93,7 @@ struct WhoAmIResult {
 // Creates the control task on core 1 with the stored mounting offset. It
 // installs the GPIO ISR service and the INT1 handler from there (spec §8.2
 // rule 1). Call after the IMU is configured.
-bool start(float mountPitch);
+bool start(float mountPitch, const BalanceParams &params);
 
 // The robot's wheels-touch limit from Config.h (spec §7.1), rad: the wheels
 // touch the floor for |theta| < this; 0 if they never do. profileOk: false if
@@ -97,5 +117,28 @@ bool zero(float &newMountPitch);
 
 // `peak start`: restarts the peak-error window.
 bool peakStart();
+
+// `start`: START_FOC to both drivers. Ignored unless Disabled.
+bool startDrivers();
+// `cur`: test currents, A, clamped to kTestCurrentMaxA; 0 A after
+// kTestCurrentMs without a repeat. Through the safety gate.
+bool testCurrent(float left, float right);
+// `balance`, Resume on the page: Waiting (then Active once held upright).
+// Also after a trip.
+bool balance();
+// Drive command, forward and left, -1..1 of the vMax and turnMax settings.
+// Back to 0 after holdMs without a repeat.
+bool drive(float forward, float left, uint32_t holdMs);
+// One of kBalanceParams; clamped to its range.
+bool setParam(int index, float value);
+// `stop`, BOOT button: Disabled, 0 A.
+void stop();
+// Restarts the cycle time and latency maxima.
+bool resetTiming();
+
+// Binary telemetry: one sample per cycle while on. nextSample() is for the
+// telemetry task only.
+void setSampling(bool on);
+bool nextSample(ControlSample &out);
 
 }  // namespace ControlTask

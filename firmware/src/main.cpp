@@ -5,7 +5,9 @@
 #include "app/Console.h"
 #include "app/Settings.h"
 #include "app/StatusLed.h"
+#include "app/Supervisor.h"
 #include "app/Telemetry.h"
+#include "app/WebInterface.h"
 #include "can/CanBus.h"
 #include "Config.h"
 #include "control/ControlTask.h"
@@ -31,6 +33,8 @@ void setup()
     Console::printBanner();
 
     // IMU and CAN both install their interrupts on core 1 (spec §8.2 rule 1).
+    // CAN first: the control task uses it from its first cycle.
+    CanBus::begin();
     if (Lsm6dsv16x::begin()) {
         uint8_t id    = 0;
         const bool ok = Lsm6dsv16x::readWhoAmI(id);
@@ -55,15 +59,16 @@ void setup()
                 Serial.println("EST: GEOMETRY ERROR: the rings stop the wheels reaching the floor "
                                "(check Config.h, spec 7.1)");
             }
-            if (!ControlTask::start(mount)) Serial.println("control task: start FAILED");
+            if (!ControlTask::start(mount, Settings::loadBalance())) Serial.println("control task: start FAILED");
         } else {
             Serial.println("IMU: not configured; control task not started");
         }
     }
-    CanBus::begin();
 
+    Supervisor::start();
     Telemetry::start();
     StatusLed::start();
+    WebInterface::start();
     Console::start();
 
     vTaskDelete(nullptr);

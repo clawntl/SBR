@@ -4,6 +4,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
+#include "app/TelemetryFrame.h"
 #include "control/ControlTask.h"
 
 namespace {
@@ -52,11 +53,27 @@ void telemetryTask(void *)
     }
 }
 
+// Binary samples (spec §8.4), separate from the text task: written a batch of
+// whole frames at a time, so text lines only ever land between frames.
+void sampleTask(void *)
+{
+    constexpr int kBatch = 16;
+    static uint8_t buf[kBatch * kSampleFrameBytes];
+    for (;;) {
+        ControlSample s;
+        int n = 0;
+        while (n < kBatch && ControlTask::nextSample(s)) encodeSample(s, &buf[n++ * kSampleFrameBytes]);
+        if (n > 0) Serial.write(buf, n * kSampleFrameBytes);
+        if (n < kBatch) vTaskDelay(pdMS_TO_TICKS(5));
+    }
+}
+
 }  // namespace
 
 void Telemetry::start()
 {
     xTaskCreatePinnedToCore(telemetryTask, "telemetry", 4096, nullptr, 2, nullptr, 0);
+    xTaskCreatePinnedToCore(sampleTask, "samples", 4096, nullptr, 2, nullptr, 0);
 }
 
 bool Telemetry::setStream(Stream s)

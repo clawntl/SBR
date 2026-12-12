@@ -13,6 +13,7 @@
 #include "Config.h"
 #include "app/Settings.h"
 #include "app/Telemetry.h"
+#include "app/WebInterface.h"
 #include "can/CanBus.h"
 #include "control/ControlTask.h"
 #include "imu/Lsm6dsv16x.h"
@@ -144,12 +145,15 @@ void cmdImu()
 // `zero`: mounting offset so theta = 0 now, saved to NVS (spec §8.3).
 void cmdZero()
 {
-    // Refused unless Disabled: there is no balance state before Stage 5, so
-    // the robot is always Disabled here.
     constexpr float kRadToDeg = 57.29578f;
     ControlTask::Snapshot before;
     if (!ControlTask::read(before)) {
         Serial.println("zero: control task not running");
+        return;
+    }
+    // An NVS write stalls both cores (spec §8.2 rule 2).
+    if (before.state != RunState::Disabled) {
+        Serial.println("zero: refused, not Disabled");
         return;
     }
     float mount = 0.0f;
@@ -188,21 +192,157 @@ void cmdPeak(const char *arg)
                   p.sflp * kRadToDeg);
 }
 
-// `canping`: one ping on 0x7F0, then the bus status. `canping on|off`: ping
-// every 100 ms and echo received frames.
-void cmdCanPing(const char *arg)
+// `canping`: one ping on 0x7F0, then the bus status.
+void cmdCanPing()
+{
+    Serial.printf("ping %s\n", CanBus::ping() ? "queued" : "NOT queued");
+    vTaskDelay(pdMS_TO_TICKS(20));
+    CanBus::printStatus();
+}
+
+// `canloop`: takes the bus away, so only with the drivers off.
+void cmdCanLoop()
+{
+    ControlTask::Snapshot s;
+    if (ControlTask::read(s) && (s.link[0].state != LinkState::Offline ||
+                                 s.link[1].state != LinkState::Offline)) {
+        Serial.println("canloop: refused, a driver is on the bus");
+        return;
+    }
+    CanBus::loopbackSelfTest();
+}
+
+const char *const kGateNames[] = {"not enabled", "left driver", "right driver", "IMU stale",
+                                  "pose invalid", "tilt", "ring mode", "side lean", "CAN",
+                                  "bad command"};
+
+void printGate(uint16_t gate)
+{
+    if (gate == 0) Serial.print("open");
+    const char *sep = "0 A: ";
+    for (unsigned i = 0; i < sizeof(kGateNames) / sizeof(kGateNames[0]); ++i) {
+        if (!(gate & (1u << i))) continue;
+        Serial.printf("%s%s", sep, kGateNames[i]);
+        sep = ", ";
+    }
+}
+
+// `drv`: link states, flags, supply, gate, timing.
+void cmdDrv()
+{
+    ControlTask::Snapshot a, s;
+    if (!ControlTask::read(a)) {
+        Serial.println("drv: control task not running");
+        return;
+    }
+    vTaskDelay(pdMS_TO_TICKS(500));
+    ControlTask::read(s);
+    const float dt = (s.tUs - a.tUs) * 1e-6f;
+    for (int i = 0; i < 2; ++i) {
+        const DriverLink &l = s.link[i];
+        const auto flag = [&l](uint8_t bit, const char *name) { return l.flags & bit ? name : ""; };
+        Serial.printf("%s (node %u): %s", i == 0 ? "left " : "right", l.node, linkStateName(l.state));
+        if (l.infoOk) Serial.printf(", fw %u.%u.%u protocol %u", l.fw[0], l.fw[1], l.fw[2], l.protocol);
+        Serial.printf(", %.2f V", l.supplyMv * 1e-3f);
+        if (l.inputMa != INT16_MIN) Serial.printf(" %.3f A in", l.inputMa * 1e-3f);
+        Serial.printf(", flags 0x%02X%s%s%s%s%s\n", l.flags, flag(Minifoc::kFlagInverted, " inverted"),
+                      flag(Minifoc::kFlagCalibrationUsed, " stored-alignment"),
+                      flag(Minifoc::kFlagCommandTimeout, " COMMAND-TIMEOUT"),
+                      flag(Minifoc::kFlagDriverFault, " DRIVER-FAULT"),
+                      flag(Minifoc::kFlagBatteryLow | Minifoc::kFlagBatteryCritical, " BATTERY-LOW"));
+        Serial.printf("  cmd %+.3f A, iq %+.3f A, id %+.3f A, %+.2f rad/s, velocity %.0f/s (1 ms %s), "
+                      "errors %lu (last %u), NACKs %lu (0x%02X)\n",
+                      s.iCmd[i], l.iq, l.id, l.velocity,
+                      (l.velocityCount - a.link[i].velocityCount) / dt,
+                      l.intervalOk ? "confirmed" : "not set", static_cast<unsigned long>(l.errorCount),
+                      l.lastError, static_cast<unsigned long>(l.nackCount), l.lastNack);
+    }
+    Serial.printf("state %s, gate ", runStateName(s.state));
+    printGate(s.gate);
+    Serial.printf("\ncycle %u us (max %u), INT1 to CAN %u us (max %u), current frames not queued %lu, "
+                  "samples dropped %lu\n",
+                  s.cycleUs, s.cycleMaxUs, s.latencyUs, s.latencyMaxUs,
+                  static_cast<unsigned long>(s.sendFail),
+                  static_cast<unsigned long>(s.telemetryDropped));
+}
+
+// `start`: START_FOC on both drivers.
+void cmdStart()
+{
+    if (ControlTask::startDrivers()) {
+        Serial.println("start: sent to the drivers that are Idle or Fault; takes 3 to 10 s, the wheels may move");
+    }
+}
+
+// `cur <L> <R>`
+void cmdCur(const char *arg)
+{
+    char *end = nullptr;
+    const float l      = strtof(arg, &end);
+    const char *second = end;
+    const float r      = strtof(second, &end);
+    if (second == arg || end == second || *end != '\0' || !ControlTask::testCurrent(l, r)) {
+        Serial.printf("usage: cur <left A> <right A>, up to %.1f A, for %lu ms\n", kTestCurrentMaxA,
+                      static_cast<unsigned long>(kTestCurrentMs));
+    }
+}
+
+// `get`, `set <key> <value>`, `save`.
+void cmdGet()
+{
+    ControlTask::Snapshot s;
+    if (!ControlTask::read(s)) return;
+    for (int i = 0; i < P_COUNT; ++i) {
+        Serial.printf("  %-9s %-8g %s\n", kBalanceParams[i].key, s.params.v[i], kBalanceParams[i].label);
+    }
+    if (Settings::balanceDirty(s.params)) Serial.println("  (not saved)");
+}
+void cmdSet(char *arg)
+{
+    char *val = strchr(arg, ' ');
+    char *end = nullptr;
+    if (val) *val++ = '\0';
+    const int i   = findBalanceParam(arg);
+    const float v = val ? strtof(val, &end) : 0.0f;
+    if (i < 0 || !val || end == val || !ControlTask::setParam(i, v)) {
+        Serial.println("usage: set <key> <value> (keys: get)");
+    }
+}
+void cmdSave()
+{
+    ControlTask::Snapshot s;
+    if (!ControlTask::read(s)) return;
+    if (s.state != RunState::Disabled) {
+        Serial.println("save: refused, not Disabled");
+    } else {
+        Serial.println(Settings::saveBalance(s.params) ? "saved" : "NOT SAVED (NVS error)");
+    }
+}
+
+// `drive <m/s> <deg/s, left positive>`: for 1 s.
+void cmdDrive(const char *arg)
+{
+    ControlTask::Snapshot s;
+    char *end     = nullptr;
+    const float v = strtof(arg, &end);
+    const char *second = end;
+    const float w = strtof(second, &end);
+    if (second == arg || end == second || !ControlTask::read(s)) {
+        Serial.println("usage: drive <m/s> <deg/s, left positive>, for 1 s");
+        return;
+    }
+    const auto part = [](float x, float max) { return max > 0.0f ? x / max : 0.0f; };
+    ControlTask::drive(part(v, s.params.v[P_VMAX]), part(w, s.params.v[P_TURNMAX]), 1000);
+}
+
+void cmdBin(const char *arg)
 {
     if (strcmp(arg, "on") == 0) {
-        CanBus::setTest(true);
-        Serial.println("canping on: 0x7F0 every 100 ms, echoing frames received on 0x100-0x10F");
+        ControlTask::setSampling(true);
     } else if (strcmp(arg, "off") == 0) {
-        CanBus::setTest(false);
-        CanBus::printStatus();
-    } else if (*arg == '\0') {
-        Serial.printf("ping %s\n", CanBus::ping() ? "queued" : "NOT queued");
-        CanBus::printStatus();
+        ControlTask::setSampling(false);
     } else {
-        Serial.println("usage: canping [on|off]");
+        Serial.println("usage: bin on|off");
     }
 }
 
@@ -227,9 +367,34 @@ void handleLine(char *line)
     } else if (strcmp(line, "imuid") == 0) {
         cmdImuId(arg);
     } else if (strcmp(line, "canping") == 0) {
-        cmdCanPing(arg);
+        cmdCanPing();
     } else if (strcmp(line, "canloop") == 0 && *arg == '\0') {
-        CanBus::loopbackSelfTest();
+        cmdCanLoop();
+    } else if (strcmp(line, "drv") == 0 && *arg == '\0') {
+        cmdDrv();
+    } else if (strcmp(line, "start") == 0 && *arg == '\0') {
+        cmdStart();
+    } else if (strcmp(line, "cur") == 0) {
+        cmdCur(arg);
+    } else if (strcmp(line, "stop") == 0) {
+        ControlTask::stop();
+        Serial.println("stop");
+    } else if (strcmp(line, "balance") == 0 && *arg == '\0') {
+        ControlTask::balance();
+    } else if (strcmp(line, "drive") == 0) {
+        cmdDrive(arg);
+    } else if (strcmp(line, "get") == 0) {
+        cmdGet();
+    } else if (strcmp(line, "set") == 0) {
+        cmdSet(arg);
+    } else if (strcmp(line, "save") == 0) {
+        cmdSave();
+    } else if (strcmp(line, "web") == 0) {
+        WebInterface::print(strcmp(arg, "json") == 0);
+    } else if (strcmp(line, "bin") == 0) {
+        cmdBin(arg);
+    } else if (strcmp(line, "timing") == 0 && *arg == '\0') {
+        ControlTask::resetTiming();
     } else if (strcmp(line, "stream") == 0) {
         cmdStream(arg);
     } else if (strcmp(line, "imu") == 0 && *arg == '\0') {
@@ -241,7 +406,8 @@ void handleLine(char *line)
     } else {
         Serial.printf("unknown command: %s%s%s\n", line, *arg ? " " : "", arg);
         Serial.println("commands: ver, imuid [n], imu, stream q|e|off, zero, peak [start], "
-                       "canping [on|off], canloop");
+                       "canping, canloop, drv, start, cur <L> <R>, stop, balance, drive <m/s> <deg/s>, get, "
+                       "set <key> <value>, save, web, bin on|off, timing");
     }
 }
 

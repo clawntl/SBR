@@ -132,6 +132,7 @@ firmware/
   test/                   native unit tests
 tools/
   telemetry.py            USB binary stream -> CSV
+  stage3_test.py          guided Stage 3 hardware tests -> test-results/stage3/
   model/                  robot model, LQR gain-table design, margin checks -> include/GainTable.inc
   can-bench/              robot.toml profile + sequences (fake drivers etc.)
 docs/implementation-plan.md   this file
@@ -156,15 +157,17 @@ const uint32_t err = can0.begin(s);              // call from a task pinned to c
 - Monitor `busErrorCount()`, `isBusOff()`, `txErrorCounter()` and `rxErrorCounter()`. On bus-off: log it, mark both drivers Offline (forces 0 A in the gate), and call `recoverFromBusOff()` from the supervisor, not the control task.
 - The S31 has 3 mask filters and 1 range filter. Only one mask filter is used now.
 
-### 4.2 Frames (BLDC-Driver protocol 7, firmware ≥ 1.7)
+### 4.2 Frames (BLDC-Driver protocol 11, firmware ≥ 1.12)
 
-Always target the latest BLDC-Driver; checked against firmware 1.7.1 (2026-11-25).
+Always target the latest BLDC-Driver; checked against firmware 1.12.1 (2026-12-12) and the unmerged `feature/sound` branch (1.13.0, protocol 12, which the robot's drivers run; it only adds `CMD_SOUND`).
+
+Changes since protocol 7 that matter here: battery flags in the status frame (8), CAN FD (9: the driver answers in the host's format, so this classic CAN host is unaffected), motor settings and a configurable current limit (10), firmware update over CAN (11: driver state 4 = bootloader, treated as Offline). The FOC loop runs at about 15 kHz; the current loop is tuned to about 80 Hz (use it in the Stage 6 model).
 
 Floats are IEEE-754 **big-endian**. Node *n* ∈ 1..15; left = 1, right = 2 by default, configurable.
 
 | ID | Dir | Layout |
 |---|---|---|
-| `0x010 + (n−1)/2` | ctrl → drv | 8 bytes: odd node's current f32 in bytes 0–3, even node's in bytes 4–7. **NaN = no command** for that node. Clamped by the driver to ±2 A. **Send at least every 100 ms** or the driver applies 0 A |
+| `0x010 + (n−1)/2` | ctrl → drv | 8 bytes: odd node's current f32 in bytes 0–3, even node's in bytes 4–7. **NaN = no command** for that node. Clamped by the driver to its current limit (`PARAM_CURRENT_LIMIT`, default ±2 A). **Send at least every 100 ms** or the driver applies 0 A |
 | `0x020 + n` | ctrl → drv | `[cmd][payload…]` |
 | `0x100 + n` | drv → ctrl | `[cmd][payload…]` |
 
@@ -172,18 +175,18 @@ Driver → controller, on `0x100 + n` (check the length; ignore extra bytes):
 
 | cmd | Payload |
 |---|---|
-| `0x02` velocity | f32 shaft rad/s; then (protocol 6, 8 bytes) i16 measured q current in mA, and i8 measured d current in 16 mA steps. Interval set by `PARAM_VELOCITY_INTERVAL_MS` (default 10 ms) |
-| `0x03` status (every 100 ms) | u8 state (1 IDLE, 2 RUNNING, 3 FAULT); u8 flags (bit 0 COMMAND_TIMEOUT, 1 CALIBRATION_USED, 2 INVERTED, 3 DRIVER_FAULT); u16 supply mV (0 = none); i16 input mA (`0x8000` = none, MiniFOC only, 7-byte frame) |
+| `0x02` velocity | f32 shaft rad/s; then (protocol 6, 8 bytes) i16 measured q current in mA, and i8 measured d current in 16 mA steps. Only while FOC runs. Interval set by `PARAM_VELOCITY_INTERVAL_MS` (default 10 ms) |
+| `0x03` status (every 100 ms) | u8 state (1 IDLE, 2 RUNNING, 3 FAULT, 4 BOOTLOADER); u8 flags (bit 0 COMMAND_TIMEOUT, 1 CALIBRATION_USED, 2 INVERTED, 3 DRIVER_FAULT, 4 BATTERY_LOW, 5 BATTERY_CRITICAL, 6 BATTERY_MISMATCH; the battery bits only with a battery type set, and report only); u16 supply mV (0 = none); i16 input mA (`0x8000` = none, MiniFOC only, 7-byte frame) |
 | `0x10` start reply | f32 1.0 ok / 0.0 failed |
 | `0x20` info reply | protocol, fw major, minor, patch, image KB |
 | `0x22` set-param reply | param, status (0 OK), f32 value now |
 | `0x27` board info reply | page 0: u32 capabilities, hw rev; pages 1–5: model name chars |
 | `0xFE` NACK | command, reason |
-| `0xFF` error | f32 code (1 motor init, 2 current sense, 3 FOC init, 4 driver fault) |
+| `0xFF` error | f32 code (1 motor init, 2 current sense, 3 FOC init, 4 driver fault, 5 start refused: battery low) |
 
 Controller → driver commands used, on `0x020 + n`:
 
-- `[0x10]` Start FOC. Blocks the driver about 0.3 s with a stored alignment, a few seconds without (sensor alignment), then it replies. The start timeout is 5 s (§4.3).
+- `[0x10]` Start FOC. Blocks the driver (no status frames) about 3 s on a MiniFOC Mk2 with a stored alignment, up to about 7 s without (sensor alignment), then it replies. The start timeout is 10 s (§4.3).
 - `[0x20]` GET_INFO.
 - `[0x27][page]` GET_BOARD_INFO.
 - `[0x22][0x10][f32 ms]` SET_PARAM velocity interval. Runtime only: re-send after every driver reset.
@@ -200,11 +203,12 @@ States: `Offline → Idle → Starting → Running`, plus `Fault`.
 
 | From | To | When |
 |---|---|---|
-| any | Offline | No status frame for 300 ms |
+| any but Starting | Offline | No status frame for 300 ms, or the driver is in its bootloader |
 | Offline | Idle / Running / Fault | Status frame with that state |
 | Idle | Starting | Start requested (Stage 4: console command; automatic policy is an open decision, §11) |
-| Starting | Running | Start reply 1.0 |
-| Starting | Fault | Start reply 0.0, or no reply in 5 s |
+| Starting | Running | Start reply 1.0, or a status frame with RUNNING |
+| Starting | Idle | Status still says IDLE 1 s after the command: it was lost |
+| Starting | Fault | Start reply 0.0, or no reply in 10 s |
 | Running | Idle | Status says IDLE (driver reset), then re-send the velocity interval |
 
 The control task reads link states from a snapshot. Only `Running` on **both** nodes lets current through the gate.
@@ -452,7 +456,7 @@ Runaway (in mode W), lifted-wheel and battery cut-outs are **not** included unti
 | `supervisor` | 0 | 5 | 50 Hz | Driver link states, start requests, velocity-interval re-send, bus-off recovery, LED |
 | `console` | 0 | 3 | On serial input | Text commands; queues requests to `control` |
 | `telemetry` | 0 | 2 | Drains ring buffer | Binary stream over USB; decimated text streams for IMU-Visualiser |
-| `web` (later) | 0 | ≤ 4 | | Only after the user asks |
+| `web` | 0 | 3 (HTTP server 4) | 10 Hz | **Temporary** (user, 2026-12-12): the EBS-SBR page, embedded in flash, on the robot's own access point, for tuning and driving (joystick as 5-byte binary WebSocket frames) (`app/WebInterface.cpp`, ESP-IDF HTTP server, no extra library). No EBS-SBR gains or parameters |
 
 ### 8.2 Rules (the web page depends on them)
 
@@ -479,6 +483,9 @@ Runaway (in mode W), lifted-wheel and battery cut-outs are **not** included unti
 | `stream e` | 3 | `roll;pitch;yaw` in degrees from our filter (λ, θ, ψ) for IMU-Visualiser Euler mode |
 | `stream off` | 2 | Stop streaming |
 | `bin on/off` | 5 | Binary telemetry |
+| `balance` | 7 | `Waiting`, then `Active` once held upright; also after a trip |
+| `web [json]` | 7 | WiFi name, password and address of the tuning page (and its messages) |
+| `timing` | 5 | Restart the cycle time and latency maxima shown by `drv` |
 | `drv` | 4 | Driver link states, flags, supply |
 | `start` | 4 | Start FOC on both drivers |
 | `cur <L> <R>` | 4 | Test currents, clamped to 0.5 A, auto-zero after 2 s without a repeat |
@@ -491,8 +498,8 @@ Runaway (in mode W), lifted-wheel and battery cut-outs are **not** included unti
 ### 8.4 Binary telemetry
 
 - **Frame:** `0xA5 0x5A`, u8 length, u8 type, payload, CRC-16/CCITT.
-- **Type 1, control sample (one per cycle, about 64 bytes):** t_us, θ, θ̇, λ, ψ, ψ̇, φ, φ̇, mode, θ_ref and the other references, u_ff, i_L and i_R commanded, measured iq L/R, state, gate reason bits, θ_sflp, cycle time in µs.
-- **Bandwidth:** about 61 kB/s at 960 Hz, fine for USB full speed. Add a decimation setting in case the host can't keep up.
+- **Type 1, control sample (one per cycle, 68 bytes, `TelemetryFrame.h`):** t_us, θ, θ̇, λ, ψ, ψ̇, φ, φ̇, both shaft velocities, mode, θ_ref, φ_ref, i_L and i_R commanded, measured iq L/R, state, gate reason bits, θ_sflp, cycle time in µs.
+- **Bandwidth:** about 71 kB/s at 960 Hz, fine for USB full speed. Add a decimation setting in case the host can't keep up.
 - **Host side:** `tools/telemetry.py` writes CSV with a header that includes the firmware version and settings.
 
 ---
@@ -555,9 +562,10 @@ USB alone gives the 5V pin only about 4.6–4.7 V (VBUS through a Schottky), onl
 ### Stage 3: Our gravity filter
 - **Tasks:** §6 filter and outputs, `stream e`, `zero`, unit tests §6.3, `r_imu` in config.
 - **Tests:**
-  - Angle jig or inclinometer at 0, ±10, ±45, ±90 and 180°.
+  - Angle jig or inclinometer at 0, ±10, ±45, ±90 and 180°. Jig: two printed plates (`cad/STEP Files/Angle Jig Plate.step`), one screwed to each ring's rim inserts (4× M3×20 button head each), with faces at 0, ±10, ±45, ±90, ±135 and 180°; `zero` on the 0° face, then roll the robot from face to face without turning it round.
   - **Swing test:** wheels held, body swung about the axle by hand. Compare θ against integrated gyro and against θ_sflp, with lever-arm compensation on and off.
   - **Slide test:** robot pushed along the table without tilting.
+  - `tools/stage3_test.py` runs all three, guided over the USB console, and records the results with pass/fail in `test-results/stage3/`.
 - **Acceptance:** jig error ≤ 0.5° everywhere including 180°; swing-test peak error with compensation ≤ 1° and below θ_sflp's; all §6.3 tests pass.
 
 ### Stage 4: MiniFOC link
@@ -585,6 +593,8 @@ USB alone gives the 5V pin only about 4.6–4.7 V (VBUS through a Schottky), onl
   - Wheel-mode model, LQR, feed-forward N_θ/N_u and margins (§7.2). Ring-mode model and gains (§7.3), with the wheel-speed drift estimate.
 - **Tests:** the user reviews the measured parameters, θ_c and the margin report.
 - **Acceptance:** margins met; `GainTable.inc` generated with the parameters recorded.
+
+**Measured 2026-12-12** (spin test, wheels free, 11.39 V): wheel acceleration 3470 rad/s² per A (left 3473, right 3462), Coulomb friction 27 mA, current 63 % after 4.2 ms, top speed about 138 rad/s, K_t ≈ 0.064 N·m/A from the back-EMF at top speed. `tools/model/robot.json` and `design.py`; the body mass (0.6 kg) and inertia are still estimates.
 
 ### Stage 7: First balance (mode W, upright)
 - **Tasks:** mode detection (§7.1), mode W controller (§7.2, §7.5), references held still (v_cmd = 0), engage logic, I_max starting at 0.8 A.
@@ -631,7 +641,7 @@ The user will mark these; check the overview doc for the latest answers.
 | Geometry: r_imu, r_w, d_c given 2026-11-25; ring ellipse corrected and flats added 2026-12-10 (`Roll Ring.step`, §7.1); track width b still open | From CAD | Stage 6 |
 | CoM offset ε from the ring centre | ≈ 0 by design; checked in Stage 6 | Stage 6 |
 | Saturation priority | Plain per-wheel clamp | Stage 7 |
-| Command source beyond serial | Serial only | Stage 8 |
+| Command source beyond serial | Joystick on the temporary web page (user, 2026-12-12) | Done |
 | Second CAN controller | Unused; pins 47/49 kept free for an accessory bus | Before any CAN accessory |
 | Battery monitor (INA226 on GPIO50/51) | Not on the protoboard; don't implement | When the user adds it |
 
