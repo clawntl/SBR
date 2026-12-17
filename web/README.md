@@ -50,6 +50,11 @@ because Windows won't run the bundler's native code from the NAS. Don't run
 `package.json`, run `npm install` in the work folder and copy its
 `package-lock.json` back here.
 
+It also copies the packages' JavaScript and type files (no native code) into
+`web/node_modules`, so VS Code can find the types for `tsconfig.json`; that
+folder isn't tracked. If VS Code still shows type errors after a build, run
+**TypeScript: Restart TS Server**.
+
 ## Every device at once
 
 **Terminal > Run Task... > Web page: device preview** starts the simulated
@@ -91,8 +96,9 @@ driver commands, firmware uploads and Wi-Fi commands like the robot.
   (Settings, This screen); the colours themselves are in `src/app.css`.
 - `src/lib/drivers.svelte.ts`, `ota.svelte.ts`, `tests.svelte.ts`,
   `settings.svelte.ts`: the Drivers, Updates, test-file and settings logic.
-- `src/lib/ui/`: shared components (card, segmented control, menu, dialog,
-  chart, icons, toast).
+- `src/lib/ui/`: shared components (card, segmented control, dialog, chart,
+  icons, toast). A sub-menu is a dialog (`Modal.svelte`), not a pop-down menu.
+- `src/tabs/tune/figures.ts`: the small drawings beside the Tune sliders.
 - `sim/`: the simulated robot (dev and preview servers only).
 - `tools/`: screenshots and page tests (`cdp.mjs` drives the browser).
 

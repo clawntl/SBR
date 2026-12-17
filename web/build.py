@@ -18,6 +18,10 @@ on a NAS), so the sources are copied to a work folder on this PC
 from package-lock.json with `npm ci`, and the page is built there. Nothing is
 rebuilt when the sources haven't changed, so firmware builds stay quick.
 
+VS Code looks for the packages' types in web/node_modules, so a copy for the
+editor is kept there (JavaScript and type files only, no native code; gitignored;
+refreshed when package-lock.json changes). Nothing runs from it.
+
 Needs Node.js: the version in .node-version (the major version must match).
 --check also runs svelte-check (types and Svelte warnings) before building.
 """
@@ -141,7 +145,38 @@ def prepare(files, work):
         print("web: installing packages (npm ci)")
         run([npm, "ci", "--no-audit", "--no-fund"], work)
         write(installed, lock)
+    editor_copy(work, lock)
     return npm
+
+
+# Packages the editor doesn't need (the compiler's own, and native code).
+EDITOR_SKIP = ("typescript", "svelte-check", "@rolldown/binding-", "lightningcss-", "napi-", "@esbuild/", ".bin", ".cache")
+EDITOR_EXTS = (".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", ".json", ".svelte")
+
+
+def editor_copy(work, lock):
+    """web/node_modules for VS Code: the installed packages' JavaScript and types."""
+    dst = os.path.join(WEB, "node_modules")
+    stamp = os.path.join(dst, ".sbr-editor-copy")
+    if read(stamp) == lock:
+        return
+    if os.path.isdir(dst) and not os.path.exists(stamp):
+        print("web: web/node_modules wasn't made by build.py: left alone (the editor may not find the types)")
+        return
+    shutil.rmtree(dst, ignore_errors=True)
+    src = os.path.join(work, "node_modules")
+    for root, dirs, files in os.walk(src):
+        rel = os.path.relpath(root, src).replace("\\", "/")
+        if rel == ".":  # package names: "name", or "@scope/name" one level down
+            dirs[:] = [d for d in dirs if d.startswith("@") or not d.startswith(EDITOR_SKIP)]
+        elif rel.startswith("@") and "/" not in rel:
+            dirs[:] = [d for d in dirs if not f"{rel}/{d}".startswith(EDITOR_SKIP)]
+        for f in files:
+            if f.endswith(EDITOR_EXTS) and not f.endswith(".map"):
+                os.makedirs(os.path.join(dst, rel), exist_ok=True)
+                shutil.copyfile(os.path.join(root, f), os.path.join(dst, rel, f))
+    write(stamp, lock)
+    print("web: copied the packages' types to web/node_modules for the editor")
 
 
 def same_file(a, b):

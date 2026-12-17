@@ -196,6 +196,17 @@ try {
     const n = a.querySelector(".name");
     return [...a.children].every((e) => e.getBoundingClientRect().right <= innerWidth + 0.5) && a.scrollWidth <= a.clientWidth
       && n.scrollWidth <= n.clientWidth; })()`));
+  check("upright Tune: a drawing by each slider, sliders full width", await page.eval(`(() => {
+    const ps = [...document.querySelectorAll(".param.hasfig")].filter((e) => e.offsetParent);
+    return ps.length >= 4 && ps.every((e) => { const f = e.querySelector(".fig svg"), s = e.querySelector("input[type=range]");
+      return f?.getBoundingClientRect().width > 30 && s.getBoundingClientRect().width > e.getBoundingClientRect().width * 0.7; }); })()`));
+  await page.click('[aria-label="More settings options"]');
+  await sleep(200);
+  check("Tune: settings options open as a dialog", await page.eval(`(() => { const d = document.querySelector(".modal, [role=dialog]");
+    return !!d?.offsetParent && /Save to a file/.test(d.textContent) && /Factory defaults/.test(d.textContent); })()`));
+  await press("Done", `document.querySelector(".modal, [role=dialog]")`);
+  await sleep(200);
+  check("Tune: Done closes it", await page.eval(`!document.querySelector(".modal, [role=dialog]")?.offsetParent`));
   await tab("Info");
   await sleep(200);
   check("Info: lights for the controller board and the motor drivers", await page.eval(`(() => {

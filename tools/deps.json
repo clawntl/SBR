@@ -1,0 +1,35 @@
+{
+  "about": "Outside code this project builds from, for tools/deps.py. Versions are pinned where they are used (platformio.ini, VENDORED.md files, web/package-lock.json, web/.node-version); this file only says what to back up and where to find each pin.",
+  "backup_dir": "../Backups/dependencies",
+  "git": [
+    {
+      "name": "clawntl/BLDC-Driver",
+      "url": "https://github.com/clawntl/BLDC-Driver.git",
+      "why": "MiniFOC driver firmware and CAN protocol (always the latest); firmware/lib/BldcCanUpdater is copied from it",
+      "pins": [{ "file": "firmware/lib/BldcCanUpdater/VENDORED.md", "regex": "commit `([0-9a-f]{40})`", "path": "Firmware/tools/can-update" }]
+    },
+    {
+      "name": "clawntl/ACAN-ESP32FD",
+      "url": "https://github.com/clawntl/ACAN-ESP32FD.git",
+      "why": "CAN driver library (lib_deps)",
+      "pins": [{ "file": "firmware/platformio.ini", "regex": "ACAN-ESP32FD\\.git#([0-9a-f]{40})" }]
+    },
+    {
+      "name": "STMicroelectronics/lsm6dsv16x-pid",
+      "url": "https://github.com/STMicroelectronics/lsm6dsv16x-pid.git",
+      "why": "IMU register driver, copied into firmware/lib/lsm6dsv16x",
+      "pins": [{ "file": "firmware/lib/lsm6dsv16x/VENDORED.md", "regex": "Commit: `([0-9a-f]{40})`", "path": "lsm6dsv16x_reg.c" }]
+    }
+  ],
+  "platformio": {
+    "platforms": ["espressif32", "native"],
+    "packages": ["framework-arduinoespressif32", "framework-arduinoespressif32-libs", "tool-esp_install", "tool-scons",
+                 "tool-esptoolpy", "toolchain-riscv32-esp", "tool-riscv32-esp-elf-gdb", "contrib-piohome"],
+    "tools": ["toolchain-riscv32-esp", "tool-esptoolpy", "tool-riscv32-esp-elf-gdb"],
+    "libdeps": [{ "env": "native", "name": "Unity" }]
+  },
+  "node_builds": ["win-x64"],
+  "held": {
+    "npm typescript": "kept at 6: svelte-check doesn't accept TypeScript 7.0 (spec 1.3)"
+  }
+}

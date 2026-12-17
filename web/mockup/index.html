@@ -233,6 +233,31 @@
   .param .val.changed { border-color: var(--accent); color: var(--accent); }
   .param .ctl { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
   .param input[type=range] { flex: 1; accent-color: var(--accent); height: 28px; }
+  /* Diagrams: what each slider changes, redrawn as it moves. Sideways and on a PC only (upright has no room). */
+  .param .fig { display: none; }
+  @media (orientation: landscape) {
+    .param { display: grid; grid-template-columns: 124px minmax(0, 1fr); grid-template-areas: "fig top" "fig help" "fig ctl" "fig ."; column-gap: 12px; }
+    .param .top { grid-area: top; } .param .help { grid-area: help; } .param .ctl { grid-area: ctl; }
+    .param .fig { display: block; grid-area: fig; }
+    .fig svg { display: block; width: 124px; height: 72px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+    .fig .cap { font-size: 11.5px; line-height: 1.3; color: var(--muted); margin-top: 4px; }
+    .fig .gnd { stroke: var(--line-2); stroke-width: 1; fill: none; }
+    .fig .ref { stroke: var(--muted); stroke-width: .8; stroke-dasharray: 3 3; fill: none; opacity: .7; }
+    .fig .body { fill: var(--surface-2); stroke: var(--muted); stroke-width: 1.2; }
+    .fig .wheel { fill: var(--surface); stroke: var(--text); stroke-width: 1.6; }
+    .fig .ghost { opacity: .35; }
+    .fig .fx { stroke: var(--accent); stroke-width: 2.4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    .fig .dist { stroke: var(--c3); stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    .fig .zone { fill: color-mix(in srgb, var(--accent) 22%, transparent); stroke: var(--accent); stroke-width: 1; }
+    .fig .bar { fill: color-mix(in srgb, var(--accent) 30%, transparent); }
+    .fig text { fill: var(--muted); font: 600 9px system-ui, sans-serif; }
+    .fig text.v { fill: var(--accent); }
+  }
+  /* A phone on its side: the card is full width, so two columns */
+  @media (orientation: landscape) and (max-height: 600px) and (min-width: 760px) {
+    #params { display: grid; grid-template-columns: 1fr 1fr; column-gap: 22px; }
+    .param:nth-child(2) { border-top: 0; padding-top: 0; }
+  }
   .step { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); cursor: pointer; font-weight: 700; flex: none; }
   .savebar {
     position: fixed; left: 50%; bottom: calc(16px + var(--nav)); transform: translate(-50%, 140%); transition: transform .2s; z-index: 9;
@@ -600,7 +625,7 @@
               <div class="list"><button>Export to file</button><button>Import from file…</button><button>Slider limits…</button><button>Revert to saved</button><button style="color:var(--bad)">Factory defaults</button></div>
             </div>
           </header>
-          <div class="seg" style="display:flex" id="groupSeg"><button class="on">Balance</button><button>Hold</button><button>Driving</button><button>Limits</button></div>
+          <div class="seg" style="display:flex" id="groupSeg"><button class="on">Balance</button><button>Heading</button><button>Driving</button><button>Limits</button></div>
           <div id="params" style="margin-top:12px"></div>
         </div>
     </div>
@@ -988,34 +1013,117 @@
   stopBtn.onclick = toggleRun;
 
   // Settings rows
-  const PARAMS = [
-    ["Tilt", "A/rad", 0, 20, 0.1, 6.5, "Stiffness. Too low: falls over slowly. Too high: fast shaking."],
-    ["Tilt rate", "A·s/rad", 0, 1.5, 0.01, 0.5, "Damping. Too low: growing swings. Too high: buzzes."],
-    ["Wheel speed", "A·s/rad", 0, 0.3, 0.001, 0.06, "Stops it running away. Too low: drifts off. Too high: slow rocking."],
-    ["Position", "A/rad", 0, 0.3, 0.001, 0.069, "Pulls it back to where it started. 0 while tuning the others."],
-    ["Balance angle", "°", -8, 8, 0.05, 0, "Tilt at which it stands still. Creeps forwards: lower it."],
+  const PARAMS = [  // [key, group, name, unit, min, max, step, value, help]
+    ["kTilt", "Balance", "Tilt gain", "A/rad", 0, 20, 0.1, 6.5, "Stiffness. Too low: falls over slowly. Too high: fast shaking."],
+    ["kRate", "Balance", "Tilt rate gain", "A per rad/s", 0, 1.5, 0.01, 0.5, "Damping. Too low: growing swings. Too high: buzzes."],
+    ["kSpeed", "Balance", "Wheel speed gain", "A per rad/s", 0, 0.3, 0.001, 0.06, "Stops it running away. Too low: drifts off. Too high: slow rocking."],
+    ["kPos", "Balance", "Position gain", "A/rad of wheel", 0, 0.3, 0.001, 0.069, "Pulls it back to where it started. 0 while tuning the others."],
+    ["trim", "Balance", "Balance angle", "°", -8, 8, 0.05, 0, "Tilt at which it stands still. Creeps forwards: lower it."],
+    ["kYawRate", "Heading", "Turn damping", "A per rad/s", 0, 0.3, 0.005, 0.15, "Resists spinning round."],
+    ["kHeading", "Heading", "Heading gain", "A/rad", 0, 1, 0.01, 0.79, "Holds the way it points. Too high: wags."],
+    ["vMax", "Driving", "Top speed", "m/s", 0, 1.5, 0.05, 0.95, "Speed at full joystick."],
+    ["accel", "Driving", "Acceleration", "m/s²", 0.1, 1.5, 0.05, 1.1, "How quickly it gets to the speed asked for."],
+    ["turnMax", "Driving", "Turn rate", "°/s", 0, 360, 5, 90, "Turning at full joystick."],
+    ["iMax", "Limits", "Current limit per wheel", "A", 0.1, 2, 0.05, 0.8, "Start at 0.8 A."],
+    ["engage", "Limits", "Start window", "°", 1, 10, 0.5, 5, "How near upright it must be held before it takes over."],
   ];
+  const val = Object.fromEntries(PARAMS.map((p) => [p[0], p[7]]));
+
+  // ---- Diagrams (viewBox 120 x 72; ground at y 66; the wheel's centre at y 58)
+  const f1 = (n) => Math.round(n * 10) / 10;
+  const R = Math.PI / 180;
+  function head(x, y, ang, cls) {  // ang: direction of travel, radians
+    const h = 5.5, p = (s) => `${f1(x - h * Math.cos(ang + s))} ${f1(y - h * Math.sin(ang + s))}`;
+    return `<path class="${cls}" d="M${p(-0.5)}L${f1(x)} ${f1(y)}L${p(0.5)}"/>`;
+  }
+  function arrow(x1, y1, x2, y2, cls = "fx") {
+    if (Math.hypot(x2 - x1, y2 - y1) < 2) return "";
+    return `<path class="${cls}" d="M${f1(x1)} ${f1(y1)}L${f1(x2)} ${f1(y2)}"/>` + head(x2, y2, Math.atan2(y2 - y1, x2 - x1), cls);
+  }
+  // Arc round (cx, cy) from a0 to a1 (degrees, 0 = up, clockwise), with an arrowhead at a1.
+  function arc(cx, cy, r, a0, a1, cls = "fx", tip = true) {
+    if (Math.abs(a1 - a0) < 2) return "";
+    const pt = (a) => [cx + r * Math.sin(a * R), cy - r * Math.cos(a * R)];
+    const [x0, y0] = pt(a0), [x1, y1] = pt(a1), cw = a1 > a0;
+    const d = `M${f1(x0)} ${f1(y0)}A${r} ${r} 0 ${Math.abs(a1 - a0) > 180 ? 1 : 0} ${cw ? 1 : 0} ${f1(x1)} ${f1(y1)}`;
+    const t = a1 * R + (cw ? 0 : Math.PI);
+    return `<path class="${cls}" d="${d}"/>` + (tip ? head(x1, y1, t, cls) : "");
+  }
+  const gnd = `<path class="gnd" d="M4 66.5H116"/>`;
+  const side = (x, ang = 0, cls = "") => `<g class="${cls}" transform="rotate(${f1(ang)} ${x} 58)">
+      <rect class="body" x="${x - 6}" y="16" width="12" height="40" rx="4"/></g><circle class="wheel ${cls}" cx="${x}" cy="58" r="8"/>`;
+  const topView = (x, y, ang = 0, cls = "") => `<g class="${cls}" transform="rotate(${f1(ang)} ${x} ${y})">
+      <rect class="wheel" x="${x - 17}" y="${y - 9}" width="6" height="18" rx="2"/><rect class="wheel" x="${x + 11}" y="${y - 9}" width="6" height="18" rx="2"/>
+      <rect class="body" x="${x - 10}" y="${y - 7}" width="20" height="14" rx="3"/><path class="fx" d="M${x} ${y - 7}V${y - 15}" style="stroke-width:1.6"/></g>`;
+  const norm = (k) => { const p = PARAMS.find((q) => q[0] === k); return (val[k] - p[4]) / (p[5] - p[4]); };
+  const FIGS = {
+    kTilt: (t) => [gnd + `<path class="ref" d="M50 58V12"/>` + side(50, 14) + arc(50, 58, 34, 0, 14, "dist", false)
+      + arrow(60, 58, 60 + 50 * t, 58), "leans → the wheels drive under it"],
+    kRate: (t) => [gnd + side(46, 10) + arc(46, 58, 50, -4, 22, "dist") + arc(46, 58, 40, 22, 22 - 40 * t),
+      "falling fast → pushes back harder"],
+    kSpeed: (t) => [gnd + side(64) + arrow(76, 40, 104, 40, "dist") + arrow(52, 40, 52 - 44 * t, 40),
+      "rolling away → slows it"],
+    kPos: (t) => [gnd + `<path class="ref" d="M30 70V8"/>` + side(30, 0, "ghost") + side(84) + arrow(72, 30, 72 - 40 * t, 30),
+      "moved from the start → back to it"],
+    trim: () => { const a = val.trim * 3;
+      return [gnd + `<path class="ref" d="M60 58V8"/>` + side(60, a) + arc(60, 58, 36, 0, a, "fx", false)
+        + `<text class="v" x="${a >= 0 ? 66 : 8}" y="14">${val.trim > 0 ? "+" : ""}${val.trim}°</text>`, "stands still at this tilt (drawn ×3)"]; },
+    kYawRate: (t) => [topView(60, 38) + arc(60, 38, 25, -50, 30, "dist") + arc(60, 38, 31, 30, 30 - 80 * t), "spinning → resists it"],
+    kHeading: (t) => [`<path class="ref" d="M60 38V4"/>` + topView(60, 38, 35) + arc(60, 38, 30, 35, 35 - 33 * t),
+      "off course → turns back"],
+    vMax: () => [gnd + side(22) + arrow(36, 36, 36 + 76 * val.vMax / 1.5, 36) + `<text class="v" x="38" y="28">${val.vMax} m/s</text>`, "speed at full stick"],
+    accel: () => { const T = 3, x0 = 12, w = 100, y0 = 58, h = 46, vt = Math.max(val.vMax, 0.05), tr = vt / val.accel;
+      const xr = x0 + w * Math.min(tr, T) / T, yr = y0 - h * vt / 1.5 * Math.min(1, T / tr);
+      return [`<path class="gnd" d="M${x0} 8V${y0}H${x0 + w + 4}"/><path class="ref" d="M${x0} ${f1(y0 - h * vt / 1.5)}H${x0 + w}"/>`
+        + `<path class="fx" d="M${x0} ${y0}L${f1(xr)} ${f1(yr)}${tr < T ? `H${x0 + w}` : ""}"/><text x="${x0 - 2}" y="69">0</text><text x="${x0 + w - 10}" y="69">3 s</text>`,
+        `top speed in ${tr.toFixed(1)} s`]; },
+    turnMax: () => { const a = Math.min(val.turnMax, 359);
+      return [topView(60, 38, a, "ghost") + topView(60, 38) + arc(60, 38, 30, 0, a) + `<text class="v" x="4" y="12">${val.turnMax}°</text>`,
+        "turns this far in 1 s"]; },
+    iMax: () => { const y = 64 - 52 * val.iMax / 2;
+      return [`<path class="gnd" d="M8 64.5H112"/><rect class="bar" x="40" y="${f1(y)}" width="40" height="${f1(64 - y)}"/>`
+        + `<rect x="40" y="12" width="40" height="52" class="ref"/><path class="fx" d="M30 ${f1(y)}H90"/>`
+        + `<text class="v" x="92" y="${f1(y + 3)}">${val.iMax} A</text><text x="84" y="18">2 A</text>`, "the most each wheel gets"]; },
+    engage: () => { const e = val.engage * 3, r = 52, pt = (a) => `${f1(60 + r * Math.sin(a * R))} ${f1(58 - r * Math.cos(a * R))}`;
+      return [gnd + `<path class="zone" d="M60 58L${pt(-e)}A${r} ${r} 0 0 1 ${pt(e)}Z"/>` + side(60)
+        + `<text class="v" x="${f1(66 + r * Math.sin(e * R))}" y="16">±${val.engage}°</text>`, "takes over inside this (drawn ×3)"]; },
+  };
+  const figHtml = (k) => { const [svg, cap] = FIGS[k](norm(k));
+    return `<svg viewBox="0 0 120 72" aria-hidden="true">${svg}</svg><div class="cap">${cap}</div>`; };
+  function drawFigs() { for (const [k] of PARAMS) { const el = document.getElementById("f-" + k); if (el) el.innerHTML = figHtml(k); } }
+
   const dirty = new Set();
-  params.innerHTML = PARAMS.map(([n, u, lo, hi, st, v, h], i) => `
+  let group = "Balance";
+  function renderParams() {
+    params.innerHTML = PARAMS.map(([k, g, n, u, lo, hi, st, v, h], i) => g !== group ? "" : `
     <div class="param">
+      <div class="fig" id="f-${k}"></div>
       <div class="top"><div class="name">${n}<small>${u}</small></div><button class="info" onclick="this.closest('.param').querySelector('.help').classList.toggle('show');this.classList.toggle('on')">i</button>
-        <input class="val" id="v${i}" value="${v}"></div>
+        <input class="val${dirty.has(String(i)) ? " changed" : ""}" id="v${i}" value="${val[k]}"></div>
       <p class="help">${h}</p>
       <div class="ctl"><button class="step" data-i="${i}" data-d="-1">−</button>
-        <input type="range" min="${lo}" max="${hi}" step="${st}" value="${v}" data-i="${i}">
+        <input type="range" min="${lo}" max="${hi}" step="${st}" value="${val[k]}" data-i="${i}">
         <button class="step" data-i="${i}" data-d="1">+</button></div>
     </div>`).join("");
+    params.querySelectorAll("input[type=range]").forEach((r) => r.addEventListener("input", () => changed(r.dataset.i, r.value)));
+    params.querySelectorAll(".step").forEach((b) => b.addEventListener("click", () => {
+      const r = params.querySelector(`input[type=range][data-i="${b.dataset.i}"]`);
+      r.value = (Number(r.value) + Number(b.dataset.d) * Number(r.step)).toFixed(3) * 1; changed(b.dataset.i, r.value);
+    }));
+    drawFigs();
+  }
+  groupSeg.querySelectorAll("button").forEach((b) => (b.onclick = () => {
+    groupSeg.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+    group = b.textContent; renderParams();
+  }));
+  renderParams();
   function changed(i, v) {
     const el = document.getElementById("v" + i);
+    val[PARAMS[i][0]] = Number(v); drawFigs();
     el.value = v; el.classList.add("changed"); dirty.add(i);
     dirtyN.textContent = dirty.size; savebar.lastElementChild.previousElementSibling; savebar.classList.add("show");
     savebar.firstElementChild.lastChild.textContent = dirty.size > 1 ? " unsaved changes" : " unsaved change";
   }
-  params.querySelectorAll("input[type=range]").forEach((r) => r.addEventListener("input", () => changed(r.dataset.i, r.value)));
-  params.querySelectorAll(".step").forEach((b) => b.addEventListener("click", () => {
-    const r = params.querySelector(`input[type=range][data-i="${b.dataset.i}"]`);
-    r.value = (Number(r.value) + Number(b.dataset.d) * Number(r.step)).toFixed(3) * 1; changed(b.dataset.i, r.value);
-  }));
   function clean() { dirty.clear(); savebar.classList.remove("show"); params.querySelectorAll(".val").forEach((e) => e.classList.remove("changed")); }
 
   // Chart (sample data): 30 s, 121 points. Series as in the page's Balance view.

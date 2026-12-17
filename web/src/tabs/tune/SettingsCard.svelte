@@ -1,10 +1,14 @@
 <!-- The robot's settings, by group. Changes apply at once; the bar at the
-     bottom saves them (or puts back the saved ones). -->
+     bottom saves them (or puts back the saved ones). Each slider has a drawing
+     of what it changes: small beside its name upright (tap it: full size in the
+     help), full size beside the slider on its side and on a PC. The ⋯ button
+     opens a dialog (export, import, slider limits, revert, defaults). -->
 <script lang="ts">
   import Card from "../../lib/ui/Card.svelte";
   import Seg from "../../lib/ui/Seg.svelte";
-  import Menu from "../../lib/ui/Menu.svelte";
   import Modal from "../../lib/ui/Modal.svelte";
+  import Icon from "../../lib/ui/Icon.svelte";
+  import { figure, type Look } from "./figures";
   import { robot } from "../../lib/robot.svelte";
   import { ask } from "../../lib/ask.svelte";
   import { toast, log } from "../../lib/log.svelte";
@@ -24,6 +28,20 @@
   let helpOpen = $state<Record<string, boolean>>({});
 
   const unsaved = $derived(unsavedCount());
+
+  // What the drawings need: a value, and where it sits on its slider.
+  const look: Look = (key) => {
+    const p = settings.list.find((q) => q.key === key);
+    const v = settings.values[key] ?? p?.default ?? 0;
+    return { v, t: p ? Math.min(1, Math.max(0, (v - p.min) / (p.max - p.min || 1))) : 0 };
+  };
+
+  // ---- The ⋯ dialog
+  let optionsOpen = $state(false);
+  function option(fn: () => void) {
+    optionsOpen = false;
+    fn();
+  }
   const balancing = $derived(robot.telemetry?.state === "balancing");
 
   // − and +: a tap is one step; held, they repeat.
@@ -102,13 +120,8 @@
 <Card class="a-set" title="Settings" sub="apply at once">
   {#snippet head()}
     <span class="spacer"></span>
-    <Menu title="More" items={[
-      { label: "Export to file", onclick: () => exportFile(robot.info?.name ?? "robot", robot.info?.fw ?? "", robot.info?.build ?? ""), disabled: !settings.list.length },
-      { label: "Import from file…", onclick: () => fileInput?.click(), disabled: !robot.connected || !settings.list.length },
-      { label: "Slider limits…", onclick: () => (limitsOpen = true), disabled: !settings.list.length, note: limitsMoved ? "Some are changed" : "" },
-      { label: "Revert to saved", onclick: revert, disabled: !robot.connected || !settings.dirty },
-      { label: "Factory defaults", onclick: defaults, danger: true, disabled: !robot.connected },
-    ]} />
+    <button type="button" class="iconbtn" title="More: files, slider limits, defaults" aria-label="More settings options"
+            onclick={() => (optionsOpen = true)}><Icon name="more" /></button>
     <input bind:this={fileInput} type="file" accept=".json,application/json" hidden onchange={importChosen} />
   {/snippet}
 
@@ -120,7 +133,14 @@
     <div class="params">
       {#each rows as p (p.key)}
         {@const v = settings.values[p.key] ?? p.default}
-        <div class="param">
+        {@const fig = figure(p.key, look)}
+        <div class="param" class:hasfig={!!fig}>
+          {#if fig}
+            <button type="button" class="fig" title="{p.name}: {fig.cap}" aria-label="Help: {p.name}"
+                    onclick={() => (helpOpen[p.key] = !helpOpen[p.key])}>
+              <svg viewBox="0 0 120 72" aria-hidden="true">{@html fig.svg}</svg><span class="cap">{fig.cap}</span>
+            </button>
+          {/if}
           <div class="top">
             <label class="name" for="v-{p.key}">{p.name}{#if p.unit}<small>{p.unit}</small>{/if}</label>
             <button type="button" class="info" class:on={helpOpen[p.key]} aria-label="Help: {p.name}"
@@ -132,7 +152,9 @@
                    onkeydown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
           </div>
           {#if helpOpen[p.key]}
-            <div class="help">{p.help} <span class="nowrap">Default {fmtValue(p, p.default)}, slider {fmtValue(p, p.min)} to {fmtValue(p, p.max)}.</span>
+            <div class="help">
+              {#if fig}<div class="bigfig"><svg viewBox="0 0 120 72" aria-hidden="true">{@html fig.svg}</svg><span>{fig.cap}</span></div>{/if}
+              {p.help} <span class="nowrap">Default {fmtValue(p, p.default)}, slider {fmtValue(p, p.min)} to {fmtValue(p, p.max)}.</span>
               {#if Math.abs(v - p.default) > p.step / 2}
                 <button type="button" class="btn sm ghost" disabled={!robot.connected} onclick={() => setValue(p, p.default, true)}>Use the default</button>
               {/if}
@@ -164,6 +186,25 @@
   <button type="button" class="btn primary" title={balancing ? "Pause first: saving stalls the controller for a moment" : ""}
           onclick={() => (balancing ? toast("Pause first: saving stalls the controller for a moment", false) : save())}>Save</button>
 </div>
+
+{#if optionsOpen}
+  <Modal title="Settings" sub="on the robot" done onclose={() => (optionsOpen = false)}>
+    <div class="opts">
+      <div class="opt"><div><b>Save to a file</b><span>Every setting and slider limit, as a .json file on this device.</span></div>
+        <button type="button" class="btn" disabled={!settings.list.length}
+                onclick={() => option(() => exportFile(robot.info?.name ?? "robot", robot.info?.fw ?? "", robot.info?.build ?? ""))}>Export</button></div>
+      <div class="opt"><div><b>Load from a file</b><span>You choose which settings change before anything does.</span></div>
+        <button type="button" class="btn" disabled={!robot.connected || !settings.list.length}
+                onclick={() => option(() => fileInput?.click())}>Import…</button></div>
+      <div class="opt"><div><b>Slider limits</b><span>How far each slider goes.{limitsMoved ? " Some are changed." : ""}</span></div>
+        <button type="button" class="btn" disabled={!settings.list.length} onclick={() => option(() => (limitsOpen = true))}>Change…</button></div>
+      <div class="opt"><div><b>Revert to saved</b><span>{settings.dirty ? "Puts back what the robot has saved." : "Nothing unsaved."}</span></div>
+        <button type="button" class="btn" disabled={!robot.connected || !settings.dirty} onclick={() => option(revert)}>Revert</button></div>
+      <div class="opt"><div><b>Factory defaults</b><span>Every setting and limit back to the firmware's own. Not kept until you save.</span></div>
+        <button type="button" class="btn danger" disabled={!robot.connected} onclick={() => option(defaults)}>Restore…</button></div>
+    </div>
+  </Modal>
+{/if}
 
 {#if plan}
   <Modal title="Import settings" wide onclose={() => (plan = null)}>
@@ -228,6 +269,55 @@
   .param { padding: 10px 0; border-top: 1px solid var(--line); }
   .param:first-child { border-top: 0; padding-top: 0; }
   .top { display: flex; align-items: center; gap: 8px; }
+  /* Upright: the drawing small, beside the name (no extra height, full-width slider) */
+  .param.hasfig { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "fig top" "help help" "ctl ctl";
+    column-gap: 10px; align-items: center; }
+  .hasfig .top { grid-area: top; } .hasfig .help { grid-area: help; } .hasfig .ctl { grid-area: ctl; }
+  .fig { grid-area: fig; padding: 0; border: 0; background: none; cursor: pointer; text-align: left; color: inherit; font: inherit; }
+  .fig svg, .bigfig svg { display: block; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; }
+  .fig svg { width: 58px; height: 35px; }
+  .fig .cap { display: none; }
+  .fig :global(text) { display: none; }
+  .fig :global(.fx) { stroke-width: 4.5; } .fig :global(.dist) { stroke-width: 3.5; }
+  .fig :global(.body) { stroke-width: 2.4; } .fig :global(.wheel) { stroke-width: 3; } .fig :global(.nose) { stroke-width: 3; }
+  .bigfig { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; color: var(--text); }
+  .bigfig svg { width: 124px; height: 72px; flex: none; }
+  /* The drawings' look */
+  svg :global(.gnd) { stroke: var(--line-2); stroke-width: 1; fill: none; }
+  svg :global(.ref) { stroke: var(--muted); stroke-width: .8; stroke-dasharray: 3 3; fill: none; opacity: .7; }
+  svg :global(.body) { fill: var(--surface-2); stroke: var(--muted); stroke-width: 1.2; }
+  svg :global(.wheel) { fill: var(--surface); stroke: var(--text); stroke-width: 1.6; }
+  svg :global(.nose) { stroke: var(--accent); stroke-width: 1.6; }
+  svg :global(.ghost) { opacity: .35; }
+  svg :global(.fx) { stroke: var(--accent); stroke-width: 2.4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  svg :global(.dist) { stroke: var(--c3); stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  svg :global(.zone) { fill: color-mix(in srgb, var(--accent) 22%, transparent); stroke: var(--accent); stroke-width: 1; }
+  svg :global(.bar) { fill: color-mix(in srgb, var(--accent) 30%, transparent); }
+  svg :global(text) { fill: var(--muted); font: 600 9px system-ui, sans-serif; }
+  svg :global(text.v) { fill: var(--accent); }
+  /* On its side and on a PC: full size beside the slider, with its caption */
+  @media (orientation: landscape) {
+    .param.hasfig { grid-template-columns: 124px minmax(0, 1fr); grid-template-areas: "fig top" "fig help" "fig ctl" "fig .";
+      column-gap: 12px; align-items: start; }
+    .fig { cursor: default; }
+    .fig svg { width: 124px; height: 72px; }
+    .fig .cap { display: block; font-size: 11.5px; line-height: 1.3; color: var(--muted); margin-top: 4px; }
+    .fig :global(text) { display: inline; }
+    .fig :global(.fx) { stroke-width: 2.4; } .fig :global(.dist) { stroke-width: 1.8; }
+    .fig :global(.body) { stroke-width: 1.2; } .fig :global(.wheel) { stroke-width: 1.6; } .fig :global(.nose) { stroke-width: 1.6; }
+    .bigfig { display: none; }
+  }
+  /* A phone or handheld on its side: the card is full width, so two columns */
+  @media (orientation: landscape) and (max-height: 600px) and (min-width: 760px) {
+    .params { display: grid; grid-template-columns: 1fr 1fr; column-gap: 22px; }
+    .param:nth-child(2) { border-top: 0; padding-top: 0; }
+  }
+  .opts { display: grid; }
+  .opt { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .opt:first-child { border-top: 0; padding-top: 2px; }
+  .opt > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .opt span { color: var(--muted); font-size: 13px; }
+  .opt .btn { flex: none; min-width: 96px; justify-content: center; }
   .name { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; }
   .name small { color: var(--muted); font-weight: 500; margin-left: 5px; }
   .val {

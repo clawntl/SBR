@@ -115,6 +115,7 @@ Electrical notes:
   - ACAN-ESP32FD at the commit in §1.3.
   - ST [lsm6dsv16x-pid](https://github.com/STMicroelectronics/lsm6dsv16x-pid), vendored into `lib/lsm6dsv16x/` at commit `5e4b2f214590c4d108554517f895b30eb0ca93bb`, with its BSD-3 `LICENSE`.
   - Web page build (user, 2026-12-17; build time only, nothing runs on the robot but the built page): Node.js 26.15.0 LTS (`web/.node-version`), Svelte 5.61.1, Vite 8.4.4, @sveltejs/vite-plugin-svelte 7.3.3, vite-plugin-singlefile 2.3.4; for checks svelte-check 4.8.1 and TypeScript 6.0.3 (svelte-check doesn't accept TypeScript 7.0). Exact versions in `web/package.json`, everything else locked by `web/package-lock.json`. The latest stable releases on 2026-12-17.
+  - Backups (user, 2026-12-17): `tools/deps.py` saves everything above, plus the PlatformIO platform, framework, compiler and tools the build uses, PlatformIO's own Python packages, Node.js, every npm package in the lockfile and full git copies of ACAN-ESP32FD, the ST driver and clawntl/BLDC-Driver, to `Robot SBR Mk2/Backups/dependencies` on the NAS (outside both git projects; `tools/deps.json` says what and where). `backup` after changing a pin, `check` to verify it, `outdated` to see newer versions (and BLDC-Driver changes to the copied code) without changing anything, `test --firmware` to build the page and firmware offline from the backup alone.
 
 ```
 firmware/

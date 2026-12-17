@@ -96,6 +96,46 @@
           "cwd": "${workspaceFolder:repo}"
         },
         "problemMatcher": []
+      },
+      {
+        "label": "Dependencies: back up",
+        "detail": "Saves any new outside code (libraries, toolchain, npm, Node, git repos) to Backups/dependencies on the NAS, then checks it",
+        "type": "shell",
+        "command": "python tools/deps.py backup",
+        "options": {
+          "cwd": "${workspaceFolder:repo}"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "Dependencies: check backup",
+        "detail": "Checks every pinned version is in the backup and every saved file is intact (SHA-256)",
+        "type": "shell",
+        "command": "python tools/deps.py check",
+        "options": {
+          "cwd": "${workspaceFolder:repo}"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "Dependencies: newer versions",
+        "detail": "Lists newer versions online, and BLDC-Driver changes since the copied code; changes nothing",
+        "type": "shell",
+        "command": "python tools/deps.py outdated",
+        "options": {
+          "cwd": "${workspaceFolder:repo}"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "Dependencies: offline build test",
+        "detail": "Builds the page and the firmware and runs the unit tests, offline, only from the backup",
+        "type": "shell",
+        "command": "python tools/deps.py test --firmware",
+        "options": {
+          "cwd": "${workspaceFolder:repo}"
+        },
+        "problemMatcher": []
       }
     ],
     "inputs": [
