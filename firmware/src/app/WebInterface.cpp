@@ -5,6 +5,7 @@
 #include <WiFi.h>
 #include <esp_http_server.h>
 #include <esp_wifi.h>
+#include <lwip/sockets.h>
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,19 +18,19 @@
 #include "app/Ota.h"
 #include "app/Settings.h"
 #include "app/Telemetry.h"
+#include "app/Wireless.h"
 #include "can/CanBus.h"
 #include "can/DriverConfig.h"
 #include "can/MinifocProtocol.h"
 #include "control/ControlTask.h"
 #include "control/SafetyGate.h"
 #include "util/Battery.h"
+#include "util/WifiText.h"
 
 namespace {
 
 constexpr uint32_t kTelemetryMs = 100;
 constexpr uint32_t kTrialMs     = 10000;  // new firmware is kept after running this long with the page up
-constexpr const char *kSsid     = "SBR-Mk2";
-constexpr const char *kPassword = "robotrobot";  // WPA2 needs at least 8 characters
 constexpr float kDeg            = 57.29578f;
 
 httpd_handle_t gServer = nullptr;
@@ -54,11 +55,42 @@ struct Text {
 
 char gBuf[6144];  // HTTP server task only (and `web json`, a debugging aid)
 
+// A string for JSON, escaped (see WifiText::jsonEscape).
+struct Esc {
+    char s[200];
+    explicit Esc(const char *in) { WifiText::jsonEscape(in, s, sizeof(s)); }
+};
+
 void infoJson(Text &t)
 {
-    t.add("{\"type\":\"info\",\"name\":\"%s\",\"hostname\":\"192.168.4.1\",\"suffix\":\"\","
+    Wireless::Status w;
+    Wireless::read(w);
+    t.add("{\"type\":\"info\",\"name\":\"%s\",\"hostname\":\"%s.local\",\"suffix\":\"\","
           "\"apPassword\":\"%s\",\"fw\":\"%s\",\"build\":\"git %s\",\"psram\":true}",
-          kSsid, kPassword, FW_VERSION, FW_GIT_REV);
+          Esc(w.apName).s, w.host, Esc(w.apPass).s, FW_VERSION, FW_GIT_REV);
+}
+
+// Wi-Fi: its own network, the one it joins, the last scan. Never the joined
+// network's password.
+void wifiJson(Text &t)
+{
+    static Wireless::Status w;  // HTTP server task only; 800 bytes
+    Wireless::read(w);
+    static const char *const kSta[] = {"off", "joining", "connecting", "joined"};
+    const uint32_t ip = w.staIp;
+    t.add("{\"type\":\"wifi\",\"ap\":{\"on\":%s,\"name\":\"%s\",\"ip\":\"192.168.4.1\",\"clients\":%u},"
+          "\"keepAp\":%s,\"sta\":{\"state\":\"%s\",\"ssid\":\"%s\",\"ip\":\"%u.%u.%u.%u\",\"rssi\":%d},"
+          "\"host\":\"%s.local\",\"fail\":\"%s\",\"scan\":{\"busy\":%s,\"nets\":[",
+          w.apOn ? "true" : "false", Esc(w.apName).s, w.apClients, w.keepAp ? "true" : "false",
+          kSta[static_cast<int>(w.sta)], Esc(w.staSsid).s, static_cast<unsigned>(ip & 0xFF),
+          static_cast<unsigned>((ip >> 8) & 0xFF), static_cast<unsigned>((ip >> 16) & 0xFF),
+          static_cast<unsigned>(ip >> 24), w.rssi, w.host, Esc(w.fail).s, w.scanning ? "true" : "false");
+    for (int i = 0; i < w.netCount; ++i) {
+        const Wireless::Net &n = w.nets[i];
+        t.add("%s{\"ssid\":\"%s\",\"rssi\":%d,\"ch\":%u,\"secure\":%s}", i ? "," : "", Esc(n.ssid).s, n.rssi,
+              n.channel, n.secure ? "true" : "false");
+    }
+    t.add("]}}");
 }
 
 void schemaJson(Text &t)
@@ -246,6 +278,7 @@ void greetNew(const ControlTask::Snapshot &s)
         { Text t(gBuf, sizeof(gBuf)); schemaJson(t); sendTo(fd, t); }
         { Text t(gBuf, sizeof(gBuf)); settingsJson(t, s); sendTo(fd, t); }
         { Text t(gBuf, sizeof(gBuf)); gyroJson(t, s); sendTo(fd, t); }
+        { Text t(gBuf, sizeof(gBuf)); wifiJson(t); sendTo(fd, t); }
         httpd_sess_set_ctx(gServer, fd, &greeted, [](void *) {});
     }
 }
@@ -398,6 +431,25 @@ void broadcast(void *)
     }
     greetNew(s);
     followGyroZero(s);
+    static uint32_t wifiSent = 0;
+    if (const uint32_t v = Wireless::version(); v != wifiSent) {
+        wifiSent = v;
+        // Info again only if its own network's name or password changed.
+        static char named[100] = "";
+        static Wireless::Status w;
+        Wireless::read(w);
+        char now[100];
+        snprintf(now, sizeof(now), "%s\n%s", w.apName, w.apPass);
+        if (strcmp(now, named) != 0) {
+            strcpy(named, now);
+            Text t(gBuf, sizeof(gBuf));
+            infoJson(t);
+            sendAll(t);
+        }
+        Text t(gBuf, sizeof(gBuf));
+        wifiJson(t);
+        sendAll(t);
+    }
     static uint8_t beat = 0;
     if (++beat >= 3) {
         beat = 0;
@@ -416,10 +468,43 @@ void broadcast(void *)
     sendAll(t);
 }
 
+// Wi-Fi changes: only with the motors off (a scan or a join takes the radio
+// off its channel; the settings go to flash). Without an IMU nothing drives.
+void wifiCommand(const char *msg, const char *cmd)
+{
+    if (const char *on = motorsOn(); on != nullptr && on != kNoImu) {
+        notice(on, false);
+        return;
+    }
+    char a[100], b[100];
+    const char *why = "Not understood";
+    if (isString(cmd, "wifiScan")) {
+        why = Wireless::scan();
+    } else if (isString(cmd, "wifiJoin")) {
+        if (WifiText::jsonString(msg, "ssid", a, sizeof(a))) {
+            if (!WifiText::jsonString(msg, "pass", b, sizeof(b))) b[0] = '\0';
+            why = Wireless::join(a, b);
+        }
+    } else if (isString(cmd, "wifiForget")) {
+        why = Wireless::forget();
+    } else if (isString(cmd, "wifiAp")) {
+        if (WifiText::jsonString(msg, "name", a, sizeof(a))) {
+            if (!WifiText::jsonString(msg, "pass", b, sizeof(b))) b[0] = '\0';
+            why = Wireless::setAp(a, b);
+        }
+    } else if (isString(cmd, "wifiKeepAp")) {
+        const char *v = valueOf(msg, "on");
+        if (v) why = Wireless::setKeepAp(strncmp(v, "true", 4) == 0);
+    }
+    if (why != nullptr) notice(why, false);
+}
+
 void handleMessage(const char *msg)
 {
     const char *cmd = valueOf(msg, "cmd");
-    if (isString(cmd, "set")) {
+    if (cmd && strncmp(cmd, "\"wifi", 5) == 0) {
+        wifiCommand(msg, cmd);
+    } else if (isString(cmd, "set")) {
         const char *key = valueOf(msg, "key"), *val = valueOf(msg, "value");
         for (int i = 0; key && val && i < P_COUNT; ++i) {
             if (!isString(key, kBalanceParams[i].key)) continue;
@@ -500,7 +585,7 @@ void handleBinary(const uint8_t *d, size_t len)
 esp_err_t wsHandler(httpd_req_t *req)
 {
     if (req->method == HTTP_GET) return ESP_OK;  // handshake; broadcast() greets new clients
-    uint8_t buf[200];
+    uint8_t buf[512];  // a join: two escaped strings
     httpd_ws_frame_t f = {};
     f.type             = HTTPD_WS_TYPE_TEXT;
     esp_err_t err      = httpd_ws_recv_frame(req, &f, 0);
@@ -628,35 +713,34 @@ esp_err_t firmwareHandler(httpd_req_t *req)
     return ESP_OK;
 }
 
+// Asked on its own network (192.168.4.x)? Then a sign-in check from a phone,
+// sent on to the page by address. On a joined network: the page, here.
+bool onOwnNetwork(httpd_req_t *req)
+{
+    sockaddr_storage a = {};
+    socklen_t n        = sizeof(a);
+    if (getsockname(httpd_req_to_sockfd(req), reinterpret_cast<sockaddr *>(&a), &n) != 0) return true;
+    uint32_t ip = 0;
+    if (a.ss_family == AF_INET) {
+        ip = reinterpret_cast<sockaddr_in *>(&a)->sin_addr.s_addr;
+    } else if (a.ss_family == AF_INET6) {  // an IPv4 client on a dual stack socket: ::ffff:a.b.c.d
+        const auto *v6 = reinterpret_cast<sockaddr_in6 *>(&a);
+        memcpy(&ip, &v6->sin6_addr.s6_addr[12], 4);
+    }
+    return (ip & 0x00FFFFFF) == (192u | (168u << 8) | (4u << 16));  // network order
+}
+
 esp_err_t redirectHandler(httpd_req_t *req, httpd_err_code_t)
 {
     httpd_resp_set_status(req, "302 Found");
-    httpd_resp_set_hdr(req, "Location", "http://192.168.4.1/");
+    httpd_resp_set_hdr(req, "Location", onOwnNetwork(req) ? "http://192.168.4.1/" : "/");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
     return httpd_resp_send(req, nullptr, 0);
 }
 
-// WiFi 6 (802.11ax) as well as b/g/n; ax needs 20 MHz channels. Older phones
-// still connect with WiFi 4.
-constexpr uint8_t kProtocols = WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G | WIFI_PROTOCOL_11N | WIFI_PROTOCOL_11AX;
-
-void enableWifi6()
-{
-    esp_wifi_set_bandwidth(WIFI_IF_AP, WIFI_BW20);
-    const esp_err_t err = esp_wifi_set_protocol(WIFI_IF_AP, kProtocols);
-    if (err != ESP_OK) Serial.printf("WEB: WiFi 6 not available (%s)\n", esp_err_to_name(err));
-}
-
 void webTask(void *)
 {
-    WiFi.persistent(false);
-    WiFi.mode(WIFI_AP);
-    enableWifi6();
-    if (!WiFi.softAP(kSsid, kPassword)) {
-        Serial.println("WEB: access point FAILED");
-        vTaskDelete(nullptr);
-    }
-    enableWifi6();  // again: starting the network may reset it
+    if (!Wireless::start()) Serial.println("WEB: own network FAILED (a joined network may still work)");
 
     httpd_config_t c   = HTTPD_DEFAULT_CONFIG();
     c.core_id          = 0;
@@ -699,7 +783,7 @@ void webTask(void *)
     ota.handler     = firmwareHandler;
     httpd_register_uri_handler(gServer, &ota);
     httpd_register_err_handler(gServer, HTTPD_404_NOT_FOUND, redirectHandler);
-    if (!gDns.start(53, "*", WiFi.softAPIP())) Serial.println("WEB: DNS FAILED (no sign-in prompt)");
+    if (!gDns.start(53, "*", IPAddress(192, 168, 4, 1))) Serial.println("WEB: DNS FAILED (no sign-in prompt)");
     WebInterface::print(false);
 
     // After an update: keep the new firmware once it has shown that it runs and
@@ -710,6 +794,7 @@ void webTask(void *)
 
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(kTelemetryMs));
+        Wireless::poll();
         if (trial && millis() - startMs > kTrialMs) {
             ControlTask::Snapshot s;
             // Writes flash: not while balancing. Without an IMU there is no snapshot.
@@ -734,11 +819,7 @@ void WebInterface::start()
 
 void WebInterface::print(bool json)
 {
-    uint8_t proto = 0;
-    esp_wifi_get_protocol(WIFI_IF_AP, &proto);
-    Serial.printf("WEB: WiFi %d \"%s\", password %s, http://%s/ (%d connected)\n",
-                  proto & WIFI_PROTOCOL_11AX ? 6 : 4, kSsid, kPassword,
-                  WiFi.softAPIP().toString().c_str(), WiFi.softAPgetStationNum());
+    Wireless::print();
     ControlTask::Snapshot s;
     if (!json || !ControlTask::read(s)) return;
     static char buf[6144];

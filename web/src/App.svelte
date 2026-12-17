@@ -1,134 +1,184 @@
+<!-- The page: app bar (connection, tabs, state, battery, Pause), the tab, and
+     on a phone held upright a tab bar at the bottom. -->
 <script lang="ts">
-  import { robot } from "./lib/robot.svelte";
-  import { ask } from "./lib/ask.svelte";
-  import { toast } from "./lib/log.svelte";
-  import { copyText } from "./lib/format";
+  import { robot, send, setPaused } from "./lib/robot.svelte";
+  import { log } from "./lib/log.svelte";
+  import { STATE_SHORT, STATE_CLASS, STATE_TEXT, batteryClass, batterySource, motorsGaveUp } from "./lib/format";
+  import Icons from "./lib/ui/Icons.svelte";
+  import Icon from "./lib/ui/Icon.svelte";
   import Toast from "./lib/ui/Toast.svelte";
   import Ask from "./lib/ui/Ask.svelte";
-  import Control from "./tabs/Control.svelte";
+  import Drive from "./tabs/Drive.svelte";
+  import Tune from "./tabs/Tune.svelte";
+  import Drivers from "./tabs/Drivers.svelte";
+  import Updates from "./tabs/Updates.svelte";
+  import Log from "./tabs/Log.svelte";
+  import Info from "./tabs/Info.svelte";
+  import Settings from "./tabs/Settings.svelte";
 
   const TABS = [
-    { id: "tune", label: "Tune" },
-    { id: "control", label: "Control" },
-    { id: "drivers", label: "Drivers" },
-    { id: "log", label: "Log" },
-    { id: "info", label: "Info" },
+    { id: "drive", label: "Drive" }, { id: "tune", label: "Tune" }, { id: "drivers", label: "Drivers" },
+    { id: "updates", label: "Updates" }, { id: "log", label: "Log" }, { id: "info", label: "Info" },
+    { id: "settings", label: "Settings" },
   ] as const;
   type TabId = (typeof TABS)[number]["id"];
 
   const isTab = (s: string): s is TabId => TABS.some((t) => t.id === s);
-  const fromHash = (): TabId => { const h = location.hash.slice(1); return isTab(h) ? h : "tune"; };
+  const fromHash = (): TabId => {
+    const h = location.hash.slice(1);
+    return h === "control" ? "drive" : isTab(h) ? h : "drive";  // #control: the old page's name
+  };
   let tab = $state<TabId>(fromHash());
 
+  // No element has a tab's name as its id: the browser would scroll to it.
   $effect(() => {
-    document.body.classList.toggle("driving", tab === "control");
+    document.body.classList.toggle("on-drive", tab === "drive");
     try { history.replaceState(null, "", "#" + tab); } catch { /* sign-in window */ }
   });
+  function go(id: TabId) {
+    tab = id;
+    window.scrollTo(0, 0);
+  }
+
+  const t = $derived(robot.telemetry);
+  const gaveUp = $derived(motorsGaveUp(t));
+  const st = $derived(!robot.connected ? "offline" : t?.state ?? "");
+  const stateText = $derived(st === "offline" ? "Offline" : STATE_SHORT[st] ?? (st || "..."));
+  const stateClass = $derived(st === "offline" ? "bad" : STATE_CLASS[st] ?? "");
+
+  function pill() {
+    if (gaveUp) { send({ cmd: "motorRetry" }); log("Start motors"); }
+    else setPaused(!(t?.paused ?? true));
+  }
 
   // Full screen hides the browser's bars, which take a third of a phone on its side.
   const canFull = !!document.documentElement.requestFullscreen;
+  let full = $state(false);
   function toggleFull() {
     (document.fullscreenElement ? document.exitFullscreen()
       : document.documentElement.requestFullscreen({ navigationUI: "hide" })).catch(() => {});
   }
-
-  // Android's sign-in window (captive portal) opens every link inside itself,
-  // has no gamepads and no full screen, so it has to be left by hand.
-  const ua = navigator.userAgent;
-  const onAndroid = /Android/.test(ua);
-  const inSignIn = onAndroid ? /; wv\)/.test(ua) : /iPhone|iPad|Macintosh/.test(ua) && !/Safari/.test(ua);
-  const pageUrl = `${location.protocol}//${location.host}${location.pathname}`;
-  async function openBrowser(e: MouseEvent) {
-    if (!onAndroid) return;
-    e.preventDefault();
-    const yes = await ask("To leave the sign-in window:\n\n1. Tap \u22ee at the top right of the window.\n" +
-      "2. Tap \u201cUse this network as is\u201d.\n3. Open Chrome and go to " + location.host + location.pathname +
-      "\n\nAdd it to the home screen from Chrome's menu to skip this next time. If Chrome can't find it, " +
-      "switch mobile data off.", "Copy address");
-    if (yes) {
-      const ok = await copyText(pageUrl);
-      toast(ok ? "Address copied - paste it into Chrome" : `Couldn't copy: type ${location.host}`, ok);
-    }
-  }
 </script>
 
 <svelte:window onhashchange={() => (tab = fromHash())} />
+<svelte:document onfullscreenchange={() => (full = !!document.fullscreenElement)} />
 
-<header class="top">
-  <div class="titlebar">
-    <h1>Self-balancing Robot<span class="name">{robot.info?.name ?? ""}</span></h1>
-    <div class="status">
-      <span class="dot" class:connected={robot.connected}></span>
-      <span>{robot.status}</span>
-      {#if onAndroid || inSignIn}
-        <a href={pageUrl} target="_blank" rel="noopener" onclick={openBrowser}
-           title="The sign-in window has no gamepads or full screen: open the page in a normal browser">
-          {onAndroid ? "Open in Chrome" : "Open in browser"} ↗</a>
-      {/if}
-    </div>
+<Icons />
+
+<header class="appbar">
+  <div class="brand" title={robot.connected ? "Connected" : "Not connected: retrying"}>
+    <span class="conn" class:on={robot.connected}></span><span class="name">{robot.info?.name ?? "SBR"}</span>
   </div>
-  <div class="tabs" role="tablist">
-    {#each TABS as t (t.id)}
-      <button type="button" class="tab" class:active={tab === t.id} role="tab" aria-selected={tab === t.id}
-              onclick={() => (tab = t.id)}>{t.label}</button>
+  <nav class="tabs" aria-label="Tabs">
+    {#each TABS as x (x.id)}
+      <button type="button" class="tab" class:on={tab === x.id} aria-current={tab === x.id ? "page" : undefined}
+              title={x.label} onclick={() => go(x.id)}><Icon name={x.id} /><span>{x.label}</span></button>
     {/each}
-    {#if canFull}
-      <button type="button" class="small full" title="Full screen" onclick={toggleFull}>&#x26F6;</button>
-    {/if}
-  </div>
+  </nav>
+  <span class="spacer"></span>
+  <span class="chip {stateClass}" title={STATE_TEXT[st] ?? ""}><span class="dot"></span>{stateText}</span>
+  {#if t?.battKnown}
+    <span class="chip batt {batteryClass(t)}" title={batterySource(t)}><Icon name={t.battType === 3 ? "plug" : "batt"} /><span class="bt">{#if t.battPct >= 0}<b>{t.battPct}%</b><span class="sep">·</span>{/if}<span class="volts">{t.batt.toFixed(1)} V</span></span></span>
+  {/if}
+  {#if canFull}
+    <button type="button" class="iconbtn fullbtn" class:on={full} title="Full screen" aria-label="Full screen" onclick={toggleFull}><Icon name="full" /></button>
+  {/if}
+  <button type="button" class="pill" class:resume={gaveUp || (t?.paused ?? true)} disabled={!robot.connected || !t} onclick={pill}
+          title={gaveUp ? "Start motors" : t?.paused ?? true ? "Resume" : "Pause"}>
+    <Icon name={gaveUp ? "power" : t?.paused ?? true ? "play" : "pause"} />
+    <span>{gaveUp ? "Start motors" : t?.paused ?? true ? "Resume" : "Pause"}</span>
+  </button>
 </header>
 
 <main>
-  {#if tab === "control"}
-    <Control />
-  {:else}
-    <section class="panel">
-      <h2>{TABS.find((t) => t.id === tab)?.label}</h2>
-      <p class="muted">This tab hasn't been moved to the new page yet: use the
-        <a href="/old#{tab}">old page</a>.</p>
-    </section>
-  {/if}
+  {#if tab === "drive"}<Drive />
+  {:else if tab === "tune"}<Tune />
+  {:else if tab === "drivers"}<Drivers />
+  {:else if tab === "updates"}<Updates />
+  {:else if tab === "log"}<Log />
+  {:else if tab === "settings"}<Settings />
+  {:else}<Info />{/if}
 </main>
+
+<nav class="bottomnav" aria-label="Tabs">
+  {#each TABS as x (x.id)}
+    <button type="button" class:on={tab === x.id} aria-current={tab === x.id ? "page" : undefined} onclick={() => go(x.id)}>
+      <Icon name={x.id} />{x.label}</button>
+  {/each}
+</nav>
 
 <Toast />
 <Ask />
 
 <style>
-  h1 { font-size: 1.3rem; margin: 0; }
-  h1 .name { font-size: 0.85rem; font-weight: 500; color: var(--muted); margin-left: 6px; }
-  header.top {
-    position: sticky; top: 0; z-index: 5; background: var(--bg);
-    padding: 14px 0 0; margin-bottom: 16px; border-bottom: 1px solid var(--border);
+  .appbar {
+    position: sticky; top: 0; z-index: 10; height: var(--bar); display: flex; align-items: center; gap: 10px;
+    padding: 0 max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left));
+    background: var(--glass); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line);
   }
-  .titlebar { display: flex; align-items: center; justify-content: space-between; gap: 8px 20px; flex-wrap: wrap; }
-  .status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.9rem; color: var(--muted); }
-  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); flex: none; }
-  .dot.connected { background: var(--ok); }
-  .tabs { display: flex; gap: 4px; margin-top: 10px; overflow-x: auto; }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; white-space: nowrap; min-width: 0; }
+  .name { overflow: hidden; text-overflow: ellipsis; }
+  .batt b { font-weight: inherit; }
+  .bt .sep { margin: 0 .35em; }
+  .conn { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); flex: none; }
+  .conn.on { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-ring); }
+  .tabs { display: flex; gap: 2px; margin-left: 8px; }
   .tab {
-    flex: none; background: none; border: none; border-bottom: 2px solid transparent; border-radius: 0;
-    color: var(--muted); padding: 8px 14px; font-size: 0.92rem;
+    display: flex; align-items: center; gap: 7px; padding: 8px 12px; border: 0; border-radius: var(--r-sm);
+    background: none; color: var(--muted); cursor: pointer; font-weight: 600; font-size: 14px;
   }
-  .tab:hover { color: var(--text); }
-  .tab.active { color: var(--text); border-bottom-color: var(--accent); }
-  .full { margin-left: auto; flex: none; align-self: center; font-size: 1.05rem; line-height: 1; padding: 6px 10px; }
-  p { margin: 0; line-height: 1.45; }
-
-  /* Phone upright (Pixel 6: 412 px) */
-  @media (max-width: 520px) and (orientation: portrait) {
-    header.top { padding-top: 8px; margin-bottom: 10px; }
-    h1 { font-size: 1.05rem; }
-    h1 .name { display: none; }
-    .tabs { margin-top: 4px; }
-    .tab { padding: 10px 12px; }
+  .tab:hover { color: var(--text); background: var(--surface); }
+  .tab.on { color: var(--text); background: var(--surface-2); }
+  .tab.on :global(svg) { color: var(--accent); }
+  .pill {
+    height: 36px; padding: 0 16px; border-radius: 99px; border: 0; font-weight: 700; cursor: pointer; flex: none;
+    background: var(--bad); color: var(--on-bad); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  }
+  .pill.resume { background: var(--accent); color: var(--on-accent); }
+  .pill:disabled { opacity: .45; cursor: default; }
+  :global(body.on-drive) .pill { display: none; }  /* Drive has its own big one */
+  .bottomnav { display: none; }
+  main {
+    padding: 16px max(16px, env(safe-area-inset-right)) calc(24px + var(--nav)) max(16px, env(safe-area-inset-left));
+    max-width: 2000px; margin: 0 auto;
   }
 
-  /* Held sideways: tabs and status on one line */
+  /* Narrow PC window: icons only */
+  @media (max-width: 1100px) and (min-width: 701px) {
+    .tab span { display: none; }
+    .tab.on span { display: inline; }
+  }
+  /* Phone upright: tabs at the bottom */
+  @media (orientation: portrait) and (max-width: 700px) {
+    .tabs { display: none; }
+    .appbar { gap: 8px; }
+    .pill { width: 44px; padding: 0; justify-content: center; }  /* icon only: room for the name */
+    .pill span { display: none; }
+    /* Battery: % over volts, so both fit */
+    .batt { padding: 2px 9px; height: auto; min-height: 34px; flex: none; }
+    .bt { display: flex; flex-direction: column; line-height: 1.1; }
+    .bt .sep { display: none; }
+    .bt b + .sep + .volts { font-size: 10.5px; color: var(--muted); font-weight: 600; }
+    .bottomnav {
+      display: grid; grid-template-columns: repeat(7, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+      height: calc(var(--nav) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
+      background: var(--glass); border-top: 1px solid var(--line); backdrop-filter: blur(8px);
+    }
+    .bottomnav button {
+      border: 0; background: none; color: var(--muted); display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 3px; font-size: 11px; font-weight: 600; cursor: pointer; min-width: 0;
+    }
+    .bottomnav button.on { color: var(--text); }
+    .bottomnav button.on :global(svg) { color: var(--accent); }
+    .bottomnav :global(svg.i) { width: 22px; height: 22px; }
+    main { padding: 10px 10px calc(16px + var(--nav)); }
+  }
+  /* On its side: one line, only the open tab named */
   @media (orientation: landscape) and (max-height: 600px) {
-    header.top { display: flex; align-items: center; gap: 12px; padding: 4px 0 0; margin-bottom: 8px; }
-    h1 { display: none; }
-    .titlebar { flex: none; order: 2; }
-    .tabs { margin: 0; flex: 1; min-width: 0; }
-    .tab { padding: 9px 12px; }
+    .name { display: none; }
+    .tab span { display: none; }
+    .tab.on span { display: inline; }
+    .tab { padding: 7px 10px; }
+    main { padding: 8px max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left)); }
   }
 </style>

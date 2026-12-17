@@ -2342,6 +2342,7 @@ function signalBars(rssi) {
 
 let lastWifiJson = "";
 function renderWifi(m, force = false) {
+  if (!m || !m.status) return;  // the new page's wifi message (Settings tab there); this tab isn't wired
   const json = JSON.stringify(m);
   if (json === lastWifiJson && !force) return;
   lastWifiJson = json;
@@ -3078,7 +3079,7 @@ $("otaBtn").onclick = async () => {
   const bytes = new Uint8Array(await file.arrayBuffer()), h = new DataView(bytes.buffer);
   const isApp = bytes.length > 65536 && bytes[0] === 0xE9 && h.getUint16(12, true) === 0x20 && h.getUint32(32, true) === 0xABCD5432;
   if (!isApp) { toast("Not an app image: use firmware.bin, not firmware.factory.bin", false); return; }
-  const found = new TextDecoder("latin1").decode(bytes).match(/@SBR-MK2-FW:([0-9.]+)@/);
+  const found = new TextDecoder("latin1").decode(bytes).match(/@SBR-FW:([0-9.]+)@/);
   if (!found) { toast("Not firmware for this robot", false); return; }
   if (!await ask(`Update this robot from ${fwVersion} to ${found[1]}? It restarts. Lay it down and keep the power on.`, "Update")) return;
   if (balancingNow) { toast("Pause first", false); return; }

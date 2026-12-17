@@ -13,6 +13,28 @@ import { join } from "node:path";
 import { acceptWebSocket } from "./ws.mjs";
 
 const r2 = (x, n = 2) => Number(x.toFixed(n));
+// Networks the simulated robot can see (and their passwords, to join them).
+const SIM_NETS = [
+  { ssid: "HomeNet", rssi: -52, ch: 6, secure: true, pass: "homepassword" },
+  { ssid: "Workshop", rssi: -67, ch: 11, secure: true, pass: "workshop1" },
+  { ssid: "Café guest", rssi: -79, ch: 1, secure: false, pass: "" },
+  { ssid: 'Odd "name" \\ here', rssi: -86, ch: 3, secure: true, pass: "12345678" },
+];
+// As WifiText::hostName: "SBR-1A2B" -> "sbr-1a2b".
+const hostName = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "sbr";
+const WHEEL_R = 0.029;  // kWheelRadiusM, firmware/include/Config.h
+
+function readVersion(repo) {
+  try {
+    return /FW_VERSION\s+"([^"]+)"/.exec(readFileSync(join(repo, "firmware", "include", "Config.h"), "utf8"))?.[1] ?? "0.0.0";
+  } catch { return "0.0.0"; }
+}
+
+// MiniFOC parameter numbers (BLDC-Driver docs/can-protocol.md) and the fields
+// the drivers message shows them in.
+const PARAM_FIELD = { 0x20: "p", 0x21: "i", 0x22: "tf", 0x23: "cog", 0x24: "cells", 0x25: "batt", 0x26: "pp", 0x27: "r", 0x28: "l", 0x29: "kv", 0x2A: "lim" };
+const KEPT = ["node", "cfg", ...Object.values(PARAM_FIELD)];  // what a save keeps
+const SAVE = 0x24, REVERT = 0x25, REBOOT = 0x26, CAL = 0x23, COG = 0x29, MID = 0x2A, BL_START = 0x55;
 
 function readSchema(repo) {
   const path = repo && join(repo, "firmware", "src", "control", "BalanceParams.h");
@@ -38,6 +60,7 @@ function driver(node) {
     cog_: [0, 0, 1, 12, 9, 0, 0, 0], mid: [0, 0], op: [0, 0, 0],
   };
 }
+const OFFLINE = (node) => ({ ...driver(node), link: "Offline", v: null, a: null, cfg: null, fw: "", sn: "" });
 
 class Robot {
   constructor(repo) {
@@ -55,7 +78,13 @@ class Robot {
     this.gyro = { busy: false, off: [0.1, -0.2, 0.25], noise: 0.05, saved: [0.1, -0.2, 0.25], until: 0 };
     this.cap = { state: "idle", n: 0, max: 0, rows: [], startedAt: 0, seconds: 0, onBalance: false };
     this.tm = { cycMax: 0, latMax: 0, gapMax: 0, longGaps: 0, cycles: 0 };
-    this.drivers = [driver(1), driver(2)];
+    this.fw = readVersion(repo);
+    this.down = 0;                  // restarting after a firmware upload until then
+    this.boards = [driver(1), driver(2)];
+    for (const b of this.boards) { b.kept = Object.fromEntries(KEPT.map((k) => [k, b[k]])); }
+    this.test = { l: 0, r: 0, until: 0 };
+    this.upd = { node: 0, busy: false, ok: false, pct: 0, text: "" };
+    this.wifiReset();
     this.clients = new Set();
     this.frames = 0;  // joystick frames received (for the page tests)
     this.settingsChanged = false;
@@ -87,7 +116,7 @@ class Robot {
     const dv = Math.max(-accel * dt, Math.min(accel * dt, vWant - this.v));
     this.acc = dt > 0 ? dv / dt : 0;
     this.v = active ? this.v + dv : 0;
-    this.phi += (this.v / 0.035) * dt;
+    this.phi += (this.v / WHEEL_R) * dt;
     this.yawRate = active ? jx * turnMax : 0;
     this.heading = ((this.heading + this.yawRate * dt + 540) % 360) - 180;
     const noise = (Math.random() - 0.5) * (active ? 0.6 : 0.1);
@@ -107,8 +136,83 @@ class Robot {
   gyroMsg() { const { busy, off, noise, saved } = this.gyro; return { busy, off, noise, saved }; }
 
   info() {
-    return { type: "info", name: "SBR-Mk2", hostname: "192.168.4.1", suffix: "", apPassword: "robotrobot",
-      fw: "sim", build: "simulated robot", psram: true };
+    const w = this.wifi;
+    return { type: "info", name: w.apName, hostname: `${hostName(w.apName)}.local`, suffix: "", apPassword: w.apPass,
+      fw: this.fw, build: "simulated robot", psram: true };
+  }
+
+  // ---- Wi-Fi, as firmware/src/app/Wireless.cpp
+  wifiReset() {
+    this.wifi = { apName: "SBR-1A2B", apPass: "robotrobot", keepAp: true, ssid: "", pass: "", state: "off",
+      trying: null, fail: "", scan: { busy: false, nets: [] } };
+  }
+  wifiMsg() {
+    const w = this.wifi, joined = w.state === "joined";
+    const apOn = !w.ssid || w.keepAp || !joined;
+    return { type: "wifi", ap: { on: apOn, name: w.apName, ip: "192.168.4.1", clients: apOn ? this.clients.size : 0 },
+      keepAp: w.keepAp, sta: { state: w.state, ssid: w.trying ? w.trying.ssid : w.ssid, ip: joined ? "192.168.1.47" : "0.0.0.0",
+        rssi: joined ? (SIM_NETS.find((n) => n.ssid === w.ssid)?.rssi ?? -60) : 0 },
+      host: `${hostName(w.apName)}.local`, fail: w.fail, scan: structuredClone(w.scan) };
+  }
+  sendWifi() { this.sendAll(this.wifiMsg()); }
+  wifiCommand(m) {
+    const why = this.state === "balancing" ? "Pause first" : (this.motorsOn(), null);
+    if (why) { this.notice(why, false); return; }
+    const w = this.wifi;
+    const printable = (s) => /^[\x20-\x7e]*$/.test(s);
+    switch (m.cmd) {
+      case "wifiScan":
+        if (w.scan.busy) return;
+        w.fail = ""; w.scan.busy = true; this.sendWifi();
+        setTimeout(() => {
+          w.scan = { busy: false, nets: SIM_NETS.map(({ ssid, rssi, ch, secure }) => ({ ssid, rssi, ch, secure })) };
+          this.sendWifi();
+        }, 1500);
+        return;
+      case "wifiJoin": {
+        const ssid = typeof m.ssid === "string" ? m.ssid : "", pass = typeof m.pass === "string" ? m.pass : "";
+        if (!ssid || Buffer.byteLength(ssid) > 32) return this.notice("Network name: 1 to 32 characters", false);
+        if (pass && !(pass.length >= 8 && pass.length <= 63 && printable(pass)) && !/^[0-9a-f]{64}$/i.test(pass)) {
+          return this.notice("Password: 8 to 63 characters (or none)", false);
+        }
+        w.fail = ""; w.trying = { ssid, pass }; w.state = "joining"; this.sendWifi();
+        setTimeout(() => {
+          const net = SIM_NETS.find((n) => n.ssid === ssid);
+          if (net && net.pass === pass) {
+            w.ssid = ssid; w.pass = pass; w.state = "joined";
+          } else {
+            w.fail = `Couldn't join: ${net ? "wrong password?" : "not found (it only sees 2.4 GHz)"}`;
+            w.state = w.ssid ? "joined" : "off";  // back to the saved one
+          }
+          w.trying = null;
+          this.sendWifi();
+        }, 2000);
+        return;
+      }
+      case "wifiForget":
+        w.ssid = ""; w.pass = ""; w.state = "off"; w.fail = "";
+        this.sendWifi();
+        return;
+      case "wifiAp": {
+        const name = typeof m.name === "string" ? m.name : "", pass = typeof m.pass === "string" ? m.pass : "";
+        if (!(name.length >= 1 && name.length <= 32 && printable(name) && name.trim() === name)) {
+          return this.notice("Name: 1 to 32 letters, digits or signs", false);
+        }
+        if (pass && !(pass.length >= 8 && pass.length <= 63 && printable(pass))) {
+          return this.notice("Password: 8 to 63 letters, digits or signs", false);
+        }
+        w.apName = name;
+        if (pass) w.apPass = pass;
+        this.sendAll(this.info());
+        this.sendWifi();
+        return;
+      }
+      case "wifiKeepAp":
+        if (m.on === false && w.state !== "joined") return this.notice("Join a network first", false);
+        w.keepAp = m.on !== false;
+        this.sendWifi();
+        return;
+    }
   }
 
   settings() {
@@ -121,11 +225,13 @@ class Robot {
     const active = this.state === "balancing";
     const held = Date.now() < this.drive.until;
     const sp = this.get("trim");
-    const w = this.v / 0.035;
+    const w = this.v / WHEEL_R;
     const iq = active ? r2(this.acc * 0.3 + (Math.random() - 0.5) * 0.04, 3) : 0;
     const turn = active ? r2(this.yawRate * 0.0005, 3) : 0;
     const pct = Math.round(Math.max(0, Math.min(100, (this.batt / 3 - 3.3) / (4.15 - 3.3) * 100)));
-    const drv = this.drivers.map((d, i) => ({ link: "RUN", flags: d.flags, tries: 0, iq: r2(iq + (i ? turn : -turn), 3), id: 0 }));
+    const tq = Date.now() < this.test.until ? [this.test.l, this.test.r] : [0, 0];
+    const drv = this.drivers.map((d, i) => ({ link: { Running: "RUN", Idle: "IDLE", Fault: "FAULT" }[d.link] ?? "OFFLINE",
+      flags: d.flags, tries: 0, iq: r2(iq + (i ? turn : -turn) + tq[i], 3), id: 0 }));
     return {
       type: "telemetry", t, state: this.state, paused: this.state !== "balancing" && this.state !== "waiting",
       tilt: r2(this.tilt), rate: r2((Math.random() - 0.5) * (active ? 4 : 0.4)), sp: r2(sp), dev: r2(this.tilt - sp),
@@ -147,8 +253,105 @@ class Robot {
   }
 
   driversMsg() {
-    for (const d of this.drivers) { d.v = r2(this.batt); d.w = r2(this.v / 0.035); }
-    return { type: "drivers", drv: this.drivers, heard: 2, upd: { node: 0, busy: false, ok: false, pct: 0, text: "" } };
+    const tq = Date.now() < this.test.until ? [this.test.l, this.test.r] : [0, 0];
+    this.drivers.forEach((d, i) => {
+      if (d.link === "Offline") return;
+      d.v = r2(this.batt); d.w = r2(this.v / WHEEL_R + tq[i] * 40); d.iq = r2(tq[i], 3);
+    });
+    const heard = this.boards.reduce((h, b) => (b.link === "Offline" ? h : h | (1 << b.node)), 0);
+    return { type: "drivers", drv: this.drivers.map(({ kept, newNode, ...d }) => d), heard, upd: { ...this.upd } };
+  }
+
+  // The robot's left and right: the boards with node IDs 1 and 2.
+  get drivers() { return [1, 2].map((n) => this.boards.find((b) => b.node === n) ?? OFFLINE(n)); }
+
+  // A board restarts: gone for a moment, then back with what it saved.
+  reboot(b, ms = 1200) {
+    b.link = "Offline";
+    setTimeout(() => { Object.assign(b, b.kept); b.cfg &= ~8; b.link = "Idle"; b.mid = [0, 0]; b.op = [b.op[0], 0, 0]; }, ms).unref();
+  }
+
+  // A command to one board, with its answer in op[] (sequence, what, status) like the real board's.
+  boardCommand(m) {
+    const b = this.boards.find((x) => x.node === m.node && x.link !== "Offline");
+    if (!b) return;
+    const answer = (what, status = 0) => setTimeout(() => { b.op = [(b.op[0] + 1) & 0xff, what, status]; }, 120).unref();
+    if (m.op === "set") {
+      if (m.param === 1) { b.newNode = m.value; return answer(1); }
+      if (m.param === 2) { b.cfg = (m.value ? b.cfg | 1 : b.cfg & ~1) | 8; return answer(2); }
+      const f = PARAM_FIELD[m.param];
+      if (!f) return answer(m.param, 1);
+      b[f] = m.value; b.cfg |= 8;
+      return answer(m.param);
+    }
+    switch (m.c) {
+      case SAVE:
+        answer(SAVE);
+        if (b.newNode) { b.cfg &= ~8; b.node = b.newNode; delete b.newNode; }
+        b.kept = Object.fromEntries(KEPT.map((k) => [k, b[k]]));
+        b.kept.cfg &= ~8;
+        setTimeout(() => this.reboot(b), 200).unref();
+        break;
+      case REVERT: Object.assign(b, b.kept); answer(REVERT); break;
+      case REBOOT: answer(REBOOT); setTimeout(() => this.reboot(b), 200).unref(); break;
+      case CAL:
+        if (m.a === 1 && b.link !== "Running") { answer(CAL, 3); break; }
+        b.cfg = (m.a === 1 ? b.cfg | 2 : b.cfg & ~2) | 8;
+        answer(CAL);
+        break;
+      case MID: {
+        answer(MID);
+        let k = 0;
+        const t = setInterval(() => {
+          k++;
+          if (k < 20) { b.mid = [1 + Math.floor(k / 5), (k % 5) * 20]; return; }
+          clearInterval(t);
+          Object.assign(b, { pp: 11, r: r2(2.7 + Math.random() * 0.2), l: r2(0.0011 + Math.random() * 0.0001, 5), kv: Math.round(140 + Math.random() * 10), cfg: (b.cfg & ~2) | 8 });
+          b.mid = [5, 0];
+        }, 300);
+        break;
+      }
+      case COG:
+        answer(COG);
+        if (m.a === 4) { b.cog_ = [0, 0, 0, 0, 0, 0, 0, 0]; b.cog = 0; break; }
+        if (b.link !== "Running") { b.cog_ = [5, 1, 0, 0, 0, 0, 0, 0]; break; }
+        { let pct = 0;
+          const t = setInterval(() => {
+            pct += 5;
+            if (pct < 100) { b.cog_ = [pct < 50 ? 2 : 3, pct, 0, 0, 0, 0, 0, 0]; return; }
+            clearInterval(t);
+            b.cog_ = [4, 0, 1, 11, 9, 98, 91, 32];
+          }, 250); }
+        break;
+      case BL_START: b.inbl = false; answer(BL_START); break;
+      default: answer(m.c ?? 0, 1);
+    }
+  }
+
+  // An update image arrived for a board: the progress the robot reports.
+  driverUpdate(node, version) {
+    const b = this.boards.find((x) => x.node === node);
+    const steps = [["Starting the bootloader", 2], ["Erasing", 6], ...Array.from({ length: 18 }, (_, k) => [`Sending ${Math.round((k + 1) / 18 * 100)} %`, 8 + Math.round((k + 1) / 18 * 88)]), ["Checking", 98]];
+    this.upd = { node, busy: true, ok: false, pct: 0, text: "Starting" };
+    b.link = "Offline"; b.inbl = true;
+    let k = 0;
+    const t = setInterval(() => {
+      if (k < steps.length) { const [text, pct] = steps[k++]; this.upd = { node, busy: true, ok: false, pct, text }; return; }
+      clearInterval(t);
+      b.fw = version; b.kept.fw = version; b.link = "Idle"; b.inbl = false;
+      this.upd = { node, busy: false, ok: true, pct: 100, text: `Updated to ${version}` };
+    }, 300);
+  }
+
+  // A robot firmware image arrived: restart and come back with it.
+  restart(version) {
+    this.down = Date.now() + 4000;
+    setTimeout(() => {
+      for (const c of [...this.clients]) c.close();
+      this.clients.clear();
+      this.setState("paused");
+      this.fw = version;
+    }, 400).unref();
   }
 
   sendAll(msg) { const s = JSON.stringify(msg); for (const c of this.clients) c.send(s); }
@@ -163,7 +366,7 @@ class Robot {
 
   connect(conn) {
     this.clients.add(conn);
-    for (const m of [this.info(), { type: "schema", params: this.schema }, this.settings(), { type: "gyro", ...this.gyroMsg() }]) {
+    for (const m of [this.info(), { type: "schema", params: this.schema }, this.settings(), { type: "gyro", ...this.gyroMsg() }, this.wifiMsg()]) {
       conn.send(JSON.stringify(m));
     }
     conn.onClose = () => this.clients.delete(conn);
@@ -190,6 +393,7 @@ class Robot {
   }
 
   command(m) {
+    if (typeof m.cmd === "string" && m.cmd.startsWith("wifi")) { this.wifiCommand(m); return; }
     switch (m.cmd) {
       case "set":
         if (m.key in this.values && typeof m.value === "number") {
@@ -201,6 +405,7 @@ class Robot {
       case "pause":
         if (m.paused === false) {
           if (this.state === "paused" || this.state === "tipped") this.setState("waiting");
+          for (const b of this.boards) if (b.link === "Idle") b.link = "Running";  // Resume starts the motors
         } else this.setState("paused");
         break;
       case "save": {
@@ -244,6 +449,7 @@ class Robot {
         this.cap = { ...this.cap, state: "idle", n: 0, rows: [] };
         break;
       case "motorRetry":
+        for (const b of this.boards) if (b.link === "Idle") b.link = "Running";
         break;
       case "gyroRezero": {
         const why = this.motorsOn();
@@ -251,10 +457,22 @@ class Robot {
         else { this.gyro.busy = true; this.gyro.until = Date.now() + 2000; this.sendAll({ type: "gyro", ...this.gyroMsg() }); }
         break;
       }
-      case "drv":
-        if (m.op === "abort" || m.op === "test") break;
-        { const why = this.motorsOn(); if (why) this.notice(why, false); }
+      case "drv": {
+        if (m.op === "abort") { this.test.until = 0; break; }
+        if (m.op === "test") {
+          if (this.state === "balancing") break;
+          const c = (x) => Math.max(-0.5, Math.min(0.5, Number(x) || 0));
+          this.test = { l: c(m.l), r: c(m.r), until: Date.now() + 2000 };
+          break;
+        }
+        const why = this.motorsOn();
+        if (why) { this.notice(why, false); break; }
+        if (this.upd.busy) { this.notice("Wait for the firmware update", false); break; }
+        if (m.op === "start") { for (const b of this.boards) if (b.link === "Idle") b.link = "Running"; break; }
+        if (m.op === "refresh") break;
+        this.boardCommand(m);
         break;
+      }
     }
   }
 
@@ -266,7 +484,7 @@ class Robot {
     while (c.n < target) {
       const t = c.n / 960;
       c.rows.push([t.toFixed(5), r2(this.tilt, 3), 0, 0, r2(this.heading, 2), r2(this.yawRate, 2), r2(this.phi, 4),
-        r2(this.v / 0.035, 3), 0, 0, r2(this.get("trim"), 2), r2(this.phiRef, 4), r2(this.tilt, 3), 0, 0, 0, 0, 0,
+        r2(this.v / WHEEL_R, 3), 0, 0, r2(this.get("trim"), 2), r2(this.phiRef, 4), r2(this.tilt, 3), 0, 0, 0, 0, 0,
         2, 0, 180, 310].join(","));
       c.n++;
     }
@@ -287,6 +505,7 @@ export function simRobot(repo) {
     robot ??= new Robot(repo);
     server.httpServer?.on("upgrade", (req, socket) => {
       if (req.url !== "/ws" || req.headers["sec-websocket-protocol"]) return;  // leave Vite's own socket alone
+      if (Date.now() < robot.down) { socket.destroy(); return; }  // restarting
       robot.connect(acceptWebSocket(req, socket));
     });
     server.middlewares.use((req, res, next) => {
@@ -294,8 +513,16 @@ export function simRobot(repo) {
       if (url === "/sim/state") {  // for the page tests (web/tools/test-*.mjs)
         const d = robot.drive;
         res.setHeader("Content-Type", "application/json");
-        res.end(JSON.stringify({ state: robot.state, values: robot.values, frames: robot.frames,
-          drive: { x: d.x, y: d.y, ageMs: Date.now() - (d.until - 350), held: Date.now() < d.until } }));
+        res.end(JSON.stringify({ state: robot.state, values: robot.values, frames: robot.frames, fw: robot.fw,
+          boards: robot.boards.map(({ node, link, cfg, lim, batt, cells, fw }) => ({ node, link, cfg, lim, batt, cells, fw })),
+          drive: { x: d.x, y: d.y, ageMs: Date.now() - (d.until - 350), held: Date.now() < d.until },
+          wifi: robot.wifiMsg() }));
+      } else if (url === "/sim/boot-hold" && req.method === "POST") {  // BOOT held 5 s: back to its own network
+        robot.setState("paused");
+        robot.wifiReset();
+        robot.sendAll(robot.info());
+        robot.sendWifi();
+        res.end("ok");
       } else if (url === "/capture.csv") {
         if (robot.cap.state !== "done") { res.statusCode = 409; res.end("No recording finished"); return; }
         res.setHeader("Content-Type", "text/csv");
@@ -305,11 +532,42 @@ export function simRobot(repo) {
         res.setHeader("Content-Type", "text/html");
         res.end(readFileSync(join(repo, "firmware", "data", "index.html")));
       } else if (req.method === "POST" && (url === "/firmware" || url === "/driver-firmware")) {
-        req.resume();
-        req.on("end", () => { res.statusCode = 400; res.end("The simulated robot can't install firmware"); });
+        const parts = [];
+        req.on("data", (c) => parts.push(c));
+        req.on("end", () => {
+          const body = Buffer.concat(parts);
+          const fail = (why) => { res.statusCode = 400; res.end(why); };
+          if (robot.state === "balancing") return fail("Pause first");
+          if (url === "/firmware") {
+            const v = /@SBR-FW:([0-9.]+)@/.exec(body.toString("latin1"))?.[1];
+            if (body[0] !== 0xe9 || !v) return fail("Not firmware for this robot");
+            res.end("Restarting");
+            robot.restart(v);
+          } else {
+            const node = Number(new URL(req.url, "http://x").searchParams.get("node"));
+            if (body.length < 256 || body.readUInt32LE(0x1c) !== 0x50414253) return fail("Not an update image");
+            if (!robot.boards.some((b) => b.node === node && b.link !== "Offline")) return fail("No board with that node ID");
+            if (robot.upd.busy) return fail("An update is running");
+            res.end("Started");
+            robot.driverUpdate(node, [0x29, 0x2a, 0x2b].map((o) => body[o]).join("."));
+          }
+        });
       } else next();
     });
     console.log("  Simulated robot: tap Resume to make it 'balance' (it stands up by itself after 1.5 s).");
   };
   return { name: "sbr-sim-robot", configureServer: attach, configurePreviewServer: attach };
+}
+
+/** Vite plugin: /devices shows the page as each target device does (both servers). */
+export function devicePreview() {
+  const page = new URL("./devices.html", import.meta.url);
+  const attach = (server) => {
+    server.middlewares.use((req, res, next) => {
+      if (req.url.split("?")[0] !== "/devices") return next();
+      res.setHeader("Content-Type", "text/html");
+      res.end(readFileSync(page));
+    });
+  };
+  return { name: "sbr-device-preview", configureServer: attach, configurePreviewServer: attach };
 }

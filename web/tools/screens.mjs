@@ -6,7 +6,8 @@
 //
 // Devices: pixel6 (412x915), pixel6-land (915x412), retroid (960x540), desktop
 // (1280x800). Default: all. --init runs before the page's own scripts (e.g.
-// set localStorage, or fake a gamepad); --name prefixes the file names. Set
+// set localStorage, or fake a gamepad); --name prefixes the file names;
+// --scale sets the pixel ratio (default: the device's). Set
 // BROWSER to the browser's path if it isn't found.
 
 import { mkdirSync } from "node:fs";
@@ -27,7 +28,7 @@ try {
   if (opts.init) await page.init(opts.init);
   mkdirSync(outDir, { recursive: true });
   for (const name of names.length ? names : Object.keys(DEVICES)) {
-    await page.device(name);
+    await page.device(name, opts.scale ? Number(opts.scale) : undefined);
     await page.goto(url);
     const file = join(outDir, `${opts.name ? opts.name + "-" : ""}${name}.png`);
     await page.screenshot(file);

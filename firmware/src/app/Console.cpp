@@ -15,6 +15,7 @@
 #include "app/Settings.h"
 #include "app/Telemetry.h"
 #include "app/WebInterface.h"
+#include "app/Wireless.h"
 #include "can/CanBus.h"
 #include "control/ControlTask.h"
 #include "imu/Lsm6dsv16x.h"
@@ -144,6 +145,27 @@ void cmdImu()
 }
 
 // `zero`: mounting offset so theta = 0 now, saved to NVS (spec §8.3).
+// `wifi`: status. `wifi ap`: forget the joined network, its own network back
+// to the defaults (as holding BOOT for 5 s). Not while balancing.
+void cmdWifi(const char *arg)
+{
+    if (*arg == '\0') {
+        Wireless::print();
+        return;
+    }
+    if (strcmp(arg, "ap") != 0) {
+        Serial.println("wifi [ap]");
+        return;
+    }
+    ControlTask::Snapshot s;
+    if (ControlTask::read(s) && (s.state == RunState::Active || s.state == RunState::Waiting)) {
+        Serial.println("wifi ap: pause first");
+        return;
+    }
+    Wireless::resetToAp();
+    Serial.println("wifi ap: back to its own network");
+}
+
 void cmdZero()
 {
     constexpr float kRadToDeg = 57.29578f;
@@ -412,6 +434,8 @@ void handleLine(char *line)
         cmdSave();
     } else if (strcmp(line, "web") == 0) {
         WebInterface::print(strcmp(arg, "json") == 0);
+    } else if (strcmp(line, "wifi") == 0) {
+        cmdWifi(arg);
     } else if (strcmp(line, "bin") == 0) {
         cmdBin(arg);
     } else if (strcmp(line, "timing") == 0 && *arg == '\0') {
@@ -430,7 +454,7 @@ void handleLine(char *line)
         Serial.printf("unknown command: %s%s%s\n", line, *arg ? " " : "", arg);
         Serial.println("commands: ver, imuid [n], imu, stream q|e|off, zero, gyrozero, peak [start], "
                        "canping, canloop, drv, start, cur <L> <R>, stop, balance, drive <m/s> <deg/s>, get, "
-                       "set <key> <value>, save, web, bin on|off, timing");
+                       "set <key> <value>, save, web, wifi [ap], bin on|off, timing");
     }
 }
 

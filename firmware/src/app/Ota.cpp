@@ -12,8 +12,8 @@ namespace {
 
 // In every build of this firmware: tells its images from other ESP32-S31 ones.
 // The page reads the version from it. '@' appears only at the ends.
-const char kMarker[] __attribute__((used)) = "@SBR-MK2-FW:" FW_VERSION "@";
-constexpr size_t kMarkerLen = 12;  // up to the version
+const char kMarker[] __attribute__((used)) = "@SBR-FW:" FW_VERSION "@";
+constexpr size_t kMarkerLen = 8;   // up to the version
 
 constexpr uint16_t kChipEsp32S31 = 0x0020;
 constexpr uint32_t kAppDescMagic = 0xABCD5432;

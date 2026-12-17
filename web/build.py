@@ -144,23 +144,38 @@ def prepare(files, work):
     return npm
 
 
+def same_file(a, b):
+    try:
+        with open(a, "rb") as fa, open(b, "rb") as fb:
+            return fa.read() == fb.read()
+    except OSError:
+        return False
+
+
 def build(output, check=False):
     """Build the page to `output`. Returns True if it was rebuilt."""
     files = source_files()
     h = digest(files, WEB)
     work = work_dir()
     stamp = os.path.join(work, ".built")
-    # A build that passed the check also counts as an unchecked one.
+    built = os.path.join(work, "dist", "index.html")
+    # A build that passed the check also counts as an unchecked one. The
+    # stamp is shared by every output (the firmware's, --check's, ...), so the
+    # last build is still copied to an output that has an older page.
     last = read(stamp)
-    if os.path.exists(output) and (last == h + " check" or (not check and last == h)):
-        return False
+    if os.path.exists(built) and (last == h + " check" or (not check and last == h)):
+        if same_file(built, output):
+            return False
+        os.makedirs(os.path.dirname(os.path.abspath(output)), exist_ok=True)
+        shutil.copyfile(built, output)
+        print(f"web: page up to date -> {output} ({os.path.getsize(output)} bytes)")
+        return True
 
     npm = prepare(files, work)
     if check:
         run([npm, "run", "check"], work)
     run([npm, "run", "build"], work)
 
-    built = os.path.join(work, "dist", "index.html")
     os.makedirs(os.path.dirname(os.path.abspath(output)), exist_ok=True)
     shutil.copyfile(built, output)
     write(stamp, h + (" check" if check else ""))

@@ -1,25 +1,33 @@
-// How the robot's state and battery are shown.
+// How the robot's state, battery and numbers are shown.
 import type { Telemetry } from "./types";
 
+/** Long form, for the log. */
 export const STATE_TEXT: Record<string, string> = {
-  balancing: "balancing", tipped: "lying down / fallen", paused: "paused",
-  "motors-off": "motors not ready", "imu-stall": "IMU not answering",
-  waiting: "hold it upright and still to start",
+  balancing: "Balancing", tipped: "Lying down or fallen", paused: "Paused",
+  "motors-off": "Motors not ready", "imu-stall": "IMU not answering",
+  waiting: "Waiting to be held upright",
+};
+
+/** Short form, for the state chip. */
+export const STATE_SHORT: Record<string, string> = {
+  balancing: "Balancing", tipped: "Fallen", paused: "Paused", "motors-off": "Motors off",
+  "imu-stall": "IMU stalled", waiting: "Hold upright",
 };
 
 export const STATE_CLASS: Record<string, string> = {
-  balancing: "ok", tipped: "", paused: "warn", "motors-off": "warn", "imu-stall": "bad", waiting: "warn",
+  balancing: "ok", tipped: "warn", paused: "warn", "motors-off": "warn", "imu-stall": "bad", waiting: "warn",
 };
 
 const BATT_NAMES = ["LiPo", "LiHV", "Li-Ion"];
 
-export function battName(type: number, cells: number): string {
-  return type === 3 ? "DC supply" : type >= 0 && type <= 2 && cells >= 2 ? `${cells}S ${BATT_NAMES[type]}` : "not set";
+export function battName(type: number | null, cells: number | null): string {
+  if (type === null) return "-";
+  return type === 3 ? "DC supply" : type >= 0 && type <= 2 && (cells ?? 0) >= 2 ? `${cells}S ${BATT_NAMES[type]}` : "not set";
 }
 
 export function batteryText(t: Telemetry): string {
   if (!t.battKnown) return "-";
-  return (t.battPct >= 0 ? `${t.battPct}% · ` : "") + `${t.batt.toFixed(2)} V`;
+  return (t.battPct >= 0 ? `${t.battPct}% · ` : "") + `${t.batt.toFixed(1)} V`;
 }
 
 /** What the driver boards say powers them, and their own battery warnings. */
@@ -28,7 +36,7 @@ export function batterySource(t: Telemetry): string {
   if (t.battType < 0) return "Reading the type from the drivers...";
   if (t.battType === 3) return "DC supply";
   const name = battName(t.battType, t.battCells);
-  if (name === "not set") return "Type not set: see Drivers";
+  if (name === "not set") return "Battery type not set (Drivers tab)";
   return name + (t.battFlags & 32 ? ": EMPTY, stop now" : t.battFlags & 16 ? ": low, charge it"
     : t.battFlags & 64 ? ": above full, wrong type?" : t.battPct < 0 ? ": not connected" : "");
 }
@@ -41,11 +49,19 @@ export function batteryClass(t: Telemetry): string {
   return t.battPct <= 10 ? "bad" : t.battPct <= 25 ? "warn" : "";
 }
 
-export function sourceText(src: string): string {
-  return src === "web" ? "this page" : src === "gamepad" ? "Xbox controller" : "nothing (holding)";
-}
+/** The drivers that gave up starting (IDLE or FAULT): Start motors brings them back. */
+export const motorsGaveUp = (t: Telemetry | null): boolean => !!t && t.drv.some((d) => d.link === "IDLE" || d.link === "FAULT");
 
 export const signed = (v: number, digits: number): string => (v >= 0 ? "+" : "") + v.toFixed(digits);
+
+/** Digits after the point in a step like 0.005. */
+export function decimals(step: number): number {
+  const s = String(step);
+  return s.includes(".") ? s.length - s.indexOf(".") - 1 : 0;
+}
+
+/** Wheel radius, m (firmware/include/Config.h kWheelRadiusM, approximate). */
+export const WHEEL_RADIUS_M = 0.029;
 
 /** Copies text; navigator.clipboard needs https, so falls back to a hidden field. */
 export async function copyText(text: string): Promise<boolean> {
@@ -60,3 +76,16 @@ export async function copyText(text: string): Promise<boolean> {
   ta.remove();
   return ok;
 }
+
+export function downloadText(text: string, filename: string, type: string): void {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/** 20261217-1402, for file names. */
+export const stamp = (d = new Date()): string => d.toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-");
+
+export const pageUrl = `${location.protocol}//${location.host}${location.pathname}`;

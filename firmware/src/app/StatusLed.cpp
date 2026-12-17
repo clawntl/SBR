@@ -5,6 +5,7 @@
 #include <freertos/task.h>
 
 #include "PinConfig.h"
+#include "app/Wireless.h"
 #include "control/ControlTask.h"
 #include "util/ColourWheel.h"
 
@@ -13,6 +14,9 @@ namespace {
 constexpr uint32_t kTickMs       = 10;   // BOOT sampling period
 constexpr uint32_t kHueStepEvery = 3;    // ticks per hue step: 360 steps * 30 ms ~ 11 s per cycle
 constexpr uint8_t  kLevel        = 32;   // LED brightness (of 255); the LED is bright and close
+constexpr uint32_t kHintMs       = 1000; // BOOT held this long: blue, counting
+constexpr uint32_t kResetMs      = 5000; // BOOT held this long: Wi-Fi back to its own network
+constexpr uint32_t kFlashMs      = 3000; // then blue flashes this long
 
 // Colour wheel: drivers not running. Green: both drivers running, 0 A.
 // Magenta: test currents. Yellow: waiting to be held upright. White:
@@ -61,11 +65,25 @@ void statusTask(void *)
     uint32_t hue        = 0;
     uint32_t tick       = 0;
     uint32_t pressCount = 0;
+    uint32_t pressMs    = 0;   // when BOOT went down
+    bool resetDone      = false;
+    uint32_t flashUntil = 0;
 
     for (;;) {
+        const uint32_t now = millis();
+        // Held BOOT: Wi-Fi back to its own network. The press has stopped the
+        // robot already, so it is paused (and the settings can be saved).
+        if (stablePressed && !resetDone && now - pressMs >= kResetMs) {
+            resetDone = true;
+            Wireless::resetToAp();
+            flashUntil = now + kFlashMs;
+            Serial.println("BOOT held 5 s: Wi-Fi back to its own network");
+        }
         if (tick % kHueStepEvery == 0) {
             Rgb c = colourWheel(hue, kLevel);
             stateColour(c);
+            if (static_cast<int32_t>(flashUntil - now) > 0) c = (now / 150) % 2 ? Rgb{0, 0, 200} : Rgb{0, 0, 0};
+            else if (stablePressed && !resetDone && now - pressMs >= kHintMs) c = {0, 0, kLevel};
             rgbLedWrite(PIN_LED_RGB, c.r, c.g, c.b);
             hue = (hue + 1) % 360;
         }
@@ -75,6 +93,8 @@ void statusTask(void *)
         if (rawPressed == lastRawPressed && rawPressed != stablePressed) {
             stablePressed = rawPressed;
             if (stablePressed) {
+                pressMs   = now;
+                resetDone = false;
                 ControlTask::stop();
                 ++pressCount;
                 Serial.printf("BOOT pressed (%lu): stop\n", static_cast<unsigned long>(pressCount));

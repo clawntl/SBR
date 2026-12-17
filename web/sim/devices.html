@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Device preview</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0b0c0e; color: #e8eaed; font: 14px system-ui, "Segoe UI", Roboto, sans-serif; }
+  .bar {
+    position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
+    padding: 8px 14px; background: #16181c; border-bottom: 1px solid #2c3038;
+  }
+  .bar b { font-weight: 600; }
+  .bar label { display: flex; gap: 6px; align-items: center; color: #9aa1ab; }
+  select, button {
+    background: #0e1013; color: #e8eaed; border: 1px solid #2c3038; border-radius: 6px; padding: 5px 8px; font: inherit;
+  }
+  button { cursor: pointer; }
+  .frames { display: flex; flex-wrap: wrap; gap: 26px; padding: 16px; align-items: flex-start; }
+  figure { margin: 0; }
+  figcaption { color: #9aa1ab; font-size: 12px; margin: 0 0 6px; }
+  figcaption b { color: #e8eaed; font-weight: 600; }
+  .device { width: fit-content; background: #000; padding: 9px; box-shadow: 0 0 0 1px #2c3038, 0 10px 30px rgba(0, 0, 0, .5); }
+  .device.phone { border-radius: 22px; }
+  .device.pc { border-radius: 8px; padding: 7px; }
+  /* clip, not hidden: hidden can still be scrolled (a click in the page
+     scrolls it into view), which shifted the page under the bars. */
+  .hold { overflow: clip; border-radius: 12px; }
+  .pc .hold { border-radius: 2px; }
+  .screen { transform-origin: 0 0; display: flex; flex-direction: column; background: #121417; }
+  iframe { border: 0; display: block; flex: 1; min-height: 0; width: 100%; background: #121417; }
+  /* Drawn bars: what Android, Chrome and Windows cover, roughly to size */
+  .status { flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 18px;
+    background: #000; color: #ddd; font: 600 13px system-ui; }
+  .chrome { flex: none; display: flex; align-items: center; gap: 10px; padding: 0 10px; background: #202124; }
+  .chrome .url { flex: 1; height: 70%; border-radius: 99px; background: #303134; color: #bdc1c6;
+    font: 15px system-ui; display: flex; align-items: center; padding: 0 14px; }
+  .chrome .dots { width: 4px; height: 18px; background: radial-gradient(circle, #bdc1c6 2px, transparent 2.5px) 0 0 / 4px 6px; }
+  .nav { flex: none; display: grid; place-items: center; background: #000; }
+  .nav i { width: 108px; height: 4px; border-radius: 4px; background: #ccc; }
+  .tabs { flex: none; display: flex; align-items: flex-end; padding: 0 8px; background: #1b1c1f; }
+  .tabs span { background: #202124; color: #ddd; font: 12px system-ui; padding: 0 14px; height: 80%; display: flex;
+    align-items: center; border-radius: 8px 8px 0 0; width: 220px; }
+  .taskbar { flex: none; display: flex; justify-content: center; align-items: center; gap: 10px; background: #1c1d20;
+    border-top: 1px solid #2c3038; }
+  .taskbar i { width: 26px; height: 26px; border-radius: 5px; background: #3a3d42; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <b>Device preview</b>
+  <label>Page <select id="url"></select></label>
+  <label>Zoom <input id="zoom" type="range" min="0.15" max="1" step="0.05"> <span id="zoomText"></span></label>
+  <label title="Off: full screen (the page's full-screen button, or F11 on a PC)"><input id="bars" type="checkbox"> Browser bars</label>
+  <label title="Android's display size setting changes this; the page's Info tab shows the real one">Retroid scale
+    <select id="rpScale"><option value="2">2 (960 × 540)</option><option value="2.5">2.5 (768 × 432)</option>
+      <option value="3">3 (640 × 360)</option></select></label>
+  <label title="Windows display scaling">PC scale <select id="pcScale"><option value="1">100 %</option>
+      <option value="1.25">125 %</option><option value="1.5">150 %</option></select></label>
+  <label><input id="only" type="checkbox"> Handhelds only</label>
+  <button id="reload">Reload</button>
+</div>
+<div class="frames" id="frames"></div>
+<script>
+  // Screens in physical pixels; the page sees them divided by the scale
+  // (devicePixelRatio). Bars in CSS px: roughly what Android, Chrome and
+  // Windows take, so the page area is close but not exact. The page's Info
+  // tab shows a real device's numbers ("This screen").
+  const PHONE_UP = { status: 28, chrome: 56, nav: 24 };
+  const PHONE_SIDE = { status: 24, chrome: 52, nav: 16 };
+  const PC_BARS = { tabs: 40, chrome: 44, taskbar: 48 };
+  const DEVICES = [
+    { name: "Pixel 6, upright", px: [1080, 2400], scale: () => 2.625, bars: PHONE_UP, kind: "phone" },
+    { name: "Pixel 6, on its side", px: [2400, 1080], scale: () => 2.625, bars: PHONE_SIDE, kind: "phone" },
+    { name: "Retroid Pocket G2", px: [1920, 1080], scale: () => +$("rpScale").value, bars: PHONE_SIDE, kind: "phone" },
+    { name: "PC, 16:9", px: [1920, 1080], scale: () => +$("pcScale").value, bars: PC_BARS, kind: "pc" },
+    { name: "PC, 21:9", px: [2560, 1080], scale: () => +$("pcScale").value, bars: PC_BARS, kind: "pc" },
+  ];
+  const PAGES = [["/", "The page"], ["/mockup/", "Mockup (proposed design)"], ["/old", "Old page"]];
+  const $ = (id) => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  for (const [v, t] of PAGES) $("url").add(new Option(t, v));
+  $("url").value = params.get("url") ?? "/";
+  const saved = (k, def) => localStorage.getItem("devices." + k) ?? def;
+  $("zoom").value = saved("zoom", "0.35");
+  $("bars").checked = saved("bars", "1") !== "0";
+  $("rpScale").value = saved("rpScale", "2");
+  $("pcScale").value = saved("pcScale", "1");
+  $("only").checked = saved("only", "0") === "1";
+
+  function barsHtml(d, w, where) {
+    const b = d.bars;
+    if (d.kind === "phone") {
+      if (where === "top") return `<div class="status" style="height:${b.status}px"><span>12:30</span><span>▾ ▮ 58%</span></div>
+        <div class="chrome" style="height:${b.chrome}px"><div class="url">192.168.4.1</div><div class="dots"></div></div>`;
+      return `<div class="nav" style="height:${b.nav}px"><i></i></div>`;
+    }
+    if (where === "top") return `<div class="tabs" style="height:${b.tabs}px"><span>SBR</span></div>
+      <div class="chrome" style="height:${b.chrome}px"><div class="url" style="max-width:${Math.min(w - 120, 900)}px">192.168.4.1</div><div class="dots"></div></div>`;
+    return `<div class="taskbar" style="height:${b.taskbar}px"><i></i><i></i><i></i><i></i></div>`;
+  }
+  const barsHeight = (d) => Object.values(d.bars).reduce((a, b) => a + b, 0);
+
+  function render() {
+    const z = Number($("zoom").value), bars = $("bars").checked;
+    $("zoomText").textContent = Math.round(z * 100) + " %";
+    for (const k of ["zoom", "rpScale", "pcScale"]) localStorage.setItem("devices." + k, $(k).value);
+    localStorage.setItem("devices.bars", bars ? "1" : "0");
+    localStorage.setItem("devices.only", $("only").checked ? "1" : "0");
+    const url = $("url").value + (location.hash || "");
+    const frames = $("frames");
+    frames.textContent = "";
+    for (const d of DEVICES) {
+      if ($("only").checked && d.kind !== "phone") continue;
+      const s = d.scale(), w = Math.round(d.px[0] / s), h = Math.round(d.px[1] / s);
+      const pageH = bars ? h - barsHeight(d) : h;
+      const fig = document.createElement("figure");
+      fig.innerHTML = `<figcaption><b>${d.name}</b> · ${d.px[0]} × ${d.px[1]} · page ${w} × ${pageH}</figcaption>
+        <div class="device ${d.kind}"><div class="hold" style="width:${w * z}px;height:${h * z}px">
+          <div class="screen" style="width:${w}px;height:${h}px;transform:scale(${z})">
+            ${bars ? barsHtml(d, w, "top") : ""}<iframe src="${url}" title="${d.name}"></iframe>${bars ? barsHtml(d, w, "bottom") : ""}
+          </div></div></div>`;
+      frames.appendChild(fig);
+    }
+  }
+  for (const id of ["url", "bars", "only", "rpScale", "pcScale"]) $(id).addEventListener("change", render);
+  // Zooming only rescales: the pages keep running.
+  $("zoom").addEventListener("input", () => {
+    const z = Number($("zoom").value);
+    $("zoomText").textContent = Math.round(z * 100) + " %";
+    document.querySelectorAll(".screen").forEach((s) => {
+      s.style.transform = `scale(${z})`;
+      s.parentElement.style.width = parseFloat(s.style.width) * z + "px";
+      s.parentElement.style.height = parseFloat(s.style.height) * z + "px";
+    });
+    localStorage.setItem("devices.zoom", String(z));
+  });
+  $("reload").onclick = render;
+  render();
+</script>
+</body>
+</html>

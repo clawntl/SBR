@@ -1,16 +1,19 @@
 // The connection to the robot: one WebSocket at /ws carrying JSON messages
 // (and binary joystick frames from the page). Reconnects by itself.
-import type { Info, Notice, Telemetry } from "./types";
-import { log, toast } from "./log.svelte";
+import type { DriversMsg, GyroMsg, Info, Notice, Telemetry, WifiMsg } from "./types";
+import { appendLog, log, toast } from "./log.svelte";
+import { STATE_TEXT } from "./format";
 
 type Message = { type: string; [key: string]: unknown };
 type Handler = (msg: Message) => void;
 
 export const robot = $state({
   connected: false,
-  status: "Connecting...",
   info: null as Info | null,
   telemetry: null as Telemetry | null,
+  gyro: null as GyroMsg | null,
+  drivers: null as DriversMsg | null,
+  wifi: null as WifiMsg | null,
 });
 
 const handlers = new Map<string, Set<Handler>>();
@@ -18,6 +21,7 @@ let ws: WebSocket | null = null;
 let lastMsg = 0;
 let retryDelay = 500;
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
+let lastState = "";
 
 /** Call `fn` for every message of this type; returns a function that stops it. */
 export function on(type: string, fn: Handler): () => void {
@@ -44,9 +48,10 @@ export function sendBinary(data: ArrayBuffer | ArrayBufferView<ArrayBuffer>): vo
   if (isOpen()) ws!.send(data);
 }
 
-function setConnected(on: boolean, text: string): void {
-  robot.connected = on;
-  robot.status = text;
+/** Pause or resume, from any button. */
+export function setPaused(paused: boolean): void {
+  send({ cmd: "pause", paused });
+  log(paused ? "Pause" : "Resume");
 }
 
 function scheduleReconnect(): void {
@@ -56,15 +61,38 @@ function scheduleReconnect(): void {
 }
 
 function receive(msg: Message): void {
-  if (msg.type === "info") {
-    robot.info = msg as unknown as Info;
-    document.title = `${robot.info.name} - Self-balancing Robot`;
-  } else if (msg.type === "telemetry") {
-    robot.telemetry = msg as unknown as Telemetry;
-  } else if (msg.type === "notice") {
-    const n = msg as unknown as Notice;
-    toast(n.text, n.ok);
-    log(n.text);
+  switch (msg.type) {
+    case "info":
+      robot.info = msg as unknown as Info;
+      document.title = robot.info.name;
+      break;
+    case "wifi":
+      robot.wifi = msg as unknown as WifiMsg;
+      break;
+    case "telemetry": {
+      const t = msg as unknown as Telemetry;
+      robot.telemetry = t;
+      if (t.state !== lastState) {
+        if (lastState) {
+          const level = t.state === "imu-stall" ? "bad" : t.state === "tipped" ? "warn" : "";
+          appendLog(STATE_TEXT[t.state] ?? t.state, "robot", level);
+        }
+        lastState = t.state;
+      }
+      break;
+    }
+    case "gyro":
+      robot.gyro = msg as unknown as GyroMsg;
+      break;
+    case "drivers":
+      robot.drivers = msg as unknown as DriversMsg;
+      break;
+    case "notice": {
+      const n = msg as unknown as Notice;
+      toast(n.text, n.ok);
+      appendLog(n.text, "robot", n.ok ? "" : "warn");
+      break;
+    }
   }
   handlers.get(msg.type)?.forEach((fn) => fn(msg));
   handlers.get("*")?.forEach((fn) => fn(msg));
@@ -72,17 +100,18 @@ function receive(msg: Message): void {
 
 export function connect(): void {
   if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
-  setConnected(false, "Connecting...");
   ws = new WebSocket(`ws://${location.host}/ws`);
   ws.binaryType = "arraybuffer";
   ws.onopen = () => {
     retryDelay = 500;
     lastMsg = Date.now();
-    setConnected(true, "Connected");
+    robot.connected = true;
     log("Connected");
   };
   ws.onclose = () => {
-    setConnected(false, "Disconnected - retrying...");
+    if (robot.connected) log("Connection lost");
+    robot.connected = false;
+    lastState = "";
     scheduleReconnect();
   };
   ws.onerror = () => ws?.close();

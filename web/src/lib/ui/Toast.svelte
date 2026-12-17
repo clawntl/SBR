@@ -6,10 +6,11 @@
 
 <style>
   .toast {
-    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
-    padding: 10px 18px; border-radius: 8px; font-weight: 600; opacity: 0;
-    transition: opacity 0.25s; pointer-events: none; background: var(--ok); color: #04170b; z-index: 20;
+    position: fixed; left: 50%; bottom: calc(20px + var(--nav)); transform: translate(-50%, 8px); max-width: calc(100vw - 32px);
+    padding: 10px 18px; border-radius: 99px; font-weight: 600; opacity: 0; text-align: center;
+    transition: opacity .2s, transform .2s; pointer-events: none; background: var(--ok); color: var(--on-ok); z-index: 40;
+    box-shadow: 0 8px 24px var(--shadow);
   }
-  .toast.show { opacity: 0.95; }
-  .toast.bad { background: var(--bad); color: #200404; }
+  .toast.show { opacity: .97; transform: translate(-50%, 0); }
+  .toast.bad { background: var(--bad); color: var(--on-bad); }
 </style>

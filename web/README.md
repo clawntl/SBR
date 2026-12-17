@@ -1,6 +1,6 @@
 # Robot web page (Svelte)
 
-The page the robot serves on its own Wi-Fi (SBR-Mk2, at 192.168.4.1). While
+The page the robot serves on its own Wi-Fi (SBR, at 192.168.4.1). While
 it is being ported, the old page (`firmware/data/index.html`) is at
 **192.168.4.1/old**.
 
@@ -19,7 +19,7 @@ Edge, then the phone icon (Ctrl+Shift+M), and pick a size (Pixel 6 is
 - **Simulated robot**: answers like the firmware (same messages and
   commands). Resume makes it "balance" after 1.5 s, and the joystick drives
   it. The old page is at http://localhost:5173/old for comparison.
-- **Real robot**: join the SBR-Mk2 Wi-Fi, run **Web page: real robot**, and
+- **Real robot**: join the SBR Wi-Fi, run **Web page: real robot**, and
   the page on this PC talks to the robot (the PC still serves the page, so
   you don't need to flash to try a change).
 - **Phone on this network**: run **Web page: simulated robot, phone on this
@@ -50,28 +50,53 @@ because Windows won't run the bundler's native code from the NAS. Don't run
 `package.json`, run `npm install` in the work folder and copy its
 `package-lock.json` back here.
 
+## Every device at once
+
+**Terminal > Run Task... > Web page: device preview** starts the simulated
+robot (if it isn't running) and opens http://localhost:5173/devices in VS
+Code: the page in a Pixel 6 upright and on its side, a Retroid Pocket G2 and a
+PC at 16:9 and 21:9, each the real screen's shape, with the browser bars drawn
+in (untick *Browser bars* for full screen). `?url=/mockup/` shows the mockup
+of a change instead (`web/mockup/`), which is how new layouts are shown before
+they are built.
+
 ## Checking a change
 
-With `python web/build.py --preview` running:
+With `python web/build.py --dev` (or `--preview`, port 4173) running:
 
 ```
-node web/tools/test-control.mjs     # Control tab against the simulated robot
-node web/tools/screens.mjs http://localhost:4173/#control <folder>
+node web/tools/test-page.mjs [http://localhost:5173]
+node web/tools/screens.mjs http://localhost:5173/#drive <folder>
 ```
 
-The tests drive the page in headless Edge (phone emulation, touch, a fake
-gamepad) and ask the simulated robot what it received (`/sim/state`).
+The test drives the page in headless Edge (phone emulation, touch, a fake
+gamepad) and asks the simulated robot what it received (`/sim/state`): the
+Drive tab in each layout, a gamepad driving from other tabs, a driver setting
+saved on the boards, both firmware updates with made-up images, and the
+Wi-Fi settings (scan, a wrong password, join, keep its own network on,
+forget, rename, BOOT held: `POST /sim/boot-hold`). The simulated robot answers
+driver commands, firmware uploads and Wi-Fi commands like the robot.
 
 ## Layout
 
-- `src/App.svelte`: header, tabs, Android sign-in window help.
-- `src/tabs/`: one component per tab (`Control.svelte` so far).
+- `src/App.svelte`: app bar, tabs (bottom bar on a phone upright).
+- `src/tabs/`: one component per tab: Drive, Tune (`tune/`), Drivers, Updates,
+  Log, Info, Settings (Wi-Fi).
 - `src/lib/robot.svelte.ts`: the WebSocket to the robot (`/ws`), reconnects,
   and the latest `info` and `telemetry` as reactive state; notices.
-- `src/lib/drive.svelte.ts`: touch stick, sliders and gamepad to drive frames.
-- `src/lib/ui/`: shared components (foldable card, toast, confirm dialog).
+- `src/lib/drive.svelte.ts`: touch stick, sliders and gamepad to drive frames;
+  each scheme's feel (deadzone, expo, turn rate, straight assist) and saved
+  profiles (the gear on Drive, `src/tabs/drive/DriveSettings.svelte`).
+- `src/lib/theme.svelte.ts`: dark, light or OLED, and the accent colour
+  (Settings, This screen); the colours themselves are in `src/app.css`.
+- `src/lib/drivers.svelte.ts`, `ota.svelte.ts`, `tests.svelte.ts`,
+  `settings.svelte.ts`: the Drivers, Updates, test-file and settings logic.
+- `src/lib/ui/`: shared components (card, segmented control, menu, dialog,
+  chart, icons, toast).
 - `sim/`: the simulated robot (dev and preview servers only).
 - `tools/`: screenshots and page tests (`cdp.mjs` drives the browser).
 
-Saved choices (layout, stick side, scroll lock, folded cards, gamepad) use the
-old page's storage keys, so they carry over.
+Saved choices (layout, stick side, folded cards, gamepad) use the old page's
+storage keys, so they carry over. Drive feel and profiles (`sbr.driveFeel`,
+`sbr.driveProfile`, `sbr.driveProfiles`) and the look (`sbr.theme`,
+`sbr.accent`) are the new page's own.

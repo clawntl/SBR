@@ -1,12 +1,13 @@
 // In-page replacement for confirm(): captive-portal sheets silently block
 // alert() and confirm(), so a button that asked first would do nothing.
 
-export const askState = $state({ open: false, text: "", ok: "OK", danger: false });
+export const askState = $state({ open: false, title: "", text: "", ok: "OK", danger: false });
 let resolver: ((yes: boolean) => void) | null = null;
 
-export function ask(text: string, ok = "OK", danger = false): Promise<boolean> {
+/** The title is the question; text says what will happen. */
+export function ask(title: string, text: string, ok = "OK", danger = false): Promise<boolean> {
   resolver?.(false);
-  Object.assign(askState, { open: true, text, ok, danger });
+  Object.assign(askState, { open: true, title, text, ok, danger });
   return new Promise((resolve) => { resolver = resolve; });
 }
 

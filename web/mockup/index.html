@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SBR (mockup)</title>
+<!-- Proposed design for the robot's page: static, sample data. View it in the
+     device preview (/devices, "Mockup"). Buttons act out what would happen. -->
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0f1115; --surface: #171a20; --surface-2: #1f232b; --line: #2a2f38; --line-2: #353b46;
+    --text: #e9ecf1; --muted: #8d95a1; --accent: #4fa3ff; --accent-dim: #16324d;
+    --ok: #3ecf6e; --warn: #f0b429; --bad: #ff5c5c;
+    --on-accent: #031220; --on-bad: #1d0404; --on-ok: #04170b;
+    --glass: rgba(15, 17, 21, .92); --glass-2: rgba(23, 26, 32, .95); --shadow: rgba(0, 0, 0, .5);
+    --warn-bg: rgba(240, 180, 41, .08); --warn-line: rgba(240, 180, 41, .35); --warn-text: #f3d27a;
+    --pad-1: #1a1e25; --pad-2: #14171c; --knob-hi: #7dbcff; --knob-glow: rgba(79, 163, 255, .35);
+    --ok-ring: rgba(62, 207, 110, .18); --grid: #2a2f38; --run-shade: rgba(255, 92, 92, .10);
+    --c1: #4fa3ff; --c2: #f0b429; --c3: #3ecf6e; --c4: #c38bff; --c5: #ff7a59; --c6: #2dd4bf; --c7: #f472b6; --c8: #a3e635;
+    --r: 14px; --r-sm: 10px; --bar: 56px; --nav: 0px;
+  }
+  /* Light: for daylight. Darker accents so they read on white. */
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #eef1f5; --surface: #ffffff; --surface-2: #f3f5f8; --line: #dce1e8; --line-2: #c6cdd7;
+    --text: #141820; --muted: #5b6472; --accent: #1f6fd1; --accent-dim: #dbe8fa;
+    --ok: #18914a; --warn: #b26b00; --bad: #d42f2f;
+    --on-accent: #ffffff; --on-bad: #ffffff; --on-ok: #ffffff;
+    --glass: rgba(255, 255, 255, .9); --glass-2: rgba(255, 255, 255, .95); --shadow: rgba(16, 24, 40, .16);
+    --warn-bg: rgba(178, 107, 0, .07); --warn-line: rgba(178, 107, 0, .35); --warn-text: #7a4a00;
+    --pad-1: #ffffff; --pad-2: #e9edf2; --knob-hi: #5d9ce8; --knob-glow: rgba(31, 111, 209, .3);
+    --ok-ring: rgba(24, 145, 74, .18); --grid: #e1e5eb; --run-shade: rgba(212, 47, 47, .08);
+    --c1: #1f6fd1; --c2: #c27c00; --c3: #18914a; --c4: #8a4fd6; --c5: #d9480f; --c6: #0f8a7e; --c7: #c2255c; --c8: #5c940d;
+  }
+  /* Accent colour: any theme. Light uses a darker shade of each. */
+  :root[data-accent="blue"] { --accent: #4fa3ff; } :root[data-theme="light"][data-accent="blue"] { --accent: #1f6fd1; }
+  :root[data-accent="teal"] { --accent: #2dd4bf; } :root[data-theme="light"][data-accent="teal"] { --accent: #0f8a7e; }
+  :root[data-accent="green"] { --accent: #4ade80; } :root[data-theme="light"][data-accent="green"] { --accent: #18914a; }
+  :root[data-accent="orange"] { --accent: #ff9f43; } :root[data-theme="light"][data-accent="orange"] { --accent: #c25e00; }
+  :root[data-accent="pink"] { --accent: #f472b6; } :root[data-theme="light"][data-accent="pink"] { --accent: #c2255c; }
+  :root[data-accent="purple"] { --accent: #a78bfa; } :root[data-theme="light"][data-accent="purple"] { --accent: #7048e8; }
+  :root, :root[data-theme] { --accent-dim: color-mix(in srgb, var(--accent) 22%, var(--bg)); --knob-hi: color-mix(in srgb, var(--accent) 55%, #fff);
+    --knob-glow: color-mix(in srgb, var(--accent) 35%, transparent); }
+  /* OLED: true black, so the unlit pixels are off. */
+  :root[data-theme="oled"] {
+    --bg: #000000; --surface: #0b0b0c; --surface-2: #151517; --line: #1e1f22; --line-2: #2a2b2f;
+    --text: #e4e6ea; --muted: #858b94; --accent-dim: #0c2238;
+    --glass: rgba(0, 0, 0, .92); --glass-2: rgba(11, 11, 12, .96);
+    --pad-1: #070708; --pad-2: #000000; --grid: #1e1f22;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; overscroll-behavior: none; }  /* no pull-down refresh, no bounce */
+  html:has(body.on-drive) { overflow: hidden; }       /* Drive never scrolls */
+  body {
+    background: var(--bg); color: var(--text); font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, select, input { font: inherit; color: inherit; }
+  svg.i { width: 20px; height: 20px; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ---------- App bar ---------- */
+  .appbar {
+    position: sticky; top: 0; z-index: 10; height: var(--bar); display: flex; align-items: center; gap: 12px;
+    padding: 0 max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left));
+    background: var(--glass); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; white-space: nowrap; }
+  .conn { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px var(--ok-ring); }
+  .mock { font-size: 11px; font-weight: 600; color: var(--warn); border: 1px solid var(--warn); border-radius: 99px; padding: 0 7px; }
+  .tabs { display: flex; gap: 2px; margin-left: 8px; }
+  .tab {
+    display: flex; align-items: center; gap: 7px; padding: 8px 12px; border: 0; border-radius: var(--r-sm);
+    background: none; color: var(--muted); cursor: pointer; font-weight: 600; font-size: 14px;
+  }
+  .tab:hover { color: var(--text); background: var(--surface); }
+  .tab.on { color: var(--text); background: var(--surface-2); }
+  .tab.on svg { color: var(--accent); }
+  .spacer { flex: 1; }
+  .chips { display: flex; gap: 6px; align-items: center; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 99px;
+    background: var(--surface-2); border: 1px solid var(--line); font-size: 13px; font-weight: 600; white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .chip .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .chip.ok { color: var(--ok); } .chip.warn { color: var(--warn); } .chip.bad { color: var(--bad); }
+  .chip svg.i { width: 16px; height: 16px; }
+  .stop {
+    height: 36px; padding: 0 16px; border-radius: 99px; border: 0; font-weight: 700; cursor: pointer;
+    background: var(--bad); color: var(--on-bad); display: inline-flex; align-items: center; gap: 6px;
+  }
+  .stop.resume { background: var(--accent); color: var(--on-accent); }
+  body.on-drive .stop { display: none; }  /* Drive has its own big Pause */
+
+  /* Bottom navigation (phone upright) */
+  .bottomnav { display: none; }
+
+  main { padding: 16px max(16px, env(safe-area-inset-right)) calc(24px + var(--nav)) max(16px, env(safe-area-inset-left)); max-width: 1400px; margin: 0 auto; }
+  section.page { display: none; }
+  section.page.on { display: block; }
+
+  /* ---------- Cards and controls ---------- */
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; margin-bottom: 14px; }
+  .card > header { display: flex; align-items: center; gap: 8px; margin: -2px 0 12px; min-height: 30px; }
+  .card > header h3 { margin: 0; font-size: 15px; font-weight: 700; }
+  .card > header .sub { color: var(--muted); font-size: 13px; }
+  .card.fold > header { cursor: pointer; margin-bottom: 0; }
+  .card.fold > header::after {
+    content: ""; width: 7px; height: 7px; border: solid var(--muted); border-width: 0 2px 2px 0;
+    transform: rotate(45deg); margin: -4px 4px 0 auto; transition: transform .15s;
+  }
+  .card.fold.open > header { margin-bottom: 12px; }
+  .card.fold.open > header::after { transform: rotate(-135deg); margin-top: 4px; }
+  .card.fold:not(.open) > :not(header) { display: none; }
+  .iconbtn {
+    width: 34px; height: 34px; display: inline-grid; place-items: center; border-radius: var(--r-sm);
+    border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); cursor: pointer; flex: none;
+  }
+  .iconbtn:hover { color: var(--text); }
+  .iconbtn.on { color: var(--accent); border-color: var(--accent); background: var(--accent-dim); }
+  .info { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line-2); background: none; color: var(--muted);
+    font-size: 12px; font-weight: 700; cursor: pointer; flex: none; padding: 0; line-height: 1; }
+  .info.on { color: var(--accent); border-color: var(--accent); }
+  .help { display: none; color: var(--muted); font-size: 13px; line-height: 1.45; margin: 6px 0 4px; }
+  .help.show { display: block; }
+  .btn {
+    height: 40px; padding: 0 16px; border-radius: var(--r-sm); border: 1px solid var(--line-2); background: var(--surface-2);
+    font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--muted); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .btn.danger { background: var(--bad); border-color: var(--bad); color: var(--on-bad); }
+  .btn.ghost { background: none; }
+  .btn.danger.ghost { background: none; color: var(--bad); }
+  .btn.big { height: 54px; font-size: 17px; width: 100%; border-radius: var(--r); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .seg { display: inline-flex; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 3px; gap: 2px; }
+  .seg button {
+    border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 7px; cursor: pointer; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 6px; font-size: 14px;
+  }
+  .seg button.on { background: var(--surface-2); color: var(--text); box-shadow: 0 0 0 1px var(--line-2); }
+  select.sel { height: 36px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 0 10px; }
+  .callout { display: flex; gap: 10px; align-items: flex-start; background: var(--warn-bg); border: 1px solid var(--warn-line);
+    color: var(--warn-text); border-radius: var(--r-sm); padding: 10px 12px; font-size: 13px; margin-bottom: 12px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 0 14px; align-items: start; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 14px; }
+  .kv dt { color: var(--muted); } .kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  .bar-track { height: 8px; border-radius: 99px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
+  .bar-fill { height: 100%; width: 0; background: var(--accent); border-radius: 99px; transition: width .3s; }
+
+  /* Stats */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+  .stat { background: var(--surface-2); border-radius: var(--r-sm); padding: 8px 12px; min-width: 0; }
+  .stat .k { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .stat .v { font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .stat .v small { font-size: 13px; color: var(--muted); font-weight: 500; margin-left: 2px; }
+  .ok-t { color: var(--ok); } .warn-t { color: var(--warn); } .bad-t { color: var(--bad); }
+
+  /* ---------- Drive ---------- */
+  .drive { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 14px; align-items: start; }
+  .drive .side { display: flex; flex-direction: column; gap: 12px; }
+  .drive .stage { display: flex; justify-content: center; gap: 24px; align-items: center; padding: 8px 0; }
+  .stick { position: relative; width: min(100%, 440px); aspect-ratio: 1; border-radius: 50%; touch-action: none;
+    background: radial-gradient(circle, var(--pad-1) 0 55%, var(--pad-2) 56%); border: 1px solid var(--line-2); }
+  .stick::before, .stick::after { content: ""; position: absolute; background: var(--line); }
+  .stick::before { left: 50%; top: 10%; bottom: 10%; width: 1px; } .stick::after { top: 50%; left: 10%; right: 10%; height: 1px; }
+  .nub { position: absolute; left: 50%; top: 50%; width: 30%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%);
+    background: radial-gradient(circle at 35% 30%, var(--knob-hi), var(--accent)); box-shadow: 0 6px 20px var(--knob-glow); z-index: 1; }
+  .slider { position: relative; width: 92px; height: min(52vh, 340px); border-radius: 46px; background: var(--pad-2); border: 1px solid var(--line-2); }
+  .slider.across { width: min(44vw, 280px); height: 92px; }
+  .slider .nub { width: 74px; }
+  .slider-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; font-weight: 600; }
+  .drive[data-layout=stick] .sl, .drive[data-layout=split] .st, .drive[data-layout=split] .tk, .drive[data-layout=tank] .st, .drive[data-layout=tank] .sp { display: none; }
+  .padcard { display: none; background: var(--surface-2); border-radius: var(--r); padding: 16px; width: min(100%, 440px); }
+  .drive.pad .stage > :not(.padcard) { display: none; }
+  .drive.pad .padcard { display: block; }
+  .axes { display: flex; gap: 16px; margin: 12px 0; }
+  .axis { width: 72px; height: 72px; border-radius: 50%; background: var(--bg); border: 1px solid var(--line); position: relative; }
+  .axis i { position: absolute; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  .controls { display: flex; gap: 8px; align-items: center; }
+  .sidebtn { display: none; }
+
+  /* ---------- Tune ---------- */
+  .tune { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(360px, 1fr); gap: 0 14px; align-items: start;
+    grid-template-areas: "live set" "chart set" "rec set" "imu set"; grid-template-rows: auto auto auto 1fr; }
+  .a-live { grid-area: live; } .a-chart { grid-area: chart; } .a-rec { grid-area: rec; } .a-imu { grid-area: imu; } .a-set { grid-area: set; }
+  .chart { height: 220px; background: var(--bg); border-radius: var(--r-sm); border: 1px solid var(--line); position: relative; overflow: hidden; }
+  .chart svg { width: 100%; height: 100%; display: block; }
+  /* Chart: legend = only the series shown, with their values (at the cursor, or now) */
+  .a-chart { position: relative; }
+  .chart { touch-action: pan-y; cursor: crosshair; }
+  .legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 2px 14px; margin-top: 8px; align-items: center; font-size: 12.5px; }
+  .legend .s { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .legend .s .n { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .legend .s .v { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+  .legend i { width: 12px; height: 3px; border-radius: 2px; display: inline-block; flex: none; }
+  .legend .more { justify-self: start; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 99px;
+    border: 1px dashed var(--line-2); background: none; color: var(--muted); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .legend .more:hover, .legend .more.on { color: var(--text); border-color: var(--accent); border-style: solid; }
+  .legend .more svg.i { width: 15px; height: 15px; }
+  .cur { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px solid var(--text); opacity: .7; pointer-events: none; }
+  .cur span { position: absolute; top: 4px; left: 6px; font-size: 11px; font-weight: 700; background: var(--surface-2); border: 1px solid var(--line-2);
+    border-radius: 6px; padding: 1px 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .cur.flip span { left: auto; right: 6px; }
+  .live { position: absolute; right: 8px; bottom: 8px; z-index: 2; display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 12px;
+    border: 0; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 13px; cursor: pointer;
+    box-shadow: 0 4px 14px var(--shadow); }
+  .live svg.i { width: 14px; height: 14px; fill: currentColor; }
+  .cdot { position: absolute; width: 9px; height: 9px; border-radius: 50%; transform: translate(-50%, -50%); border: 2px solid var(--bg); pointer-events: none; }
+  .picker { position: absolute; z-index: 6; right: 12px; left: auto; width: min(340px, calc(100% - 24px)); max-height: 330px; overflow: auto;
+    background: var(--surface-2); border: 1px solid var(--line-2); border-radius: var(--r-sm); padding: 8px 10px; box-shadow: 0 10px 30px var(--shadow); }
+  .picker h4 { margin: 8px 2px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .picker h4:first-child { margin-top: 2px; }
+  .picker label { display: flex; align-items: center; gap: 9px; padding: 6px 4px; border-radius: 7px; cursor: pointer; font-size: 14px; }
+  .picker label:hover { background: var(--surface); }
+  .picker label small { color: var(--muted); margin-left: auto; }
+  .picker input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+  .picker .foot { display: flex; gap: 8px; border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; }
+  .param { padding: 10px 0; border-top: 1px solid var(--line); }
+  .param:first-of-type { border-top: 0; padding-top: 0; }
+  .param .top { display: flex; align-items: center; gap: 8px; }
+  .param .name { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; }
+  .param .name small { color: var(--muted); font-weight: 500; margin-left: 4px; }
+  .param .val { width: 76px; height: 32px; text-align: right; background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+    padding: 0 8px; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .param .val.changed { border-color: var(--accent); color: var(--accent); }
+  .param .ctl { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+  .param input[type=range] { flex: 1; accent-color: var(--accent); height: 28px; }
+  .step { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); cursor: pointer; font-weight: 700; flex: none; }
+  .savebar {
+    position: fixed; left: 50%; bottom: calc(16px + var(--nav)); transform: translate(-50%, 140%); transition: transform .2s; z-index: 9;
+    display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 16px; border-radius: 99px;
+    background: var(--surface-2); border: 1px solid var(--accent); box-shadow: 0 10px 30px var(--shadow); white-space: nowrap;
+  }
+  .savebar.show { transform: translate(-50%, 0); }
+  .savebar .btn { height: 36px; border-radius: 99px; }
+  .menu { position: relative; }
+  .menu .list { display: none; position: absolute; right: 0; top: 40px; z-index: 5; min-width: 220px; background: var(--surface-2);
+    border: 1px solid var(--line-2); border-radius: var(--r-sm); padding: 6px; box-shadow: 0 10px 30px var(--shadow); }
+  .menu.open .list { display: block; }
+  .menu .list button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 9px 10px; border-radius: 7px; cursor: pointer; }
+  .menu .list button:hover { background: var(--surface); }
+  .drvchips { display: flex; gap: 6px; flex-wrap: wrap; }
+  /* Dialog (drive settings): centred, scrolls inside itself, never the page */
+  .dlg { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 12px;
+    background: rgba(0, 0, 0, .55); }
+  .dlg[hidden] { display: none !important; }
+  .dlg .box { width: min(620px, 100%); max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain;
+    background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r); box-shadow: 0 20px 60px var(--shadow); padding: 14px 16px; }
+  .dlg .box > header { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .dlg .box > header h3 { margin: 0; font-size: 17px; }
+  .dlg h4 { margin: 12px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .dlg .pads { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .dlg .pads .pick { border: 1px solid var(--line); background: var(--surface-2); color: var(--text); border-radius: 99px; padding: 7px 12px; cursor: pointer; font: inherit; font-size: 14px; }
+  .dlg .pads .pick.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .dgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 0 22px; }
+  .dgrid h4:first-child { margin-top: 4px; }
+  .prof { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .prof .sel { flex: 1; min-width: 0; }
+  .feel { margin-top: 10px; }
+  .feelrows { display: grid; gap: 4px; align-content: center; grid-row: span 3; }
+  .feel svg .band { fill: var(--accent); opacity: .12; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .feel { display: grid; grid-template-columns: 88px 1fr; gap: 4px 12px; align-items: center; }
+  .feel svg { grid-row: span 3; width: 88px; height: 88px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+  .feel svg .ax { stroke: var(--line-2); stroke-width: .8; }
+  .feel svg .mv { fill: none; stroke: var(--accent); stroke-width: 2.2; }
+  .feel svg .tn { fill: none; stroke: var(--c3, #f59e0b); stroke-width: 1.8; stroke-dasharray: 4 3; }
+  .dsl { display: grid; grid-template-columns: 92px 1fr 40px; gap: 8px; align-items: center; font-size: 13px; }
+  .dsl span:first-child { color: var(--muted); }
+  .dsl input { accent-color: var(--accent); width: 100%; height: 26px; margin: 0; }
+  .dsl b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+  .dlg .key { display: flex; gap: 12px; font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .dlg .key i { display: inline-block; width: 14px; height: 0; border-top: 2px solid var(--accent); vertical-align: middle; margin-right: 4px; }
+  .dlg .key i.t { border-top: 2px dashed var(--c3, #f59e0b); }
+  .dlg a { color: var(--accent); }
+  .dlg footer { display: flex; gap: 8px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+  @media (max-width: 640px) { .dgrid { grid-template-columns: 1fr; } }
+  @media (max-height: 600px) { .dlg .box { padding: 10px 16px; } .dlg h4 { margin: 9px 0 5px; } .dlg .box > header { margin-bottom: 2px; } }
+  /* Speed's second unit, tap to switch */
+  .stat.tap { cursor: pointer; } .stat .below { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  /* ---------- Drivers ---------- */
+  .boards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .board header .chip { margin-left: auto; }
+  .apply { position: sticky; top: calc(var(--bar) + 8px); z-index: 4; display: flex; align-items: center; gap: 10px; margin-bottom: 14px;
+    background: var(--glass-2); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 12px; backdrop-filter: blur(8px); }
+  .apply .muted { font-size: 13px; }
+  .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; align-items: end; }
+  .field label { display: block; font-size: 12px; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
+  .field input, .field select { width: 100%; height: 38px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; }
+  .job { display: none; position: sticky; top: calc(var(--bar) + 8px); z-index: 5; border-color: var(--accent); }
+  .job.show { display: block; }
+  .actionbar { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+  /* ---------- Updates ---------- */
+  .ver { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .ver .big { font-size: 34px; font-weight: 750; letter-spacing: -.02em; }
+  .drop { border: 2px dashed var(--line-2); border-radius: var(--r); padding: 22px; text-align: center; color: var(--muted); cursor: pointer; margin-top: 14px; }
+  .drop:hover { border-color: var(--accent); color: var(--text); }
+  .drop svg.i { width: 30px; height: 30px; color: var(--accent); }
+  .checks { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 6px; font-size: 14px; }
+  .checks li { display: flex; gap: 8px; align-items: center; }
+  .checks .y { color: var(--ok); font-weight: 800; } .checks .n { color: var(--bad); font-weight: 800; }
+  .arrow { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 700; margin: 6px 0 2px; }
+  .arrow .from { color: var(--muted); } .arrow .to { color: var(--accent); }
+  .steps { list-style: none; margin: 14px 0; padding: 0; display: grid; gap: 12px; }
+  .steps li { display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: center; color: var(--muted); }
+  .steps .n { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line-2); display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+  .steps li.now { color: var(--text); } .steps li.now .n { border-color: var(--accent); color: var(--accent); }
+  .steps li.done .n { border-color: var(--ok); background: var(--ok); color: var(--on-ok); }
+  .steps .sub { font-size: 13px; color: var(--muted); }
+  .done-card { display: none; text-align: center; padding: 18px 0 6px; }
+  .done-card .tick { width: 64px; height: 64px; border-radius: 50%; background: var(--ok); color: var(--on-ok); display: grid; place-items: center; margin: 0 auto 10px; }
+  .done-card .tick svg.i { width: 34px; height: 34px; stroke-width: 3; }
+  .ota[data-s=idle] .s-file, .ota[data-s=idle] .s-run, .ota[data-s=file] .s-idle, .ota[data-s=file] .s-run,
+  .ota[data-s=run] .s-idle, .ota[data-s=run] .s-file, .ota[data-s=done] .s-idle, .ota[data-s=done] .s-file { display: none; }
+  .ota[data-s=done] .done-card { display: block; } .ota[data-s=done] .steps { display: none; }
+  .drvrow { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+  .drvrow:first-of-type { border-top: 0; }
+
+  /* ---------- Log ---------- */
+  .log { height: min(60vh, 520px); overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm);
+    padding: 8px 10px; font: 12.5px/1.55 ui-monospace, "Cascadia Mono", Menlo, monospace; }
+  .log .t { color: var(--muted); margin-right: 8px; } .log .pg { color: var(--accent); } .log .w { color: var(--warn); }
+  .test-now { font-size: 18px; font-weight: 650; margin: 6px 0 10px; }
+  .test-steps { margin: 10px 0 0; padding-left: 22px; font-size: 13px; color: var(--muted); }
+  .test-steps li.ok::marker { color: var(--ok); } .test-steps li.now { color: var(--text); font-weight: 600; }
+
+  /* ---------- Info ---------- */
+  .lights { display: grid; gap: 8px; font-size: 14px; }
+  .lights div { display: flex; gap: 10px; align-items: center; }
+  /* Status lights, lit like the robot's: dim steady colours; colour cycle (11 s);
+     bright red, steady or a 0.5 s flash. */
+  .lights i { --c: #888; width: 14px; height: 14px; border-radius: 50%; flex: none; background: var(--c);
+    box-shadow: 0 0 6px 1px color-mix(in srgb, var(--c) 70%, transparent), inset 0 0 0 1px rgba(0, 0, 0, .2); }
+  .lights i.wheel { background: currentColor; box-shadow: 0 0 6px 1px currentColor; animation: wheel 11s linear infinite; }
+  .lights i.bright { width: 16px; height: 16px; margin: -1px; box-shadow: 0 0 12px 3px var(--c); }
+  .lights i.flash { animation: flash 2s steps(1) infinite; }
+  @keyframes wheel { 0%, 100% { color: #ff2020; } 16.7% { color: #ffe020; } 33.3% { color: #20ff20; } 50% { color: #20ffff; } 66.7% { color: #2040ff; } 83.3% { color: #ff20ff; } }
+  @keyframes flash { 0% { opacity: 1; } 25% { opacity: .12; box-shadow: none; } }
+  @media (prefers-reduced-motion: reduce) { .lights i { animation: none !important; } }
+  /* Settings */
+  .wstat { display: grid; gap: 4px; font-size: 14px; }
+  .wstat .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 7px; vertical-align: 1px; }
+  .wstat .dot.ok { background: var(--ok); }
+  .nets { display: grid; gap: 4px; margin-top: 8px; }
+  .net { display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm);
+    background: var(--bg); color: var(--text); font-weight: 600; cursor: pointer; text-align: left; }
+  .net .muted { font-weight: 500; }
+  .net .lock { width: 15px; height: 15px; margin-left: auto; color: var(--muted); }
+  .net.on { border-color: var(--ok); } .net.pick { border-color: var(--accent); }
+  .bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }
+  .bars i { width: 3px; background: var(--line-2); border-radius: 1px; } .bars i:nth-child(1) { height: 4px; } .bars i:nth-child(2) { height: 7px; }
+  .bars i:nth-child(3) { height: 10px; } .bars i:nth-child(4) { height: 14px; }
+  .bars.b1 i:nth-child(-n+1), .bars.b2 i:nth-child(-n+2), .bars.b3 i:nth-child(-n+3), .bars.b4 i { background: var(--text); }
+  .check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; }
+  .check input { accent-color: var(--accent); width: 16px; height: 16px; }
+  .card .sep { border-top: 1px solid var(--line); margin: 14px 0 12px; }
+  .swatches { display: flex; gap: 10px; flex-wrap: wrap; }
+  .sw { width: 34px; height: 34px; border-radius: 50%; border: 2px solid transparent; padding: 3px; background: none; cursor: pointer; }
+  .sw span { display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--d); }
+  :root[data-theme="light"] .sw span { background: var(--l); }
+  .sw.on { border-color: var(--text); }
+  .kv2 { display: grid; grid-template-columns: auto 1fr; gap: 10px 14px; align-items: center; margin-top: 16px; }
+  .kv2 .seg { justify-self: start; }
+  /* Theme tiles: a small picture of each theme */
+  .themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .theme { border: 2px solid var(--line); border-radius: var(--r-sm); padding: 0; background: none; cursor: pointer; overflow: hidden; text-align: left; }
+  .theme.on { border-color: var(--accent); }
+  .theme .pic { height: 64px; padding: 8px; display: flex; flex-direction: column; gap: 5px; background: var(--t-bg); }
+  .theme .pic b { display: block; height: 10px; border-radius: 3px; background: var(--t-surface); border: 1px solid var(--t-line); }
+  .theme .pic b:nth-child(2) { width: 70%; }
+  .theme .pic b.a { width: 40%; background: var(--t-accent); border-color: var(--t-accent); }
+  .theme .lab { display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; font-weight: 600; font-size: 13px; background: var(--surface); }
+  .theme .lab .tick { color: var(--accent); visibility: hidden; }
+  .theme.on .lab .tick { visibility: visible; }
+  .theme[data-th="dark"] { --t-bg: #0f1115; --t-surface: #171a20; --t-line: #2a2f38; --t-accent: #4fa3ff; }
+  .theme[data-th="light"] { --t-bg: #eef1f5; --t-surface: #ffffff; --t-line: #dce1e8; --t-accent: #1f6fd1; }
+  .theme[data-th="oled"] { --t-bg: #000; --t-surface: #0b0b0c; --t-line: #1e1f22; --t-accent: #4fa3ff; }
+  details.how { border-top: 1px solid var(--line); padding: 10px 0; }
+  details.how:first-of-type { border-top: 0; padding-top: 0; }
+  details.how summary { cursor: pointer; font-weight: 600; }
+  details.how p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+
+  /* ---------- PC: wide; phone upright; held sideways ---------- */
+  @media (max-width: 1000px) {
+    .tune { grid-template-columns: 1fr; grid-template-areas: "live" "chart" "set" "rec" "imu"; grid-template-rows: none; }
+    .drive { grid-template-columns: 1fr; }
+    .drive .side { order: 2; }
+  }
+  @media (orientation: portrait) and (max-width: 700px) {
+    :root { --bar: 52px; --nav: 64px; }
+    .tabs { display: none; }
+    .brand .name { font-size: 15px; }
+    .mock, .appbar .fullbtn, .chip.batt .sep { display: none; }
+    .chip.batt { padding: 2px 10px; height: auto; min-height: 34px; }
+    .chip.batt .bt { display: flex; flex-direction: column; line-height: 1.1; }
+    .chip.batt .volts { font-size: 10.5px; color: var(--muted); font-weight: 600; }
+    body.on-drive .appbar .fullbtn { display: inline-grid; }  /* Drive has no Pause in the bar: room for it */
+    .appbar { gap: 8px; } .chips { gap: 6px; }
+    .tune .stats { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .stat { padding: 6px 8px; } .stat .v { font-size: 17px; } .stat .k { font-size: 11px; }
+    .bottomnav {
+      display: grid; grid-template-columns: repeat(7, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+      height: calc(var(--nav) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
+      background: var(--glass); border-top: 1px solid var(--line); backdrop-filter: blur(8px);
+    }
+    .bottomnav button { border: 0; background: none; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 3px; font-size: 11px; font-weight: 600; cursor: pointer; }
+    .bottomnav button.on { color: var(--text); }
+    .bottomnav button.on svg { color: var(--accent); }
+    .bottomnav svg.i { width: 22px; height: 22px; }
+    main { padding: 10px 10px calc(16px + var(--nav)); }
+    .card { padding: 12px 14px; margin-bottom: 10px; }
+    .boards { grid-template-columns: 1fr; }
+    /* Drive upright: stats, stick, controls, big Pause: one screen, no scrolling */
+    .drive { display: flex; flex-direction: column; align-items: stretch; gap: 10px; height: calc(100dvh - var(--bar) - var(--nav) - 26px); }
+    .drive .side { display: contents; }
+    .drive .stats { order: 1; grid-template-columns: repeat(3, 1fr); }
+    .drive .stage { order: 2; flex: 1; min-height: 0; padding: 0; }
+    .drive .stick { width: min(100%, 44dvh); }
+    .drive .slider { height: min(40dvh, 300px); }
+    .drive .slider.across { width: 44vw; height: 92px; }
+    .drive .controls { order: 3; }
+    .drive .pausebig { order: 4; }
+    .drive .gp { display: none; }
+  }
+  @media (orientation: landscape) and (max-height: 600px) {
+    :root { --bar: 46px; }
+    .brand .name, .mock { display: none; }
+    .tab span { display: none; }
+    .tab.on span { display: inline; }
+    .tab { padding: 7px 10px; }
+    main { padding: 8px max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left)); max-width: none; }
+    .card { margin-bottom: 10px; }
+    /* Drive sideways: thumbs at the two ends, everything else between them */
+    .drive { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "l mid r"; gap: 16px;
+      height: calc(100dvh - var(--bar) - 20px); align-items: center; }
+    .drive .stage { display: contents; }
+    .drive .stick { grid-area: r; width: min(calc(100dvh - var(--bar) - 30px), 40vw, 320px); margin-right: 14px; }
+    .drive.left .stick { grid-area: l; margin: 0 0 0 14px; }
+    .drive .ls { grid-area: l; margin-left: 18px; }
+    .drive .rs { grid-area: r; margin-right: 18px; }
+    .drive .slider { height: calc(100dvh - var(--bar) - 60px); max-height: 400px; }
+    .drive .slider.across { width: min(30vw, 260px); height: 92px; }
+    .drive .side { grid-area: mid; gap: 8px; }
+    .drive .stats { grid-template-columns: repeat(3, 1fr); }
+    .drive .stat { padding: 6px 10px; } .drive .stat .v { font-size: 17px; }
+    .drive .gp { display: none; }
+    .drive .sidebtn { display: inline-grid; }
+    .drive[data-layout=split] .sidebtn, .drive[data-layout=tank] .sidebtn { display: none; }
+    .drive .pausebig .btn.big { height: 48px; }
+    .drive.pad { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "mid r"; }
+    .drive.pad .padcard { grid-area: r; }
+    /* Tune sideways: the live numbers and the chart side by side */
+    .tune { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); grid-template-areas: "live chart" "set set" "rec imu"; align-items: stretch; }
+    .tune .a-live .stats { grid-template-columns: repeat(2, 1fr); }
+    .tune .chart { height: 150px; }
+    .tune .a-set, .tune .a-rec, .tune .a-imu { align-self: start; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-drive" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></symbol>
+  <symbol id="i-tune" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+  <symbol id="i-drivers" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+  <symbol id="i-updates" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+  <symbol id="i-log" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></symbol>
+  <symbol id="i-batt" viewBox="0 0 24 24"><rect x="3" y="7" width="16" height="10" rx="2"/><path d="M22 11v2"/><path d="M6 10v4M9 10v4M12 10v4" /></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 7h13l-4-4M17 17H4l4 4"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></symbol>
+  <symbol id="i-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="currentColor"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+</svg>
+
+<header class="appbar">
+  <div class="brand"><span class="conn" title="Connected"></span><span class="name">SBR</span><span class="mock">mockup</span></div>
+  <nav class="tabs" id="tabs"></nav>
+  <div class="spacer"></div>
+  <div class="chips">
+    <span class="chip ok" id="stateChip"><span class="dot"></span><span>Balancing</span></span>
+    <span class="chip batt"><svg class="i"><use href="#i-batt"/></svg><span class="bt"><b>58%</b><span class="volts"><span class="sep"> · </span>11.4 V</span></span></span>
+  </div>
+  <button class="iconbtn fullbtn" title="Full screen"><svg class="i"><use href="#i-full"/></svg></button>
+  <button class="stop" id="stopBtn"><svg class="i"><use href="#i-pause"/></svg><span>Pause</span></button>
+</header>
+
+<main>
+  <!-- ================= Drive ================= -->
+  <section class="page" id="p-drive">
+    <div class="drive" id="driveBox" data-layout="stick">
+      <div class="stage">
+        <div class="stick st"><div class="nub" style="left:56%;top:38%"></div></div>
+        <div class="slider-wrap sl sp ls"><div class="slider"><div class="nub" style="top:34%"></div></div>Move</div>
+        <div class="slider-wrap sl sp rs"><div class="slider across"><div class="nub"></div></div>Turn</div>
+        <div class="slider-wrap sl tk ls"><div class="slider"><div class="nub" style="top:30%"></div></div>Left wheel</div>
+        <div class="slider-wrap sl tk rs"><div class="slider"><div class="nub" style="top:44%"></div></div>Right wheel</div>
+        <div class="padcard">
+          <div class="row" style="justify-content:space-between"><b>Retroid Pocket Controller</b><span class="chip ok"><span class="dot"></span>Driving</span></div>
+          <div class="axes"><div class="axis"><i style="left:50%;top:30%"></i></div><div class="axis"><i style="left:62%;top:50%"></i></div>
+            <div class="muted small">move 0.40<br>turn 0.12<br><br>A/B/X/Y pause · Start resumes</div></div>
+          <button class="btn" onclick="togglePad()">Use touch instead</button>
+        </div>
+      </div>
+      <div class="side">
+        <div class="stats">
+          <div class="stat"><div class="k">Tilt</div><div class="v">+0.4<small>°</small></div></div>
+          <div class="stat tap" title="Tap: km/h or mph" onclick="switchUnit(this)"><div class="k">Speed</div><div class="v">0.32<small>m/s</small></div><div class="below">1.2 km/h</div></div>
+          <div class="stat"><div class="k">Turn</div><div class="v">12<small>°/s</small></div></div>
+        </div>
+        <div class="controls">
+          <div class="seg" id="layoutSeg">
+            <button class="on" data-l="stick" title="One stick">Stick</button>
+            <button data-l="split" title="Two sliders: move + turn">Move+Turn</button>
+            <button data-l="tank" title="One slider per wheel">Tank</button>
+          </div>
+          <div class="spacer"></div>
+          <button class="iconbtn sidebtn" title="Stick to the other end" onclick="driveBox.classList.toggle('left')"><svg class="i"><use href="#i-swap"/></svg></button>
+          <button class="iconbtn" title="Drive settings" onclick="openDrive()"><svg class="i"><use href="#i-gear"/></svg></button>
+        </div>
+        <div class="pausebig"><button class="btn big danger" id="pauseBig" onclick="toggleRun()">Pause</button></div>
+        <div class="card gp">
+          <header><h3>Controller</h3><span class="sub">gamepad, USB or Bluetooth</span><button class="info" onclick="help(this)">i</button></header>
+          <p class="help">Any face button pauses, Start resumes. A handheld's own controls count: press a button once to wake it. Needs Chrome or Edge.</p>
+          <div class="row"><select class="sel" style="flex:1"><option>Touch only</option><option>0: Xbox Wireless Controller</option></select><button class="btn">Rescan</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= Tune ================= -->
+  <section class="page" id="p-tune">
+    <div class="tune">
+        <div class="card a-live">
+          <div class="stats">
+            <div class="stat"><div class="k">Tilt</div><div class="v">+0.42<small>°</small></div></div>
+            <div class="stat"><div class="k">Set point</div><div class="v">-0.15<small>°</small></div></div>
+            <div class="stat"><div class="k">Wheels</div><div class="v">1.8<small>rad/s</small></div></div>
+            <div class="stat"><div class="k">Loop</div><div class="v">962<small>Hz</small></div></div>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <span class="chip ok"><span class="dot"></span>Left RUN</span><span class="chip ok"><span class="dot"></span>Right RUN</span>
+            <span class="muted small">0.21 A · 0.19 A</span>
+          </div>
+        </div>
+        <div class="card a-chart">
+          <header>
+            <div class="seg" id="chartSeg"><button class="on">Balance</button><button>IMU</button><button>Battery</button></div>
+            <div class="spacer"></div>
+            <select class="sel"><option>30 s</option><option>2 min</option><option>10 min</option><option>1 h</option></select>
+            <button class="iconbtn" id="pauseChart" title="Pause chart" onclick="pinned ? unpin() : pin(curK ?? 120)"><svg class="i"><use href="#i-pause"/></svg></button>
+          </header>
+          <div class="chart" id="chartBox"><svg id="chartSvg" viewBox="0 0 600 220" preserveAspectRatio="none"></svg>
+            <div class="cur" id="cur" hidden><span id="curT"></span></div><div id="curDots"></div>
+            <button class="live" id="liveBtn" onclick="event.stopPropagation(); unpin()" onpointerdown="event.stopPropagation()" hidden><svg class="i"><use href="#i-play"/></svg>Live</button></div>
+          <div class="legend" id="legend"></div>
+          <div class="picker" id="picker" hidden></div>
+        </div>
+        <div class="card a-rec">
+          <header><h3>Record</h3><span class="sub">every cycle, 960/s</span><button class="info" onclick="help(this)">i</button></header>
+          <p class="help">Tilt, rates, heading, wheels, set points, currents and timing. To catch a stand-up: lay it down, choose “When it balances”, press Record, stand it up.</p>
+          <div class="row">
+            <div class="seg"><button>5 s</button><button class="on">10 s</button><button>20 s</button><button>60 s</button></div>
+            <div class="seg"><button class="on">When it balances</button><button>Now</button></div>
+          </div>
+          <div class="row" style="margin-top:12px">
+            <button class="btn primary"><svg class="i"><use href="#i-rec"/></svg>Record</button>
+            <button class="btn"><svg class="i"><use href="#i-down"/></svg>CSV</button>
+            <span class="muted small">Last: 10 s, 9600 rows</span>
+          </div>
+        </div>
+        <div class="card a-imu">
+          <header><h3>IMU</h3><span class="sub">gyro offsets in use</span><div class="spacer"></div><button class="btn">Zero IMU</button></header>
+          <div class="kv"><dt>X</dt><dd>+0.102 °/s</dd><dt>Y</dt><dd>−0.198 °/s</dd><dt>Z</dt><dd>+0.251 °/s</dd><dt>Saved</dt><dd>yes, noise 0.05 °/s</dd></div>
+        </div>
+        <div class="card a-set">
+          <header><h3>Tuning</h3><span class="sub">apply at once</span><div class="spacer"></div>
+            <div class="menu" id="setMenu">
+              <button class="iconbtn" title="More" onclick="setMenu.classList.toggle('open')"><svg class="i"><use href="#i-more"/></svg></button>
+              <div class="list"><button>Export to file</button><button>Import from file…</button><button>Slider limits…</button><button>Revert to saved</button><button style="color:var(--bad)">Factory defaults</button></div>
+            </div>
+          </header>
+          <div class="seg" style="display:flex" id="groupSeg"><button class="on">Balance</button><button>Hold</button><button>Driving</button><button>Limits</button></div>
+          <div id="params" style="margin-top:12px"></div>
+        </div>
+    </div>
+    <div class="savebar" id="savebar"><span><b id="dirtyN">1</b> unsaved change</span><button class="btn ghost" onclick="clean()">Revert</button><button class="btn primary" onclick="clean()">Save</button></div>
+  </section>
+
+  <!-- ================= Drivers ================= -->
+  <section class="page" id="p-drivers">
+    <div class="card job" id="job">
+      <div class="row" style="justify-content:space-between"><b>Identify motor · left board</b><button class="btn danger" onclick="job.classList.remove('show')">Stop</button></div>
+      <div class="bar-track" style="margin-top:10px"><div class="bar-fill" style="width:42%"></div></div>
+      <div class="muted small" style="margin-top:6px">Measuring inductance… 8 s left</div>
+    </div>
+    <div class="boards">
+      <div class="card board"><header><h3>Left</h3><span class="sub">node 1</span><span class="chip ok"><span class="dot"></span>RUN</span></header>
+        <dl class="kv"><dt>Firmware</dt><dd>1.13.0 · protocol 12</dd><dt>Supply</dt><dd>11.39 V · 0.12 A</dd><dt>Battery</dt><dd>3S Li-Ion</dd><dt>Motor</dt><dd>11 pp · 2.8 Ω · 145 Kv</dd><dt>Errors</dt><dd>0</dd></dl></div>
+      <div class="card board"><header><h3>Right</h3><span class="sub">node 2</span><span class="chip ok"><span class="dot"></span>RUN</span></header>
+        <dl class="kv"><dt>Firmware</dt><dd>1.13.0 · protocol 12</dd><dt>Supply</dt><dd>11.38 V · 0.10 A</dd><dt>Battery</dt><dd>3S Li-Ion</dd><dt>Motor</dt><dd>11 pp · 2.8 Ω · 145 Kv</dd><dt>Errors</dt><dd>0</dd></dl></div>
+    </div>
+    <div class="apply"><span class="muted">Apply to</span><div class="seg"><button class="on">Both</button><button>Left</button><button>Right</button></div>
+      <div class="spacer"></div><span class="muted">Pause the robot for this tab</span></div>
+    <div class="grid2">
+      <div>
+        <div class="card fold open"><header><h3>Power</h3><span class="sub">3S Li-Ion · 2 A</span></header>
+          <div class="fields">
+            <div class="field"><label>Battery</label><select><option>Li-Ion</option><option>LiPo</option><option>LiHV</option><option>DC supply</option></select></div>
+            <div class="field"><label>Cells</label><select><option>3</option><option>2</option><option>4</option></select></div>
+            <div class="field"><label>Current limit (A)</label><input value="2"></div>
+            <button class="btn">Set</button>
+          </div></div>
+        <div class="card fold"><header><h3>Current loop</h3><span class="sub">P 3 · I 1500 · 0.5 ms</span></header>
+          <div class="fields"><div class="field"><label>P</label><input value="3"></div><div class="field"><label>I</label><input value="1500"></div>
+            <div class="field"><label>Filter (ms)</label><input value="0.5"></div><button class="btn">Set</button></div></div>
+        <div class="card fold"><header><h3>Motor</h3><span class="sub">11 pp · 2.8 Ω · 1.1 mH · 145 Kv</span></header>
+          <div class="fields"><div class="field"><label>Pole pairs</label><input value="11"></div><div class="field"><label>R (Ω)</label><input value="2.8"></div>
+            <div class="field"><label>L (mH)</label><input value="1.1"></div><div class="field"><label>Kv</label><input value="145"></div><button class="btn">Set</button></div></div>
+        <div class="card fold"><header><h3>Anti-cogging</h3><span class="sub">on · table 98%</span></header>
+          <div class="fields"><div class="field"><label>Mode</label><select><option>On</option><option>Off</option><option>Slots only</option></select></div><button class="btn">Set</button></div></div>
+        <div class="card"><div class="actionbar"><button class="btn ghost">Copy report</button><button class="btn ghost">Read again</button><button class="btn">Restart</button><button class="btn">Revert</button><button class="btn primary">Save &amp; restart</button></div></div>
+      </div>
+      <div>
+        <div class="card fold open"><header><h3>Calibrate</h3><span class="sub">the board turns the wheel</span></header>
+          <div class="callout"><b>⚠</b><span>Lift the robot so the wheels turn freely. Stop, Pause or BOOT ends it.</span></div>
+          <div class="row"><button class="btn" onclick="job.classList.add('show');scrollTo(0,0)">Identify motor</button><button class="btn">Align sensor</button></div>
+          <div class="row" style="margin-top:8px"><button class="btn">Measure anti-cogging</button><button class="btn ghost">Refine</button><button class="btn ghost">Clear</button></div></div>
+        <div class="card fold"><header><h3>Motor test</h3><span class="sub">hold to turn, max 0.5 A</span></header>
+          <div class="callout"><b>⚠</b><span>Prop it upright, wheels off the ground.</span></div>
+          <div class="row"><div class="field" style="width:110px"><label>Current (A)</label><input value="0.1"></div>
+            <button class="btn">Hold: back</button><button class="btn">Hold: forwards</button><button class="btn primary">Check both</button></div></div>
+        <div class="card fold"><header><h3>Wiring</h3><span class="sub">side, direction, node</span></header>
+          <div class="row"><button class="btn">Swap left and right</button><button class="btn">Reverse direction</button></div>
+          <div class="fields" style="margin-top:10px"><div class="field"><label>Board at node</label><select><option>1</option></select></div>
+            <div class="field"><label>becomes</label><select><option>3</option></select></div><button class="btn">Change</button></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= Updates ================= -->
+  <section class="page" id="p-updates">
+    <div class="grid2">
+      <div class="card ota" id="ota" data-s="idle">
+        <header><h3>Robot firmware</h3><span class="sub">controller (ESP32-S31)</span><button class="info" onclick="help(this)">i</button></header>
+        <p class="help">From the firmware build: .pio/build/s31zero/firmware.bin. Settings are kept. If the new firmware doesn't run for 10 seconds, the robot goes back to this one by itself.</p>
+        <div class="ver"><span class="big">0.9.2</span><span class="muted">running · build a3ee094 · 17 Dec</span></div>
+        <div class="s-idle">
+          <div class="drop" onclick="otaFile()"><svg class="i"><use href="#i-updates"/></svg><div><b>Choose firmware.bin</b></div><div class="small">or drop it here</div></div>
+        </div>
+        <div class="s-file">
+          <div class="arrow"><span class="from">0.9.2</span><span>→</span><span class="to">0.9.3</span></div>
+          <div class="muted small">firmware.bin · 1.27 MB · built 18 Dec</div>
+          <ul class="checks">
+            <li><span class="y">✓</span>Firmware for this robot (SBR)</li>
+            <li><span class="y">✓</span>Motors paused</li>
+            <li><span class="y">✓</span>No driver update running</li>
+            <li><span class="y">✓</span>Battery 58%</li>
+          </ul>
+          <div class="row"><button class="btn primary" onclick="otaRun()">Install 0.9.3</button><button class="btn ghost" onclick="ota.dataset.s='idle'">Cancel</button></div>
+        </div>
+        <div class="s-run">
+          <ol class="steps" id="otaSteps">
+            <li data-k="up"><span class="n">1</span><div>Sending<div class="sub" id="upText">0%</div><div class="bar-track" style="margin-top:6px"><div class="bar-fill" id="upBar"></div></div></div></li>
+            <li data-k="rs"><span class="n">2</span><div>Restarting<div class="sub">the robot starts the new firmware</div></div></li>
+            <li data-k="rc"><span class="n">3</span><div>Reconnecting<div class="sub">rejoin SBR-1A2B if the phone left it</div></div></li>
+            <li data-k="ck"><span class="n">4</span><div>Checking<div class="sub">the robot reports its version</div></div></li>
+          </ol>
+          <div class="done-card"><div class="tick"><svg class="i"><use href="#i-check"/></svg></div>
+            <div style="font-size:20px;font-weight:700">Updated to 0.9.3</div><div class="muted small">in 21 s · settings kept</div>
+            <button class="btn" style="margin-top:12px" onclick="ota.dataset.s='idle'">Done</button></div>
+        </div>
+      </div>
+      <div class="card">
+        <header><h3>Motor driver firmware</h3><span class="sub">over CAN, one board after the other</span><button class="info" onclick="help(this)">i</button></header>
+        <p class="help">The update image from the BLDC-Driver build, like minifoc_mk2-1.13.0.bin (not the -full one). About 15 s per board. A board that stops halfway waits in its bootloader: update it again.</p>
+        <div class="drvrow"><div><b>Left</b> <span class="muted small">node 1 · MiniFOC Mk2 rev 2</span></div><span class="chip">1.13.0</span>
+          <div class="bar-track" style="grid-column:1/-1"><div class="bar-fill" style="width:100%;background:var(--ok)"></div></div><div class="muted small">Updated to 1.14.0 ✓</div></div>
+        <div class="drvrow"><div><b>Right</b> <span class="muted small">node 2 · MiniFOC Mk2 rev 2</span></div><span class="chip">1.13.0</span>
+          <div class="bar-track" style="grid-column:1/-1"><div class="bar-fill" style="width:38%"></div></div><div class="muted small">Writing… 38%</div></div>
+        <div class="drop" style="padding:14px"><b>Choose a driver image</b> <span class="small">minifoc_mk2-x.y.z.bin</span></div>
+        <div class="row" style="margin-top:12px"><div class="seg"><button class="on">Both</button><button>Left</button><button>Right</button></div><div class="spacer"></div>
+          <button class="btn primary">Update to 1.14.0</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= Log ================= -->
+  <section class="page" id="p-log">
+    <div class="card fold open"><header><h3>Automated tests</h3><span class="sub">stage8-driving.json · 9 steps · about 10 min</span></header>
+      <div class="test-now">Push it forwards gently and let go.</div>
+      <div class="bar-track"><div class="bar-fill" style="width:33%"></div></div>
+      <div class="row" style="margin-top:12px"><button class="btn primary">Continue</button><button class="btn danger">Stop test</button><div class="spacer"></div><button class="btn ghost">Load test file…</button></div>
+      <ol class="test-steps"><li class="ok">Wait until it balances</li><li class="ok">Top speed 0.5 m/s</li><li class="now">Push forwards (record 15 s)</li><li>Push backwards (record 15 s)</li><li>Drive forwards 2 s</li></ol>
+    </div>
+    <div class="card"><header><h3>Log</h3><div class="spacer"></div>
+      <div class="seg"><button class="on">All</button><button>Robot</button><button>This page</button></div>
+      <button class="iconbtn on" title="Follow">↧</button><button class="iconbtn" title="Export"><svg class="i"><use href="#i-down"/></svg></button></header>
+      <div class="log">
+        <div><span class="t">+    0.412</span>SBR 0.9.2 (git a3ee094)</div>
+        <div><span class="t">+    0.508</span>IMU: LSM6DSV16X ok, 960 Hz</div>
+        <div><span class="t">+    1.203</span>CAN: left 1.13.0, right 1.13.0</div>
+        <div><span class="t">+    3.911</span>Drivers: both RUN</div>
+        <div class="pg"><span class="t">14:02:11</span>Connected</div>
+        <div class="pg"><span class="t">14:02:15</span>Resume</div>
+        <div><span class="t">+   21.774</span>Balancing</div>
+        <div class="w"><span class="t">+   64.019</span>Tipped over (27°)</div>
+        <div class="pg"><span class="t">14:03:02</span>Saved</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= Info ================= -->
+  <section class="page" id="p-info">
+    <div class="grid2">
+      <div>
+        <div class="card"><header><h3>This robot</h3></header>
+          <dl class="kv">
+            <dt>Wi-Fi</dt><dd>SBR-1A2B</dd>
+            <dt>Password</dt><dd>•••••••• <button class="info" title="Show">👁</button> <button class="info" title="Copy">⧉</button></dd>
+            <dt>Address</dt><dd>192.168.4.1 <button class="info" title="Copy">⧉</button></dd>
+            <dt>Firmware</dt><dd>0.9.2 · a3ee094</dd>
+            <dt>Drivers</dt><dd>1.13.0 · 1.13.0</dd>
+            <dt>Power</dt><dd>3S Li-Ion · 58% · 11.39 V</dd>
+            <dt>This screen</dt><dd id="screenSize">-</dd>
+          </dl>
+        </div>
+        <div class="card"><header><h3>Status light</h3></header>
+          <div class="lights">
+            <div><i class="wheel"></i>Motors not started (slow colour cycle)</div>
+            <div><i style="--c:#30d060"></i>Paused: motors on at 0 A</div>
+            <div><i style="--c:#f0d020"></i>Waiting to be held upright</div>
+            <div><i style="--c:#ffffff"></i>Balancing</div>
+            <div><i style="--c:#c02020"></i>Fell over, safety stop, or a driver fault</div>
+            <div><i class="bright flash" style="--c:#ff1a1a"></i>Bright flash: an IMU data fault (check its connection)</div>
+            <div><i class="bright" style="--c:#ff1a1a"></i>Bright, steady: the IMU hasn't answered since switching on</div>
+            <div><i style="--c:#e040e0"></i>Motor test from the serial console</div>
+          </div></div>
+      </div>
+      <div class="card"><header><h3>How to</h3></header>
+        <details class="how"><summary>Start balancing</summary><p>Start the motors (Tune), wait for both RUN, press Resume, then hold it upright and still: it takes over.</p></details>
+        <details class="how"><summary>Stop</summary><p>Pause (top right), any face button on a gamepad, or BOOT on the board. Hold it first: it falls over.</p></details>
+        <details class="how"><summary>After a fall</summary><p>The motors cut out past 25° forwards or back, or 30° sideways. Resume and stand it up.</p></details>
+        <details class="how"><summary>Drive</summary><p>Let go and it stops and holds its place. It also stops if the page loses its connection.</p></details>
+        <details class="how"><summary>Use a gamepad</summary><p>Press a button once to wake it; touch controls hide. Face buttons pause, Start resumes.</p></details>
+        <details class="how"><summary>It turns by itself</summary><p>Lay it down still and press Zero IMU (Tune).</p></details>
+        <details class="how"><summary>It creeps or leans</summary><p>Adjust Balance angle (Tune), then Save.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= Settings (proposal) ================= -->
+  <section class="page" id="p-settings">
+    <div class="grid2">
+      <div>
+        <div class="card"><header><h3>Wi-Fi</h3><span class="sub">proposal</span><button class="info" onclick="help(this)">i</button></header>
+          <p class="help">Joined to a network, the robot keeps its own network on too (unless you switch it off), so you can always reach it at 192.168.4.1. If it can't join within 30 s of switching on, it starts its own network by itself. To get back to its own network from anywhere: hold BOOT for 5 s while it's paused (the light flashes blue).</p>
+          <div class="wstat">
+            <div><span class="dot ok"></span><b>Joined HomeNet</b><span class="muted small"> · signal good (−58 dBm)</span></div>
+            <div class="muted small">192.168.1.47 · sbr-1a2b.local</div>
+            <div><span class="dot ok"></span><b>Own network SBR-1A2B</b><span class="muted small"> · on · 1 connected (you) · 192.168.4.1</span></div>
+          </div>
+          <div class="seg" style="display:flex;margin:12px 0" id="wifiSeg"><button data-w="ap">Own network only</button><button class="on" data-w="sta">Join a network</button></div>
+          <div id="wifiJoin">
+            <div class="row"><b class="small">Networks</b><div class="spacer"></div><button class="btn sm"><svg class="i"><use href="#i-refresh"/></svg>Scan</button></div>
+            <div class="nets">
+              <button class="net on"><span class="bars b4"><i></i><i></i><i></i><i></i></span>HomeNet<span class="muted small">joined</span><svg class="i lock"><use href="#i-lock"/></svg></button>
+              <button class="net" onclick="this.parentElement.querySelectorAll('.net').forEach(n=>n.classList.toggle('pick', n===this))"><span class="bars b3"><i></i><i></i><i></i><i></i></span>Workshop<svg class="i lock"><use href="#i-lock"/></svg></button>
+              <button class="net"><span class="bars b2"><i></i><i></i><i></i><i></i></span>Neighbour-5G<span class="muted small">5 GHz: can't join</span></button>
+              <button class="net"><span class="bars b1"><i></i><i></i><i></i><i></i></span>Café guest<span class="muted small">open</span></button>
+            </div>
+            <div class="fields" style="margin-top:10px">
+              <div class="field"><label>Password for Workshop</label><input class="inp" type="password" value="hunter2hunter2"></div>
+              <button class="btn primary">Join</button>
+            </div>
+            <label class="check"><input type="checkbox" checked> Keep its own network on too <span class="muted small">(recommended)</span></label>
+            <div class="row" style="margin-top:10px"><button class="btn sm ghost">Other network…</button><div class="spacer"></div><button class="btn sm danger ghost">Forget HomeNet</button></div>
+          </div>
+          <div class="sep"></div>
+          <div class="row"><b class="small">Own network</b><div class="spacer"></div><span class="muted small">SBR-1A2B · ••••••••</span><button class="btn sm">Change…</button></div>
+        </div>
+      </div>
+      <div>
+        <div class="card"><header><h3>This screen</h3><span class="sub">kept on this device</span></header>
+          <div class="small muted" style="margin-bottom:6px">Theme</div>
+
+          <div class="themes" id="themes">
+            <button class="theme" data-th="dark"><div class="pic"><b></b><b></b><b class="a"></b></div><div class="lab">Dark<span class="tick">✓</span></div></button>
+            <button class="theme" data-th="light"><div class="pic"><b></b><b></b><b class="a"></b></div><div class="lab">Light<span class="tick">✓</span></div></button>
+            <button class="theme" data-th="oled"><div class="pic"><b></b><b></b><b class="a"></b></div><div class="lab">OLED<span class="tick">✓</span></div></button>
+          </div>
+        
+          <div class="small muted" style="margin:14px 0 6px">Colour</div>
+          <div class="swatches" id="swatches"><button class="sw" data-ac="blue" title="Blue" style="--d:#4fa3ff;--l:#1f6fd1"><span></span></button><button class="sw" data-ac="teal" title="Teal" style="--d:#2dd4bf;--l:#0f8a7e"><span></span></button><button class="sw" data-ac="green" title="Green" style="--d:#4ade80;--l:#18914a"><span></span></button><button class="sw" data-ac="orange" title="Orange" style="--d:#ff9f43;--l:#c25e00"><span></span></button><button class="sw" data-ac="pink" title="Pink" style="--d:#f472b6;--l:#c2255c"><span></span></button><button class="sw" data-ac="purple" title="Purple" style="--d:#a78bfa;--l:#7048e8"><span></span></button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav class="bottomnav" id="bottomnav"></nav>
+
+<!-- Drive settings: a dialog, so it fits however the screen is held. Each
+     scheme has its own feel; profiles keep a whole set under a name. -->
+<div class="dlg" id="driveDlg" hidden onclick="if (event.target === this) closeDrive()">
+  <div class="box" role="dialog" aria-modal="true" aria-label="Drive settings">
+    <header><h3>Drive settings</h3><span class="muted small">kept on this device</span><div class="spacer"></div>
+      <button class="btn primary sm" onclick="closeDrive()">Done</button></header>
+    <div class="dgrid">
+      <div>
+        <h4>Profile</h4>
+        <div class="prof">
+          <select class="sel" id="profSel" onchange="pickProfile(this.value)"></select>
+          <button class="iconbtn" id="profDel" title="Delete this profile" onclick="deleteProfile()"><svg class="i"><use href="#i-trash"/></svg></button>
+        </div>
+        <div class="prof" style="margin-top:6px">
+          <button class="btn sm" id="profSave" onclick="saveProfile()">Save</button>
+          <button class="btn sm ghost" onclick="saveProfileAs()">Save as…</button>
+          <span class="chip warn" id="profDirty" hidden>changed</span>
+        </div>
+        <h4>Drive with</h4>
+        <div class="pads" id="padPick">
+          <button class="pick on" data-p="touch">Touch</button>
+          <button class="pick" data-p="pad">Retroid Pocket Controller</button>
+          <button class="iconbtn" title="Look for controllers again"><svg class="i"><use href="#i-refresh"/></svg></button>
+        </div>
+        <h4>Gamepad</h4>
+        <label class="dsl"><span>Deadzone</span><input type="range" min="0" max="30" data-g="dz"><b></b></label>
+        <p class="muted small" style="margin:4px 0 0">For stick drift; then the scheme's feel applies.</p>
+      </div>
+      <div>
+        <h4>Scheme</h4>
+        <div class="seg" id="schemeSeg" style="display:flex"><button data-s="stick">Stick</button><button data-s="split">Move+Turn</button><button data-s="tank">Tank</button></div>
+        <div class="feel" id="feel">
+          <svg viewBox="0 0 100 100"></svg>
+          <div class="feelrows"></div>
+        </div>
+        <div class="key" id="feelKey"></div>
+        <p class="muted small" style="margin:8px 0 0"><span id="feelNote"></span> Top speed and turn rate are the robot's own: <a href="#tune" onclick="closeDrive()">Tune</a>.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Theme: kept on this device; the device preview's frames follow each other.
+  function setTheme(t, keep = true, redraw = true) {
+    document.documentElement.dataset.theme = t;
+    document.querySelectorAll(".theme").forEach((b) => b.classList.toggle("on", b.dataset.th === t));
+    if (keep) localStorage.setItem("mock.theme", t);
+    if (redraw) drawChart();
+  }
+  function setAccent(a, keep = true) {
+    document.documentElement.dataset.accent = a;
+    document.querySelectorAll(".sw").forEach((b) => b.classList.toggle("on", b.dataset.ac === a));
+    if (keep) localStorage.setItem("mock.accent", a);
+  }
+  addEventListener("storage", (e) => {
+    if (e.key === "mock.theme" && e.newValue) setTheme(e.newValue, false);
+    if (e.key === "mock.accent" && e.newValue) setAccent(e.newValue, false);
+  });
+  const TABS = [["drive", "Drive"], ["tune", "Tune"], ["drivers", "Drivers"], ["updates", "Updates"], ["log", "Log"], ["info", "Info"], ["settings", "Settings"]];
+  const icon = (n) => `<svg class="i"><use href="#i-${n === "settings" ? "gear" : n}"/></svg>`;
+  tabs.innerHTML = TABS.map(([id, t]) => `<button class="tab" data-t="${id}">${icon(id)}<span>${t}</span></button>`).join("");
+  bottomnav.innerHTML = TABS.map(([id, t]) => `<button data-t="${id}">${icon(id)}${t}</button>`).join("");
+  function show(id) {
+    if (!TABS.some((t) => t[0] === id)) id = "drive";
+    document.querySelectorAll("section.page").forEach((s) => s.classList.toggle("on", s.id === "p-" + id));
+    document.querySelectorAll("[data-t]").forEach((b) => b.classList.toggle("on", b.dataset.t === id));
+    document.body.classList.toggle("on-drive", id === "drive");
+    history.replaceState(null, "", "#" + id);
+  }
+  document.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => show(b.dataset.t)));
+  show(location.hash.slice(1));
+  document.querySelectorAll(".theme").forEach((b) => (b.onclick = () => setTheme(b.dataset.th)));
+  document.querySelectorAll(".sw").forEach((b) => (b.onclick = () => setAccent(b.dataset.ac)));
+  setAccent(localStorage.getItem("mock.accent") || "blue", false);
+  setTheme(new URLSearchParams(location.search).get("theme") || localStorage.getItem("mock.theme") || "dark", false, false);
+
+  // Segmented controls
+  document.querySelectorAll(".seg").forEach((g) => g.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+    g.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+  })));
+  layoutSeg.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => (driveBox.dataset.layout = b.dataset.l)));
+  function togglePad() { const on = driveBox.classList.toggle("pad"); padPick.querySelectorAll(".pick").forEach((x) => x.classList.toggle("on", (x.dataset.p === "pad") === on)); }
+  // Drive settings dialog. Curve: deadzone d, then |out| = u^(1 + 2·expo) with
+  // u = (|in| − d) / (1 − d): expo 50 % is the old SBR's square.
+  function shape(v, dz, ex) { const a = Math.abs(v); if (a <= dz) return 0; return Math.sign(v) * ((a - dz) / (1 - dz)) ** (1 + 2 * ex); }
+  // What each scheme can set. Turn rate: a share of the robot's (Tune).
+  const SCHEME = {
+    stick: { note: "One stick: up/down moves, left/right turns. Turn rate takes the edge off turning while you also drive.",
+      rows: [["dz", "Deadzone", 0, 30], ["em", "Move expo", 0, 100], ["et", "Turn expo", 0, 100], ["tr", "Turn rate", 20, 100]] },
+    split: { note: "Two sliders: left moves, right turns. They spring back to the middle when you let go.",
+      rows: [["dz", "Centre band", 0, 30], ["em", "Move expo", 0, 100], ["et", "Turn expo", 0, 100], ["tr", "Turn rate", 20, 100]] },
+    tank: { note: "One slider per wheel. Straight assist: sliders this close together drive dead straight.",
+      rows: [["dz", "Centre band", 0, 30], ["em", "Expo", 0, 100], ["sa", "Straight assist", 0, 20]] },
+  };
+  const DEFAULTS = { gdz: 8, stick: { dz: 0, em: 0, et: 0, tr: 100 }, split: { dz: 4, em: 0, et: 0, tr: 100 }, tank: { dz: 4, em: 0, sa: 6 } };
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  let profiles = JSON.parse(localStorage.getItem("mock.profiles") || "null") ||
+    { Default: clone(DEFAULTS), Gentle: { gdz: 10, stick: { dz: 6, em: 50, et: 50, tr: 70 }, split: { dz: 6, em: 50, et: 40, tr: 70 }, tank: { dz: 6, em: 40, sa: 10 } } };
+  let profName = localStorage.getItem("mock.profile") || "Default";
+  let feel = clone(profiles[profName] || DEFAULTS);
+  let scheme = "stick";
+  const keepProfiles = () => { localStorage.setItem("mock.profiles", JSON.stringify(profiles)); localStorage.setItem("mock.profile", profName); };
+  function drawFeel() {
+    const f = feel[scheme], g = (k) => (f[k] ?? 0) / 100;
+    schemeSeg.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.s === scheme));
+    const rows = document.querySelector(".feelrows");
+    rows.innerHTML = SCHEME[scheme].rows.map(([k, label, lo, hi]) =>
+      `<label class="dsl"><span>${label}</span><input type="range" min="${lo}" max="${hi}" value="${f[k]}" data-k="${k}"><b>${f[k]}%</b></label>`).join("");
+    rows.querySelectorAll("input").forEach((i) => (i.oninput = () => { f[i.dataset.k] = +i.value; drawFeel(); }));
+    const path = (ex, scale = 1) => { let d = ""; for (let i = 0; i <= 60; i++) { const x = -1 + i / 30, y = shape(x, g("dz"), ex) * scale;
+      d += (i ? "L" : "M") + (50 + x * 44).toFixed(1) + " " + (50 - y * 44).toFixed(1); } return d; };
+    const turn = scheme === "tank" ? "" : `<path class="tn" d="${path(g("et"), g("tr"))}"/>`;
+    document.querySelector("#feel svg").innerHTML = `<path class="ax" d="M6 50H94M50 6V94"/>${turn}<path class="mv" d="${path(g("em"))}"/>`;
+    feelKey.innerHTML = scheme === "tank" ? `<span><i></i>each wheel</span><span>slider → what is sent</span>`
+      : `<span><i></i>move</span><span><i class="t"></i>turn</span><span>${scheme === "stick" ? "stick" : "slider"} → what is sent</span>`;
+    feelNote.textContent = SCHEME[scheme].note;
+    const gi = document.querySelector("[data-g=dz]"); gi.value = feel.gdz; gi.nextElementSibling.textContent = feel.gdz + "%";
+    profSel.innerHTML = Object.keys(profiles).map((n) => `<option${n === profName ? " selected" : ""}>${n}</option>`).join("");
+    const dirty = JSON.stringify(feel) !== JSON.stringify(profiles[profName]);
+    profDirty.hidden = !dirty;
+    profSave.disabled = !dirty;
+    profDel.disabled = profName === "Default";
+  }
+  document.querySelector("[data-g=dz]").oninput = (e) => { feel.gdz = +e.target.value; drawFeel(); };
+  schemeSeg.querySelectorAll("button").forEach((b) => (b.onclick = () => { scheme = b.dataset.s; drawFeel(); }));
+  function pickProfile(n) { profName = n; feel = clone(profiles[n]); keepProfiles(); drawFeel(); }
+  function saveProfile() {
+    if (profName === "Default") return saveProfileAs();
+    profiles[profName] = clone(feel); keepProfiles(); drawFeel();
+  }
+  function saveProfileAs() {
+    const n = (prompt("Name for this profile", profName === "Default" ? "My profile" : profName + " 2") || "").trim();
+    if (!n) return;
+    if (n === "Default") return alert("Default can't be changed: pick another name");
+    profiles[n] = clone(feel); profName = n; keepProfiles(); drawFeel();
+  }
+  function deleteProfile() {
+    if (profName === "Default" || !confirm(`Delete the profile "${profName}"?`)) return;
+    delete profiles[profName]; pickProfile("Default");
+  }
+  padPick.querySelectorAll(".pick").forEach((b) => (b.onclick = () => {
+    padPick.querySelectorAll(".pick").forEach((x) => x.classList.toggle("on", x === b));
+    driveBox.classList.toggle("pad", b.dataset.p === "pad");
+  }));
+  function openDrive() { scheme = driveBox.dataset.layout || "stick"; drawFeel(); driveDlg.hidden = false; }
+  function closeDrive() { driveDlg.hidden = true; }
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrive(); });
+  let mph = false;
+  function switchUnit(s) { mph = !mph; s.querySelector(".below").textContent = mph ? "0.7 mph" : "1.2 km/h"; }
+  function help(b) { b.classList.toggle("on"); b.closest(".card").querySelector(".help").classList.toggle("show"); }
+  document.querySelectorAll(".card.fold > header").forEach((h) => (h.onclick = () => h.parentElement.classList.toggle("open")));
+
+  // Run state: Pause in the app bar on every tab, big one on Drive
+  let running = true;
+  function toggleRun() {
+    running = !running;
+    const label = running ? "Pause" : "Resume";
+    stopBtn.classList.toggle("resume", !running);
+    stopBtn.innerHTML = icon(running ? "pause" : "play") + `<span>${label}</span>`;
+    pauseBig.textContent = label;
+    pauseBig.className = "btn big " + (running ? "danger" : "primary");
+    stateChip.className = "chip " + (running ? "ok" : "warn");
+    stateChip.lastElementChild.textContent = running ? "Balancing" : "Paused";
+  }
+  stopBtn.onclick = toggleRun;
+
+  // Settings rows
+  const PARAMS = [
+    ["Tilt", "A/rad", 0, 20, 0.1, 6.5, "Stiffness. Too low: falls over slowly. Too high: fast shaking."],
+    ["Tilt rate", "A·s/rad", 0, 1.5, 0.01, 0.5, "Damping. Too low: growing swings. Too high: buzzes."],
+    ["Wheel speed", "A·s/rad", 0, 0.3, 0.001, 0.06, "Stops it running away. Too low: drifts off. Too high: slow rocking."],
+    ["Position", "A/rad", 0, 0.3, 0.001, 0.069, "Pulls it back to where it started. 0 while tuning the others."],
+    ["Balance angle", "°", -8, 8, 0.05, 0, "Tilt at which it stands still. Creeps forwards: lower it."],
+  ];
+  const dirty = new Set();
+  params.innerHTML = PARAMS.map(([n, u, lo, hi, st, v, h], i) => `
+    <div class="param">
+      <div class="top"><div class="name">${n}<small>${u}</small></div><button class="info" onclick="this.closest('.param').querySelector('.help').classList.toggle('show');this.classList.toggle('on')">i</button>
+        <input class="val" id="v${i}" value="${v}"></div>
+      <p class="help">${h}</p>
+      <div class="ctl"><button class="step" data-i="${i}" data-d="-1">−</button>
+        <input type="range" min="${lo}" max="${hi}" step="${st}" value="${v}" data-i="${i}">
+        <button class="step" data-i="${i}" data-d="1">+</button></div>
+    </div>`).join("");
+  function changed(i, v) {
+    const el = document.getElementById("v" + i);
+    el.value = v; el.classList.add("changed"); dirty.add(i);
+    dirtyN.textContent = dirty.size; savebar.lastElementChild.previousElementSibling; savebar.classList.add("show");
+    savebar.firstElementChild.lastChild.textContent = dirty.size > 1 ? " unsaved changes" : " unsaved change";
+  }
+  params.querySelectorAll("input[type=range]").forEach((r) => r.addEventListener("input", () => changed(r.dataset.i, r.value)));
+  params.querySelectorAll(".step").forEach((b) => b.addEventListener("click", () => {
+    const r = params.querySelector(`input[type=range][data-i="${b.dataset.i}"]`);
+    r.value = (Number(r.value) + Number(b.dataset.d) * Number(r.step)).toFixed(3) * 1; changed(b.dataset.i, r.value);
+  }));
+  function clean() { dirty.clear(); savebar.classList.remove("show"); params.querySelectorAll(".val").forEach((e) => e.classList.remove("changed")); }
+
+  // Chart (sample data): 30 s, 121 points. Series as in the page's Balance view.
+  const N = 120, plateau = (k, a, b, v) => (k > a && k < b ? v : 0);
+  const lqr = (k) => 0.4 * Math.sin(k / 6 + 0.6) * Math.exp(-k / 90), ycur = (k) => 0.05 * Math.sin(k / 7);
+  const SERIES = [
+    { g: "Balance", n: "Tilt from set point", sn: "Tilt", u: "°", c: "--c1", d: 2, s: 10, on: true, f: (k) => 3 * Math.sin(k / 6) * Math.exp(-k / 90) + 0.4 * Math.sin(k * 1.7) },
+    { g: "Balance", n: "Tilt rate", u: "°/s", c: "--c5", d: 1, s: 1.2, on: false, f: (k) => 18 * Math.cos(k / 6) * Math.exp(-k / 90) },
+    { g: "Balance", n: "Balance current", sn: "Bal. current", u: "A", c: "--c2", d: 3, s: 60, on: true, f: lqr },
+    { g: "Wheels", n: "Wheel speed", sn: "Wheels", u: "rad/s", c: "--c3", d: 2, s: 10, on: true, f: (k) => 4 * Math.sin(k / 9 + 1) * Math.exp(-k / 120) + plateau(k, 40, 80, 2.5) },
+    { g: "Wheels", n: "Speed set point", sn: "Speed SP", u: "rad/s", c: "--c6", d: 2, s: 10, on: false, f: (k) => plateau(k, 40, 80, 3) },
+    { g: "Wheels", n: "Position error", sn: "Pos. error", u: "rad", c: "--c8", d: 3, s: 60, on: false, f: (k) => 0.3 * Math.sin(k / 14) },
+    { g: "Turning", n: "Turn rate", u: "°/s", c: "--c4", d: 0, s: 0.6, on: false, f: (k) => plateau(k, 60, 90, 45) + 3 * Math.sin(k) },
+    { g: "Turning", n: "Turn set point", sn: "Turn SP", u: "°/s", c: "--c7", d: 0, s: 0.6, on: false, f: (k) => plateau(k, 60, 90, 45) },
+    { g: "Turning", n: "Heading", u: "°", c: "--c6", d: 1, s: 1, on: false, f: (k) => 20 * Math.sin(k / 30) },
+    { g: "Motors", n: "Left current", sn: "Left I", u: "A", c: "--c5", d: 3, s: 60, on: false, f: (k) => lqr(k) - ycur(k) },
+    { g: "Motors", n: "Right current", sn: "Right I", u: "A", c: "--c7", d: 3, s: 60, on: false, f: (k) => lqr(k) + ycur(k) },
+    { g: "Motors", n: "Left measured", sn: "Left meas.", u: "A", c: "--c8", d: 3, s: 60, on: false, f: (k) => lqr(k) - ycur(k) + 0.01 * Math.sin(k * 3) },
+    { g: "Motors", n: "Right measured", sn: "Right meas.", u: "A", c: "--c4", d: 3, s: 60, on: false, f: (k) => lqr(k) + ycur(k) + 0.01 * Math.cos(k * 3) },
+  ];
+  let shade = true, curK = null, pinned = false;
+  const line = (f, col, sc) => `<polyline fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke" points="${
+    Array.from({ length: N + 1 }, (_, k) => `${k * 600 / N},${110 - f(k) * sc}`).join(" ")}"/>`;
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const fmtV = (x, d) => (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(d);
+  function drawChart() {
+    chartSvg.innerHTML = [0, 55, 110, 165].map((y) => `<line x1="0" x2="600" y1="${y + 0.5}" y2="${y + 0.5}" stroke="${css("--grid")}"/>`).join("") +
+      (shade ? `<rect x="160" y="0" width="190" height="220" fill="${css("--run-shade")}"/>` : "") +
+      SERIES.filter((x) => x.on).map((x) => line(x.f, css(x.c), x.s)).join("");
+    drawLegend();
+  }
+  function drawLegend() {
+    const k = curK ?? N;
+    legend.innerHTML = SERIES.filter((x) => x.on).map((x) =>
+      `<div class="s"><i style="background:var(${x.c})"></i><span class="n" title="${x.n}">${x.sn ?? x.n}</span><span class="v">${fmtV(x.f(k), x.d)} ${x.u}</span></div>`).join("") +
+      `<button class="more ${picker.hidden ? "" : "on"}" onclick="togglePicker()"><svg class="i"><use href="#i-layers"/></svg>Series ${SERIES.filter((x) => x.on).length}/${SERIES.length}</button>`;
+    const box = chartBox.getBoundingClientRect();
+    cur.hidden = curK === null;
+    curDots.innerHTML = "";
+    if (curK === null) return;
+    const xPx = (curK / N) * box.width;
+    cur.style.left = xPx + "px";
+    cur.classList.toggle("flip", xPx > box.width - 70);
+    curT.textContent = `${((curK - N) * 30 / N).toFixed(1)} s`;
+    curDots.innerHTML = SERIES.filter((x) => x.on).map((x) =>
+      `<span class="cdot" style="left:${xPx}px;top:${((110 - x.f(curK) * x.s) / 220) * box.height}px;background:var(${x.c})"></span>`).join("");
+  }
+  function togglePicker() {
+    picker.hidden = !picker.hidden;
+    if (!picker.hidden) {
+      const groups = [...new Set(SERIES.map((x) => x.g))];
+      picker.innerHTML = groups.map((g) => `<h4>${g}</h4>` + SERIES.map((x, i) => x.g !== g ? "" :
+        `<label><input type="checkbox" data-i="${i}" ${x.on ? "checked" : ""}><i style="width:12px;height:3px;border-radius:2px;background:var(${x.c})"></i>${x.n}<small>${x.u}</small></label>`).join("")).join("") +
+        `<h4>Marks</h4><label><input type="checkbox" id="shadeBox" ${shade ? "checked" : ""}><i style="width:12px;height:10px;border-radius:2px;background:var(--run-shade);border:1px solid var(--bad)"></i>Recording<small>shaded</small></label>` +
+        `<div class="foot"><button class="btn sm" onclick="SERIES.forEach((x)=>x.on=x.g==='Balance');reopen()">Balance only</button><button class="btn sm ghost" onclick="togglePicker()">Done</button></div>`;
+      picker.style.top = (legend.offsetTop + legend.offsetHeight + 6) + "px";
+      picker.querySelectorAll("input[data-i]").forEach((c) => (c.onchange = () => { SERIES[c.dataset.i].on = c.checked; drawChart(); }));
+      shadeBox.onchange = () => { shade = shadeBox.checked; drawChart(); };
+    }
+    drawLegend();
+  }
+  function reopen() { drawChart(); picker.hidden = true; togglePicker(); }
+  // Cursor: hover with a mouse; touch or click pins it (and holds the chart) until Live.
+  const kAt = (e) => { const b = chartBox.getBoundingClientRect(); return Math.max(0, Math.min(N, Math.round(((e.clientX - b.left) / b.width) * N))); };
+  const setIcon = (n) => pauseChart.querySelector("use").setAttribute("href", "#i-" + n);
+  function pin(k) { pinned = true; curK = k; liveBtn.hidden = false; setIcon("play"); pauseChart.classList.add("on"); drawLegend(); }
+  function unpin() { pinned = false; curK = null; liveBtn.hidden = true; setIcon("pause"); pauseChart.classList.remove("on"); drawLegend(); }
+  chartBox.addEventListener("pointerdown", (e) => { chartBox.setPointerCapture(e.pointerId); pin(kAt(e)); });
+  chartBox.addEventListener("pointermove", (e) => {
+    if (pinned && e.buttons) { curK = kAt(e); drawLegend(); }
+    else if (!pinned && e.pointerType === "mouse") { curK = kAt(e); drawLegend(); }
+  });
+  chartBox.addEventListener("pointerleave", () => { if (!pinned) { curK = null; drawLegend(); } });
+  addEventListener("resize", drawLegend);
+  drawChart();
+
+  // Robot firmware update, acted out
+  function otaFile() { ota.dataset.s = "file"; }
+  function otaRun() {
+    ota.dataset.s = "run";
+    const steps = [...otaSteps.children];
+    const mark = (k) => steps.forEach((li, j) => { li.className = j < k ? "done" : j === k ? "now" : ""; });
+    let p = 0; mark(0);
+    const t = setInterval(() => {
+      p += 4; upBar.style.width = Math.min(p, 100) + "%";
+      upText.textContent = p < 100 ? `${p}% · ${(1.27 * p / 100).toFixed(2)} of 1.27 MB · 190 kB/s · ${Math.ceil((100 - p) / 15)} s left` : "Sent";
+      if (p >= 100) {
+        clearInterval(t); mark(1);
+        setTimeout(() => mark(2), 1500); setTimeout(() => mark(3), 3200); setTimeout(() => { mark(4); ota.dataset.s = "done"; }, 4300);
+      }
+    }, 120);
+  }
+
+  screenSize.textContent = `${innerWidth} × ${innerHeight} · ${devicePixelRatio}×`;
+  addEventListener("resize", () => (screenSize.textContent = `${innerWidth} × ${innerHeight} · ${devicePixelRatio}×`));
+  document.addEventListener("click", (e) => { document.querySelectorAll(".menu.open").forEach((m) => { if (!m.contains(e.target)) m.classList.remove("open"); }); });
+</script>
+</body>
+</html>

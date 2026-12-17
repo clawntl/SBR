@@ -27,3 +27,47 @@ export interface Telemetry {
 }
 
 export interface Notice { type: "notice"; text: string; ok: boolean }
+
+/** One setting, from the "schema" message (firmware/src/control/BalanceParams.h). */
+export interface Param {
+  key: string; label: string; group: string; min: number; max: number; step: number; default: number;
+  hardMin: number; hardMax: number; help: string;
+}
+
+export interface SettingsMsg {
+  type: "settings"; values: Record<string, number>; limits: Record<string, [number, number]>; dirty: boolean;
+}
+
+export interface GyroMsg { type: "gyro"; busy: boolean; off: number[]; noise: number; saved: number[] | null }
+
+/** What a motor driver board reports about itself ("drivers" message). Null: not known. */
+export interface Driver {
+  node: number; link: string; fw: string; proto: number; name: string; sn: string;
+  flags: number; errs: number; err: number;
+  rev: number | null; cfg: number | null; v: number | null; a: number | null; iq: number | null; w: number | null;
+  cells: number | null; batt: number | null; pp: number | null; r: number | null; l: number | null;
+  kv: number | null; lim: number | null; p: number | null; i: number | null; tf: number | null;
+  cog: number | null; hz: number | null;
+  caps: number; board: number; kb: number; bl: number; inbl: boolean;
+  /** state, progress, flags, peak (4 mA), friction, coverage %, agreement %, error (0.1 mrad) */
+  cog_: number[];
+  /** step, progress or failure reason */
+  mid: number[];
+  /** count, op, status: the last command's answer */
+  op: number[];
+}
+
+export interface DriverUpdate { node: number; busy: boolean; ok: boolean; pct: number; text: string }
+
+export interface DriversMsg { type: "drivers"; drv: Driver[]; heard: number; upd: DriverUpdate }
+
+/** Wi-Fi: its own network, the one it joins, the last scan (firmware/src/app/Wireless.h). */
+export interface WifiNet { ssid: string; rssi: number; ch: number; secure: boolean }
+export interface WifiMsg {
+  type: "wifi";
+  ap: { on: boolean; name: string; ip: string; clients: number };
+  keepAp: boolean;
+  sta: { state: "off" | "joining" | "connecting" | "joined"; ssid: string; ip: string; rssi: number };
+  host: string; fail: string;
+  scan: { busy: boolean; nets: WifiNet[] };
+}

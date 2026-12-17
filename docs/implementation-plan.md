@@ -463,7 +463,20 @@ Runaway (in mode W), lifted-wheel and battery cut-outs are **not** included unti
 | `supervisor` | 0 | 5 | 50 Hz | Driver link states, start requests, velocity-interval re-send, bus-off recovery, LED |
 | `console` | 0 | 3 | On serial input | Text commands; queues requests to `control` |
 | `telemetry` | 0 | 2 | Drains ring buffer | Binary stream over USB; decimated text streams for IMU-Visualiser |
-| `web` | 0 | 3 (HTTP server 4) | 10 Hz | **Permanent page in Svelte** (user, 2026-12-17): `web/`, served at `/`. The temporary EBS-SBR-based page it is ported from (`firmware/data/index.html`) is at `/old` until the new one does everything. Both embedded in flash, on the robot's own access point, for tuning and driving (joystick as 5-byte binary WebSocket frames; stick, split and tank layouts; gamepads of the phone or handheld through the browser; laid out for a Pixel 6 and a Retroid Pocket G2) (`app/WebInterface.cpp`, ESP-IDF HTTP server, no extra library). No EBS-SBR gains or parameters |
+| `web` | 0 | 3 (HTTP server 4) | 10 Hz | **Permanent page in Svelte** (user, 2026-12-17): `web/`, served at `/`. The temporary EBS-SBR-based page it is ported from (`firmware/data/index.html`) is at `/old` until the new one does everything. Both embedded in flash, on the robot's own access point, for tuning and driving (joystick as 5-byte binary WebSocket frames; stick, split and tank layouts; gamepads of the phone or handheld through the browser; laid out for a Pixel 6 and a Retroid Pocket G2) (`app/WebInterface.cpp`, ESP-IDF HTTP server, no extra library). No EBS-SBR gains or parameters. Also runs Wi-Fi (`app/Wireless.cpp`, below) |
+
+**Wi-Fi** (user, 2026-12-17; `app/Wireless.cpp`, settings on the page's Settings tab):
+
+- **Its own network** (access point) is always there unless switched off: name `SBR-XXXX` from the last two bytes of the MAC (unique per board), password `robotrobot`, address 192.168.4.1. Both can be changed (name 1–32 printable ASCII characters, password 8–63).
+- **Joining a network** (station): scan, pick, password, Join. It saves the network only once it has joined. Its own network stays on meanwhile, and by default while joined (AP+STA; "Keep its own network on too"). It can only be switched off while joined. On a joined network the page is at `http://sbr-xxxx.local/` (mDNS, from the name).
+- **Fallbacks**: switched off, its own network comes back on by itself after 30 s without the joined network (at power-up too). Holding BOOT for 5 s (the press has paused it already) forgets the joined network and puts its own network back to the defaults; the light shows blue from 1 s and flashes blue when done. Console `wifi ap` does the same.
+- **Reconnecting** is the module's own, not the library's: a try every 15 s for 2 minutes, then every 60 s. No tries while it balances with a phone on its own network: each try scans other channels and takes its own network off its channel.
+- **Only while paused**: scan, join, forget, rename and the keep-on switch are refused while it balances. Settings are kept in NVS (`wifi`) and written only in `Disabled` (rule 2 below).
+- **The joined network's password** never leaves the robot. Its own network's password is shown on the page (Info), as before.
+- **2.4 GHz only**: the ESP32-S31 has no 5 GHz radio (no `SOC_WIFI_SUPPORT_5G`).
+- **Messages**: `wifi` to the page (own network, joined network, last scan; on connecting and on every change); `wifiScan`, `wifiJoin {ssid, pass}`, `wifiForget`, `wifiAp {name, pass}`, `wifiKeepAp {on}` from it.
+- **Sign-in redirect**: on its own network, unknown addresses go to `http://192.168.4.1/` (the phone's "Sign in to network"); on a joined network, to `/`.
+- **Cores**: all Wi-Fi calls run in the `web` task (core 0). Arduino's network event task is on core 0 too (`ARDUINO_EVENT_RUNNING_CORE=0` in the board file; the stock board has 1). The Wi-Fi driver, lwIP and `esp_timer` tasks are on core 0 in this framework's build.
 
 ### 8.2 Rules (the web page depends on them)
 
@@ -492,6 +505,7 @@ Runaway (in mode W), lifted-wheel and battery cut-outs are **not** included unti
 | `bin on/off` | 5 | Binary telemetry |
 | `balance` | 7 | `Waiting`, then `Active` once held upright; also after a trip |
 | `web [json]` | 7 | WiFi name, password and address of the tuning page (and its messages) |
+| `wifi [ap]` | 7 | Wi-Fi state (§8.1, Wi-Fi). `ap`: forget the joined network, its own network back to the defaults. Not while balancing |
 | `timing` | 5 | Restart the cycle time and latency maxima shown by `drv` |
 | `drv` | 4 | Driver link states, flags, supply |
 | `start` | 4 | Start FOC on both drivers |
@@ -590,7 +604,7 @@ USB alone gives the 5V pin only about 4.6–4.7 V (VBUS through a Schottky), onl
 - **Tasks:** full §8 task structure, safety gate §7.6, state machine stub (Disabled only), binary telemetry and `tools/telemetry.py`, INT1→CAN latency and cycle time measured in firmware (§8.2 rule 5).
 - **Tests:**
   - Cycle time and INT1→CAN latency from telemetry (min, mean, max over 10 min).
-  - CAN Bench gap monitor on `0x010` for 10 min, Wi-Fi off, then with a Wi-Fi STA connected and pinging (temporary test code on core 0).
+  - CAN Bench gap monitor on `0x010` for 10 min, Wi-Fi off, then joined to a network (Settings, Wi-Fi; its own network on too) and pinging, then with a phone driving on its own network while it tries to rejoin a network that's gone.
   - Trigger an NVS write while running and confirm it's refused.
   - With motors spinning at a test current, log the gyro and report the spectrum: look for frame resonances.
 - **Acceptance:** 0 missed cycles; worst `0x010` gap < 2 periods; INT1→CAN latency measured (target < 300 µs); gyro spectrum reported.
@@ -626,7 +640,7 @@ USB alone gives the 5V pin only about 4.6–4.7 V (VBUS through a Schottky), onl
 
 These exist in EBS-SBR. Don't implement them without a yes:
 
-- Wi-Fi access point and web page, OTA (both added at the user's request, 2026-12-12; OTA: `app/Ota.cpp`, `POST /firmware` with `firmware.bin`, only with the motors off; the bootloader goes back to the old firmware if the new one doesn't run for 10 s; recording of every control cycle (`/capture.csv`) and automated tests from a JSON file, `tools/web-tests/`, added 2026-12-17)
+- Wi-Fi access point and web page, OTA (both added at the user's request, 2026-12-12; joining another network added 2026-12-17, §8.1; OTA: `app/Ota.cpp`, `POST /firmware` with `firmware.bin`, only with the motors off; the bootloader goes back to the old firmware if the new one doesn't run for 10 s; recording of every control cycle (`/capture.csv`) and automated tests from a JSON file, `tools/web-tests/`, added 2026-12-17)
 - BLE Xbox controller (note: NimBLE-Arduino 2.5.2 doesn't build on IDF 6.1)
 - OLED display
 - CAN modules protocol (`0x200 + m` drive requests, `0x180`/`0x181` robot state)
@@ -657,6 +671,8 @@ The user will mark these; check the overview doc for the latest answers.
 | Command source beyond serial | Joystick on the temporary web page (user, 2026-12-12) | Done |
 | Second CAN controller | Unused; pins 47/49 kept free for an accessory bus | Before any CAN accessory |
 | Battery monitor (INA226 on GPIO50/51) | Not on the protoboard; don't implement | When the user adds it |
+| Auto-tuning: a separate part of the Tune page, eventually (user, 2026-12-17) | Not designed yet; agree the method first | When the user asks |
+| Robot values set from the page (wheel radius, track width, mass…) instead of the firmware: would need the firmware to take them (user, 2026-12-17) | Fixed in the firmware; not on the page | When the user asks |
 
 ## 13. References
 

@@ -67,11 +67,11 @@ export async function launch() {
     call,
     /** Runs a script in every page loaded from now on, before the page's own. */
     init: (source) => call("Page.addScriptToEvaluateOnNewDocument", { source }),
-    async device(name) {
+    async device(name, scale) {
       const d = DEVICES[name];
       if (!d) throw new Error(`unknown device ${name}`);
       await call("Emulation.setDeviceMetricsOverride", {
-        width: d.width, height: d.height, deviceScaleFactor: d.scale, mobile: d.mobile,
+        width: d.width, height: d.height, deviceScaleFactor: scale ?? d.scale, mobile: d.mobile,
         screenOrientation: d.width > d.height
           ? { type: "landscapePrimary", angle: 90 } : { type: "portraitPrimary", angle: 0 },
       });
