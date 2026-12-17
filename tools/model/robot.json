@@ -1,13 +1,14 @@
 {
-  "_note": "SI units. measured = from this robot's spin test 2026-12-12 (bench supply 11.39 V); cad = from the user's CAD; estimate = not measured yet.",
+  "_note": "SI units. measured = from this robot's spin test 2026-12-12 (bench supply 11.39 V); cad = from the user's CAD; estimate = not measured yet. Replace the estimates from the CAD once it is remade in SolidCraft.",
   "kt_over_iw": 3470,        "_kt_over_iw": "measured: wheel acceleration per amp, rad/s2/A (L 3473, R 3462)",
   "friction_a": 0.027,       "_friction_a": "measured: Coulomb friction per wheel as current",
   "current_lag_s": 0.0042,   "_current_lag_s": "measured: command to 63 % of measured q current, CAN included",
   "kt": 0.064,               "_kt": "measured: 1.5 x back-EMF constant, from the voltage-limited top speed (design.py --kt)",
   "r_w": 0.029,              "_r_w": "cad, approximate",
-  "l": 0.048,                "_l": "cad: CoM taken at the ring centre",
-  "m_body": 0.6,             "_m_body": "estimate: NOT WEIGHED",
-  "k_body": 0.045,           "_k_body": "estimate: body radius of gyration about its CoM",
-  "m_wheel": 0.045,          "_m_wheel": "estimate: each wheel with rotor",
+  "l": 0.057,                "_l": "body CoM above the axle: whole robot's CoM at the ring centre (0.048; it balances on its rings at 90 deg, 2026-12-17), wheels taken out",
+  "m_body": 0.456,           "_m_body": "weighed 2026-12-17: robot 401 g + 3 x 18650 145 g, less two wheels (m_wheel)",
+  "k_body": 0.044,           "_k_body": "estimate from weighed parts: cells 145 g at 102 mm, motor stators about 50 g each at the axle, the other 211 g at about 54 mm spread over 35 mm",
+  "m_wheel": 0.045,          "_m_wheel": "wheel, tyre and bolts weighed 24 g; plus the motor rotor, estimated 21 g (motor with wheel 95 g)",
+  "b": 0.090,                "_b": "measured 2026-12-17: tyre centre to tyre centre (inner 75 mm, outer 106 mm)",
   "speed_filter_s": 0.005,   "_speed_filter_s": "estimate: the driver's velocity filter"
 }

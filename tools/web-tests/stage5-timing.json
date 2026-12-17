@@ -1,0 +1,15 @@
+{
+  "type": "sbr-test", "format": 1,
+  "name": "Stage 5 timing",
+  "about": "About 12 minutes balancing hands off: control loop timing, gaps between motor commands with Wi-Fi in use, a 10 s recording for vibration, and that saving is refused while balancing.",
+  "steps": [
+    {"say": "Put the robot on a flat floor with room around it. Keep this page open and the screen on (set a long screen timeout). Stand it up so it balances, then press Continue. Hands off from now on, but catch it if it falls."},
+    {"waitFor": "balancing", "timeout": 120},
+    {"cmd": "timingReset"},
+    {"mark": "timing window start"},
+    {"wait": 600, "text": "Leave it balancing, hands off: timing is being measured"},
+    {"record": 10, "name": "vibration", "text": "Recording 10 s of every control cycle. Hands off."},
+    {"checkSaveRefused": true},
+    {"say": "Done. You can pause it now.", "button": "Finish"}
+  ]
+}

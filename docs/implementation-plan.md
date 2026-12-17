@@ -570,6 +570,7 @@ USB alone gives the 5V pin only about 4.6–4.7 V (VBUS through a Schottky), onl
   - **Slide test:** robot pushed along the table without tilting.
   - `tools/stage3_test.py` runs all three, guided over the USB console, and records the results with pass/fail in `test-results/stage3/`.
 - **Acceptance:** jig error ≤ 0.5° everywhere including 180°; swing-test peak error with compensation ≤ 1° and below θ_sflp's; all §6.3 tests pass.
+- **Accepted by the user 2026-12-17** with the jig error at ±90° about 1.3° (over 0.5°): close enough in real use.
 
 ### Stage 4: MiniFOC link
 - **Tasks:** §4.2–4.4, supervisor task, `drv`, `start`, `cur`, `stop`, velocity interval set to 1 ms.
@@ -578,6 +579,7 @@ USB alone gives the 5V pin only about 4.6–4.7 V (VBUS through a Schottky), onl
   - (B) Real drivers, wheels off the ground, CAN Bench in silent mode with `bldc-driver.toml`: `cur 0.2 0.2` turns both wheels forward (fix with driver invert); plot command against velocity; unplug one driver and see the other stay up while the gate cuts current.
   - Measure bus load.
 - **Acceptance:** (A) passes; signs match §4.4; bus load measured and recorded.
+- **Accepted by the user 2026-12-17** on the robot working with both drivers. Bus load not measured; the estimate in §4 (40–50 %) stands.
 
 ### Stage 5: Real-time loop at 0 A
 - **Tasks:** full §8 task structure, safety gate §7.6, state machine stub (Disabled only), binary telemetry and `tools/telemetry.py`, INT1→CAN latency and cycle time measured in firmware (§8.2 rule 5).
@@ -597,17 +599,19 @@ USB alone gives the 5V pin only about 4.6–4.7 V (VBUS through a Schottky), onl
 - **Tests:** the user reviews the measured parameters, θ_c and the margin report.
 - **Acceptance:** margins met; `GainTable.inc` generated with the parameters recorded.
 
-**Measured 2026-12-12** (spin test, wheels free, 11.39 V): wheel acceleration 3470 rad/s² per A (left 3473, right 3462), Coulomb friction 27 mA, current 63 % after 4.2 ms, top speed about 138 rad/s, K_t ≈ 0.064 N·m/A from the back-EMF at top speed. `tools/model/robot.json` and `design.py`; the body mass (0.6 kg) and inertia are still estimates.
+**Measured 2026-12-12** (spin test, wheels free, 11.39 V): wheel acceleration 3470 rad/s² per A (left 3473, right 3462), Coulomb friction 27 mA, current 63 % after 4.2 ms, top speed about 138 rad/s, K_t ≈ 0.064 N·m/A from the back-EMF at top speed. `tools/model/robot.json` and `design.py`; 2026-12-17: weighed, 546 g with three 18650s (145 g, about 102 mm from the axle); inertia still estimated (§12).
 
 ### Stage 7: First balance (mode W, upright)
 - **Tasks:** mode detection (§7.1), mode W controller (§7.2, §7.5), references held still (v_cmd = 0), engage logic, I_max starting at 0.8 A.
 - **Tests:** tethered first; then hands-off; pushes. Record each run.
 - **Acceptance:** 5 min hands-off; recovers from a push; recordings saved.
+- **Accepted by the user 2026-12-17:** balances fine (bench supply, no battery; gains tuned by hand). No formal 5 min recording.
 
 ### Stage 8: Driving and heading (mode W)
 - **Tasks:** the reference generator with feed-forward (§7.4), `drive`, heading hold. The command source beyond serial is an open decision.
 - **Tests:** 2 m out and back with set-point steps; spin on the spot; push while stopped; heading drift over 5 min. Plot θ against θ_ref during accelerations: the lean should lead the speed change, not lag it.
 - **Acceptance:** returns within 3 cm after a push; heading drift < 2°/min; no overshoot beyond 10 % on a speed step.
+- **Accepted by the user 2026-12-17:** driving and heading hold work in use. The numbers above weren't measured.
 
 ### Stage 9: Ring mode, then extras
 - **Tasks:** mode R controller (§7.3), `pose <deg>`. Then mode changes (wheels ↔ rings) once the trajectory is reviewed with the user. Then whatever the user picks from §11.
@@ -617,7 +621,7 @@ USB alone gives the 5V pin only about 4.6–4.7 V (VBUS through a Schottky), onl
 
 These exist in EBS-SBR. Don't implement them without a yes:
 
-- Wi-Fi access point and web page, OTA (both added at the user's request, 2026-12-12; OTA: `app/Ota.cpp`, `POST /firmware` with `firmware.bin`, only with the motors off; the bootloader goes back to the old firmware if the new one doesn't run for 10 s)
+- Wi-Fi access point and web page, OTA (both added at the user's request, 2026-12-12; OTA: `app/Ota.cpp`, `POST /firmware` with `firmware.bin`, only with the motors off; the bootloader goes back to the old firmware if the new one doesn't run for 10 s; recording of every control cycle (`/capture.csv`) and automated tests from a JSON file, `tools/web-tests/`, added 2026-12-17)
 - BLE Xbox controller (note: NimBLE-Arduino 2.5.2 doesn't build on IDF 6.1)
 - OLED display
 - CAN modules protocol (`0x200 + m` drive requests, `0x180`/`0x181` robot state)
@@ -641,8 +645,9 @@ The user will mark these; check the overview doc for the latest answers.
 | Decision | Default | Needed before |
 |---|---|---|
 | IMU position `r_imu` relative to the axle | Given: (0, 0, 56.5 mm) | Done (Stage 3) |
-| Geometry: r_imu, r_w, d_c given 2026-11-25; ring ellipse corrected and flats added 2026-12-10 (`Roll Ring.step`, §7.1); track width b still open | From CAD | Stage 6 |
+| Geometry: r_imu, r_w, d_c given 2026-11-25; ring ellipse corrected and flats added 2026-12-10 (`Roll Ring.step`, §7.1); track width b = 90 mm (measured 2026-12-17) | From CAD | Done |
 | CoM offset ε from the ring centre | ≈ 0 by design; checked in Stage 6 | Stage 6 |
+| Mass properties: m_body, CoM height and inertia in `tools/model/robot.json` are from weighed parts and estimates (2026-12-17). Remake the CAD in SolidCraft, measure everything, then model the distribution properly | Weighed parts and estimates | Before tuning Stage 9 (ring mode) |
 | Saturation priority | Plain per-wheel clamp | Stage 7 |
 | Command source beyond serial | Joystick on the temporary web page (user, 2026-12-12) | Done |
 | Second CAN controller | Unused; pins 47/49 kept free for an accessory bus | Before any CAN accessory |

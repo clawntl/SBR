@@ -1,0 +1,31 @@
+{
+  "type": "sbr-test", "format": 1,
+  "name": "Stage 8 driving",
+  "about": "About 10 minutes: pushes, speed steps, spins on the spot and 5 minutes of heading drift. Needs a clear flat floor: 1.5 m in front and behind, 1 m each side. Top speed is set to 0.5 m/s for the test and put back after.",
+  "steps": [
+    {"say": "Clear a flat floor: 1.5 m in front and behind, 1 m each side. Stand the robot up so it balances, then press Continue. Stay close enough to catch it."},
+    {"waitFor": "balancing", "timeout": 120},
+    {"set": {"vMax": 0.5}},
+    {"record": 15, "name": "push-forward", "text": "Push test: give it one firm push forward near the top, then hands off for 15 s"},
+    {"record": 15, "name": "push-back", "text": "Push test: one firm push backwards near the top, then hands off for 15 s"},
+    {"say": "Next it drives forward about 1 m, stops, comes back and stops. Hands off. Continue when it's still."},
+    {"record": 16, "name": "speed-steps", "background": true, "text": "Recording"},
+    {"wait": 2, "text": "Standing still"},
+    {"drive": [0, 1], "for": 2, "text": "Forward"},
+    {"wait": 4, "text": "Stop"},
+    {"drive": [0, -1], "for": 2, "text": "Back"},
+    {"wait": 5, "text": "Stop"},
+    {"saveRecording": "speed-steps"},
+    {"say": "Next it spins on the spot: one turn left, then one turn right. Hands off. Continue when it's still."},
+    {"record": 16, "name": "spins", "background": true, "text": "Recording"},
+    {"wait": 1, "text": "Standing still"},
+    {"drive": [-1, 0], "for": 4, "text": "Spin left"},
+    {"wait": 3, "text": "Stop"},
+    {"drive": [1, 0], "for": 4, "text": "Spin right"},
+    {"wait": 3, "text": "Stop"},
+    {"saveRecording": "spins"},
+    {"mark": "heading drift start"},
+    {"wait": 300, "text": "Heading drift: leave it standing, hands off, for 5 minutes"},
+    {"say": "Done. You can pause it now.", "button": "Finish"}
+  ]
+}

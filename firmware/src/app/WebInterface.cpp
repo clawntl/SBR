@@ -15,6 +15,7 @@
 #include "app/DriverUpdate.h"
 #include "app/Ota.h"
 #include "app/Settings.h"
+#include "app/Telemetry.h"
 #include "can/CanBus.h"
 #include "can/DriverConfig.h"
 #include "can/MinifocProtocol.h"
@@ -145,7 +146,20 @@ void telemetryJson(Text &t, const ControlTask::Snapshot &s, bool running)
         t.add("%s{\"link\":\"%s\",\"flags\":%u,\"tries\":0,\"iq\":%.3f,\"id\":%.3f}", i ? "," : "",
               kLink[static_cast<int>(l.state)], l.flags, l.iq, l.id);
     }
-    t.add("],\"cap\":{\"state\":\"idle\",\"n\":0,\"max\":0,\"hz\":0}}");
+    static const char *const kCap[] = {"idle", "armed", "recording", "done"};
+    const Telemetry::CaptureStatus c = Telemetry::captureStatus();
+    t.add("],\"cap\":{\"state\":\"%s\",\"n\":%lu,\"max\":%lu,\"hz\":960}", kCap[static_cast<int>(c.state)],
+          static_cast<unsigned long>(c.n), static_cast<unsigned long>(c.max));
+    // Timing (spec §8.2 rule 5) and the counters a test needs, all since start
+    // except the maxima (timingReset).
+    t.add(",\"tm\":{\"cyc\":%u,\"cycMax\":%u,\"lat\":%u,\"latMax\":%u,\"gapMax\":%u,\"longGaps\":%lu,"
+          "\"cycles\":%lu,\"intTimeouts\":%lu,\"overruns\":%lu,\"late\":%lu,\"spiErrors\":%lu,"
+          "\"dtGlitches\":%lu,\"sendFail\":%lu,\"dropped\":%lu}}",
+          s.cycleUs, s.cycleMaxUs, s.latencyUs, s.latencyMaxUs, s.gapMaxUs, static_cast<unsigned long>(s.longGaps),
+          static_cast<unsigned long>(s.imu.cycles), static_cast<unsigned long>(s.imu.intTimeouts),
+          static_cast<unsigned long>(s.imu.overruns), static_cast<unsigned long>(s.imu.late),
+          static_cast<unsigned long>(s.imu.spiErrors), static_cast<unsigned long>(s.imu.dtGlitches),
+          static_cast<unsigned long>(s.sendFail), static_cast<unsigned long>(s.telemetryDropped));
 }
 
 // A number, or null if not known.
@@ -450,6 +464,15 @@ void handleMessage(const char *msg)
     } else if (isString(cmd, "limitsDefault")) {
         ControlTask::setLimits(BalanceLimits());
         gSettingsChanged = true;
+    } else if (isString(cmd, "timingReset")) {
+        ControlTask::resetTiming();
+    } else if (isString(cmd, "capture")) {
+        const char *secs = valueOf(msg, "seconds"), *trig = valueOf(msg, "trigger");
+        if (!secs || !Telemetry::captureStart(atoi(secs), trig && isString(trig, "balance"))) {
+            notice("Can't record that", false);
+        }
+    } else if (isString(cmd, "captureCancel")) {
+        Telemetry::captureCancel();
     } else if (isString(cmd, "motorRetry")) {
         ControlTask::startDrivers();
     } else if (isString(cmd, "drv")) {
@@ -491,6 +514,23 @@ esp_err_t wsHandler(httpd_req_t *req)
         handleBinary(buf, f.len);
     }
     return err;
+}
+
+// The last recording, as CSV.
+esp_err_t captureHandler(httpd_req_t *req)
+{
+    if (Telemetry::captureStatus().state != Telemetry::CaptureState::Done) {
+        httpd_resp_set_status(req, "409 Conflict");
+        return httpd_resp_sendstr(req, "No recording finished");
+    }
+    httpd_resp_set_type(req, "text/csv");
+    httpd_resp_set_hdr(req, "Content-Disposition", "attachment; filename=\"sbr-recording.csv\"");
+    static char buf[4096];  // HTTP server task only
+    uint32_t row = 0;
+    for (size_t n; (n = Telemetry::captureCsv(row, buf, sizeof(buf))) > 0;) {
+        if (httpd_resp_send_chunk(req, buf, n) != ESP_OK) return ESP_FAIL;
+    }
+    return httpd_resp_send_chunk(req, nullptr, 0);
 }
 
 esp_err_t pageHandler(httpd_req_t *req)
@@ -627,6 +667,11 @@ void webTask(void *)
     page.method      = HTTP_GET;
     page.handler     = pageHandler;
     httpd_register_uri_handler(gServer, &page);
+    httpd_uri_t cap = {};
+    cap.uri         = "/capture.csv";
+    cap.method      = HTTP_GET;
+    cap.handler     = captureHandler;
+    httpd_register_uri_handler(gServer, &cap);
     httpd_uri_t fw = {};
     fw.uri         = "/driver-firmware";
     fw.method      = HTTP_POST;

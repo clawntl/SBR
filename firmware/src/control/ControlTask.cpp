@@ -91,6 +91,7 @@ struct State {
     FifoDecoder decoder;
     uint32_t pairsThisDrain = 0;
     bool overrunLatched     = false;
+    uint32_t lastSentUs     = 0;
 
     // Wheels (spec §6.2) and currents.
     float shaftAngle    = 0.0f;  // mean of the two shafts, integrated
@@ -556,7 +557,7 @@ void handleRequests(State &s)
                 s.snap.state = RunState::Test;
                 break;
             case ReqKind::ResetTiming:
-                s.snap.cycleMaxUs = s.snap.latencyMaxUs = 0;
+                s.snap.cycleMaxUs = s.snap.latencyMaxUs = s.snap.gapMaxUs = 0;
                 break;
         }
     }
@@ -622,6 +623,12 @@ void controlTask(void *)
         updateGyroZero(s);
         sendCurrents(s);
         const uint32_t sentUs = static_cast<uint32_t>(esp_timer_get_time());
+        if (s.lastSentUs != 0) {
+            const uint32_t gap = sentUs - s.lastSentUs;
+            if (gap > s.snap.gapMaxUs) s.snap.gapMaxUs = gap > 65535 ? 65535 : static_cast<uint16_t>(gap);
+            if (gap > 1563) ++s.snap.longGaps;  // 1.5 periods at 960 Hz
+        }
+        s.lastSentUs = sentUs;
         CanFrame cmd;
         if (CanBus::nextCommand(cmd)) CanBus::send(cmd);  // at most one per cycle
 

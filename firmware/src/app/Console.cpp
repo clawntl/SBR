@@ -359,9 +359,9 @@ void cmdDrive(const char *arg)
 void cmdBin(const char *arg)
 {
     if (strcmp(arg, "on") == 0) {
-        ControlTask::setSampling(true);
+        Telemetry::setBinary(true);
     } else if (strcmp(arg, "off") == 0) {
-        ControlTask::setSampling(false);
+        Telemetry::setBinary(false);
     } else {
         Serial.println("usage: bin on|off");
     }

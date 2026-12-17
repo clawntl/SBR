@@ -90,6 +90,8 @@ struct Snapshot {
     uint32_t telemetryDropped;
     uint16_t cycleUs, cycleMaxUs;      // wake-up to the end of the cycle
     uint16_t latencyUs, latencyMaxUs;  // INT1 to the current frame queued
+    uint16_t gapMaxUs;                 // longest time between two current frames
+    uint32_t longGaps;                 // gaps over 1.5 periods, since start
     GyroZeroStatus gyroZero;
     uint32_t zeroAck;     // id of the last `zero` request done
 };
@@ -155,7 +157,7 @@ void stop();
 // Gyro zeroing: 3 s lying still, only while Disabled. Progress and result in
 // Snapshot::gyroZero; WebInterface saves it.
 bool zeroGyro();
-// Restarts the cycle time and latency maxima.
+// Restarts the cycle time, latency and gap maxima.
 bool resetTiming();
 
 // Binary telemetry: one sample per cycle while on. nextSample() is for the

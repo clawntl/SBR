@@ -15,6 +15,6 @@ Controller firmware for a two-wheeled balancing robot with rings (sister project
 
 ## Current stage
 
-First balance 2026-12-12 (no battery fitted, on the bench supply; gains tuned by the user on the robot). Stages 4 to 8 were written together at the user's request, so none is formally accepted: still open are the Stage 3 jig errors at ±90° (about 1.3°), Stage 4/5 tests (unplug a driver, CAN Bench, 10 min timing), the 5 min hands-off run (Stage 7), and all driving tests (Stage 8, only simulated so far). The IMU had an intermittent connection that day: if data drops out, the LED goes bright red; check it before changing code. The web page is temporary.
+Stages 0–4, 7 and 8 accepted (3, 4, 7 and 8 by the user on use, 2026-12-17, without some of the formal checks: see spec §10). Open: Stage 5 (timing checks) and Stage 6 (mass and track width weighed and measured 2026-12-17; inertia and CoM still estimates until the CAD is remade; needed for Stage 9). First balance 2026-12-12 on the bench supply, no battery fitted; gains tuned by the user on the robot. The page's Drivers tab, motor test, driver firmware over CAN, OTA and the phone and Retroid layouts were tested on the robot by the user (2026-12-17). The IMU had an intermittent connection that day: if data drops out, the LED goes bright red; check it before changing code. The web page is temporary.
 
 Update this line when a stage is accepted.
