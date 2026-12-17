@@ -3,5 +3,45 @@
     { "path": "firmware", "name": "firmware" },
     { "path": ".", "name": "repo" }
   ],
-  "settings": {}
+  "settings": {},
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "Web page: simulated robot",
+        "detail": "Serves the page at http://localhost:5173 with a simulated robot; updates as you edit",
+        "type": "shell",
+        "command": "python web/build.py --dev",
+        "options": { "cwd": "${workspaceFolder:repo}" },
+        "isBackground": true,
+        "problemMatcher": []
+      },
+      {
+        "label": "Web page: real robot",
+        "detail": "Serves the page at http://localhost:5173, talking to the robot at 192.168.4.1 (join SBR-Mk2 first)",
+        "type": "shell",
+        "command": "python web/build.py --dev --robot",
+        "options": { "cwd": "${workspaceFolder:repo}" },
+        "isBackground": true,
+        "problemMatcher": []
+      },
+      {
+        "label": "Web page: simulated robot, phone on this network",
+        "detail": "As the simulated robot, but a phone on the same Wi-Fi can open it at this PC's address, port 5173",
+        "type": "shell",
+        "command": "python web/build.py --dev --lan",
+        "options": { "cwd": "${workspaceFolder:repo}" },
+        "isBackground": true,
+        "problemMatcher": []
+      },
+      {
+        "label": "Web page: check and build",
+        "detail": "Type-checks the page and builds web/dist/index.html",
+        "type": "shell",
+        "command": "python web/build.py --check",
+        "options": { "cwd": "${workspaceFolder:repo}" },
+        "problemMatcher": []
+      }
+    ]
+  }
 }

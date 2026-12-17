@@ -405,7 +405,7 @@
         <span class="dot" id="dot"></span>
         <span id="statusText">Connecting...</span>
         <span id="netInfo"></span>
-        <a id="openBrowser" href="/" target="_blank" rel="noopener"
+        <a id="openBrowser" href="/old" target="_blank" rel="noopener"
            title="The sign-in window has no gamepads or full screen: open the page in a normal browser">Open in browser ↗</a>
       </div>
     </div>
@@ -826,7 +826,7 @@
             screen don't work there, and links can't leave it. On Android tap <b>&#8942;</b> at its top right, then <b>Use this network
             as is</b>, and open this address in Chrome. If Android says the network has no internet, stay connected.</p>
           <div class="actions">
-            <a id="openBrowser2" class="button" href="/" target="_blank" rel="noopener">Open in browser ↗</a>
+            <a id="openBrowser2" class="button" href="/old" target="_blank" rel="noopener">Open in browser ↗</a>
             <button type="button" id="copyAddr">Copy address</button>
           </div>
         </div>
@@ -2698,7 +2698,8 @@ async function runTest(test) {
 // ---------------------------------------------------------------------
 // "Open in browser" helper
 // ---------------------------------------------------------------------
-const pageUrl = `${location.protocol}//${location.host}/`;
+// This page is served at /old now; the Svelte page is at /.
+const pageUrl = `${location.protocol}//${location.host}${location.pathname}`;
 $("openBrowser").href = pageUrl;
 $("openBrowser2").href = pageUrl;
 // Android's sign-in window opens every link inside itself, so it has to be
@@ -2714,7 +2715,7 @@ if (onAndroid) {
     $(id).onclick = async (e) => {
       e.preventDefault();
       if (await ask("To leave the sign-in window:\n\n1. Tap \u22ee at the top right of the window.\n2. Tap \u201cUse this network as is\u201d.\n" +
-                    "3. Open Chrome and go to " + location.host + "\n\nAdd it to the home screen from Chrome's menu to skip this next time. " +
+                    "3. Open Chrome and go to " + location.host + location.pathname + "\n\nAdd it to the home screen from Chrome's menu to skip this next time. " +
                     "If Chrome can't find it, switch mobile data off.", "Copy address")) $("copyAddr").click();
     };
   }

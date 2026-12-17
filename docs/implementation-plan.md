@@ -114,6 +114,7 @@ Electrical notes:
 - **Dependencies (nothing else without asking):**
   - ACAN-ESP32FD at the commit in §1.3.
   - ST [lsm6dsv16x-pid](https://github.com/STMicroelectronics/lsm6dsv16x-pid), vendored into `lib/lsm6dsv16x/` at commit `5e4b2f214590c4d108554517f895b30eb0ca93bb`, with its BSD-3 `LICENSE`.
+  - Web page build (user, 2026-12-17; build time only, nothing runs on the robot but the built page): Node.js 26.15.0 LTS (`web/.node-version`), Svelte 5.61.1, Vite 8.4.4, @sveltejs/vite-plugin-svelte 7.3.3, vite-plugin-singlefile 2.3.4; for checks svelte-check 4.8.1 and TypeScript 6.0.3 (svelte-check doesn't accept TypeScript 7.0). Exact versions in `web/package.json`, everything else locked by `web/package-lock.json`. The latest stable releases on 2026-12-17.
 
 ```
 firmware/
@@ -135,6 +136,10 @@ tools/
   stage3_test.py          guided Stage 3 hardware tests -> test-results/stage3/
   model/                  robot model, LQR gain-table design, margin checks -> include/GainTable.inc
   can-bench/              robot.toml profile + sequences (fake drivers etc.)
+web/                      the web page (Svelte, TypeScript); build.py builds it into one HTML file,
+                          run by firmware/scripts/embed_web.py on every firmware build
+  src/                    App.svelte, lib/ (connection, components)
+  tools/screens.mjs       screenshots as the Pixel 6 and Retroid show the page
 docs/implementation-plan.md   this file
 ```
 
@@ -458,7 +463,7 @@ Runaway (in mode W), lifted-wheel and battery cut-outs are **not** included unti
 | `supervisor` | 0 | 5 | 50 Hz | Driver link states, start requests, velocity-interval re-send, bus-off recovery, LED |
 | `console` | 0 | 3 | On serial input | Text commands; queues requests to `control` |
 | `telemetry` | 0 | 2 | Drains ring buffer | Binary stream over USB; decimated text streams for IMU-Visualiser |
-| `web` | 0 | 3 (HTTP server 4) | 10 Hz | **Temporary** (user, 2026-12-12): the EBS-SBR page, embedded in flash, on the robot's own access point, for tuning and driving (joystick as 5-byte binary WebSocket frames; stick, split and tank layouts; gamepads of the phone or handheld through the browser; laid out for a Pixel 6 and a Retroid Pocket G2) (`app/WebInterface.cpp`, ESP-IDF HTTP server, no extra library). No EBS-SBR gains or parameters |
+| `web` | 0 | 3 (HTTP server 4) | 10 Hz | **Permanent page in Svelte** (user, 2026-12-17): `web/`, served at `/`. The temporary EBS-SBR-based page it is ported from (`firmware/data/index.html`) is at `/old` until the new one does everything. Both embedded in flash, on the robot's own access point, for tuning and driving (joystick as 5-byte binary WebSocket frames; stick, split and tank layouts; gamepads of the phone or handheld through the browser; laid out for a Pixel 6 and a Retroid Pocket G2) (`app/WebInterface.cpp`, ESP-IDF HTTP server, no extra library). No EBS-SBR gains or parameters |
 
 ### 8.2 Rules (the web page depends on them)
 

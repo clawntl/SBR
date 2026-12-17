@@ -12,6 +12,7 @@
 #include "BuildInfo.h"
 #include "Config.h"
 #include "WebIndexHtml.h"
+#include "WebNewHtml.h"
 #include "app/DriverUpdate.h"
 #include "app/Ota.h"
 #include "app/Settings.h"
@@ -533,12 +534,22 @@ esp_err_t captureHandler(httpd_req_t *req)
     return httpd_resp_send_chunk(req, nullptr, 0);
 }
 
-esp_err_t pageHandler(httpd_req_t *req)
+// The old page (data/index.html), at /old until the Svelte page does everything.
+esp_err_t oldPageHandler(httpd_req_t *req)
 {
     httpd_resp_set_type(req, "text/html");
     httpd_resp_set_hdr(req, "Content-Encoding", "gzip");
     httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
     return httpd_resp_send(req, reinterpret_cast<const char *>(WEB_INDEX_HTML_GZ), WEB_INDEX_HTML_GZ_LEN);
+}
+
+// The page (web/, Svelte), at /.
+esp_err_t newPageHandler(httpd_req_t *req)
+{
+    httpd_resp_set_type(req, "text/html");
+    httpd_resp_set_hdr(req, "Content-Encoding", "gzip");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+    return httpd_resp_send(req, reinterpret_cast<const char *>(WEB_NEW_HTML_GZ), WEB_NEW_HTML_GZ_LEN);
 }
 
 // Captive portal: the network has no internet, so a phone with mobile data on
@@ -665,8 +676,13 @@ void webTask(void *)
     httpd_uri_t page = {};
     page.uri         = "/";
     page.method      = HTTP_GET;
-    page.handler     = pageHandler;
+    page.handler     = newPageHandler;
     httpd_register_uri_handler(gServer, &page);
+    httpd_uri_t oldPage = {};
+    oldPage.uri         = "/old";
+    oldPage.method      = HTTP_GET;
+    oldPage.handler     = oldPageHandler;
+    httpd_register_uri_handler(gServer, &oldPage);
     httpd_uri_t cap = {};
     cap.uri         = "/capture.csv";
     cap.method      = HTTP_GET;
