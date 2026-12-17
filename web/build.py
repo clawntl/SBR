@@ -49,7 +49,8 @@ def source_files():
         dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and d != "__pycache__")
         for f in sorted(files):
             rel = os.path.relpath(os.path.join(root, f), WEB).replace("\\", "/")
-            if rel not in SKIP_FILES:
+            # Editors save through temporary files: not part of the page.
+            if rel not in SKIP_FILES and ".tmp" not in f and not f.endswith("~"):
                 out.append(rel)
     return out
 
@@ -104,8 +105,11 @@ def mirror(files, work):
         src = os.path.join(WEB, rel)
         dst = os.path.join(work, rel)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
-        with open(src, "rb") as f:
-            data = f.read()
+        try:
+            with open(src, "rb") as f:
+                data = f.read()
+        except FileNotFoundError:
+            continue  # deleted or renamed just now: the next pass sees it
         try:
             with open(dst, "rb") as f:
                 same = f.read() == data
@@ -167,7 +171,10 @@ def build(output, check=False):
 def snapshot():
     out = {}
     for rel in source_files():
-        st = os.stat(os.path.join(WEB, rel))
+        try:
+            st = os.stat(os.path.join(WEB, rel))
+        except FileNotFoundError:
+            continue
         out[rel] = (st.st_mtime_ns, st.st_size)
     return out
 

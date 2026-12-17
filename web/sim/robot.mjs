@@ -57,6 +57,7 @@ class Robot {
     this.tm = { cycMax: 0, latMax: 0, gapMax: 0, longGaps: 0, cycles: 0 };
     this.drivers = [driver(1), driver(2)];
     this.clients = new Set();
+    this.frames = 0;  // joystick frames received (for the page tests)
     this.settingsChanged = false;
     this.beat = 0;
     this.last = Date.now();
@@ -169,6 +170,7 @@ class Robot {
     conn.onText = (t) => { try { this.command(JSON.parse(t)); } catch { /* the firmware ignores junk too */ } };
     conn.onBinary = (b) => {
       if (b.length !== 5 || b[0] !== 0x01) return;
+      this.frames++;
       this.drive = { x: b.readInt16LE(1) / 32767, y: b.readInt16LE(3) / 32767, until: Date.now() + 350 };
     };
   }
@@ -289,7 +291,12 @@ export function simRobot(repo) {
     });
     server.middlewares.use((req, res, next) => {
       const url = req.url.split("?")[0];
-      if (url === "/capture.csv") {
+      if (url === "/sim/state") {  // for the page tests (web/tools/test-*.mjs)
+        const d = robot.drive;
+        res.setHeader("Content-Type", "application/json");
+        res.end(JSON.stringify({ state: robot.state, values: robot.values, frames: robot.frames,
+          drive: { x: d.x, y: d.y, ageMs: Date.now() - (d.until - 350), held: Date.now() < d.until } }));
+      } else if (url === "/capture.csv") {
         if (robot.cap.state !== "done") { res.statusCode = 409; res.end("No recording finished"); return; }
         res.setHeader("Content-Type", "text/csv");
         res.setHeader("Content-Disposition", 'attachment; filename="sbr-recording.csv"');

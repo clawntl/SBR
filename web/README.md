@@ -50,8 +50,28 @@ because Windows won't run the bundler's native code from the NAS. Don't run
 `package.json`, run `npm install` in the work folder and copy its
 `package-lock.json` back here.
 
+## Checking a change
+
+With `python web/build.py --preview` running:
+
+```
+node web/tools/test-control.mjs     # Control tab against the simulated robot
+node web/tools/screens.mjs http://localhost:4173/#control <folder>
+```
+
+The tests drive the page in headless Edge (phone emulation, touch, a fake
+gamepad) and ask the simulated robot what it received (`/sim/state`).
+
 ## Layout
 
-- `src/App.svelte`: header and tabs.
+- `src/App.svelte`: header, tabs, Android sign-in window help.
+- `src/tabs/`: one component per tab (`Control.svelte` so far).
 - `src/lib/robot.svelte.ts`: the WebSocket to the robot (`/ws`), reconnects,
-  and the latest `info` and `telemetry` messages as reactive state.
+  and the latest `info` and `telemetry` as reactive state; notices.
+- `src/lib/drive.svelte.ts`: touch stick, sliders and gamepad to drive frames.
+- `src/lib/ui/`: shared components (foldable card, toast, confirm dialog).
+- `sim/`: the simulated robot (dev and preview servers only).
+- `tools/`: screenshots and page tests (`cdp.mjs` drives the browser).
+
+Saved choices (layout, stick side, scroll lock, folded cards, gamepad) use the
+old page's storage keys, so they carry over.

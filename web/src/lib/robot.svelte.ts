@@ -1,8 +1,7 @@
 // The connection to the robot: one WebSocket at /ws carrying JSON messages
 // (and binary joystick frames from the page). Reconnects by itself.
-
-export interface Info { name?: string; fw?: string; [key: string]: unknown }
-export interface Telemetry { state?: string; paused?: boolean; [key: string]: unknown }
+import type { Info, Notice, Telemetry } from "./types";
+import { log, toast } from "./log.svelte";
 
 type Message = { type: string; [key: string]: unknown };
 type Handler = (msg: Message) => void;
@@ -28,6 +27,11 @@ export function on(type: string, fn: Handler): () => void {
   return () => set.delete(fn);
 }
 
+/** Every message, whatever its type (the test runner records them all). */
+export function onAny(fn: Handler): () => void {
+  return on("*", fn);
+}
+
 export function isOpen(): boolean {
   return ws !== null && ws.readyState === WebSocket.OPEN;
 }
@@ -51,6 +55,21 @@ function scheduleReconnect(): void {
   retryDelay = Math.min(retryDelay * 2, 5000);
 }
 
+function receive(msg: Message): void {
+  if (msg.type === "info") {
+    robot.info = msg as unknown as Info;
+    document.title = `${robot.info.name} - Self-balancing Robot`;
+  } else if (msg.type === "telemetry") {
+    robot.telemetry = msg as unknown as Telemetry;
+  } else if (msg.type === "notice") {
+    const n = msg as unknown as Notice;
+    toast(n.text, n.ok);
+    log(n.text);
+  }
+  handlers.get(msg.type)?.forEach((fn) => fn(msg));
+  handlers.get("*")?.forEach((fn) => fn(msg));
+}
+
 export function connect(): void {
   if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
   setConnected(false, "Connecting...");
@@ -60,6 +79,7 @@ export function connect(): void {
     retryDelay = 500;
     lastMsg = Date.now();
     setConnected(true, "Connected");
+    log("Connected");
   };
   ws.onclose = () => {
     setConnected(false, "Disconnected - retrying...");
@@ -71,14 +91,13 @@ export function connect(): void {
     if (typeof evt.data !== "string") return;
     let msg: Message;
     try { msg = JSON.parse(evt.data); } catch { return; }
-    if (msg.type === "info") robot.info = msg as Info;
-    else if (msg.type === "telemetry") robot.telemetry = msg as Telemetry;
-    handlers.get(msg.type)?.forEach((fn) => fn(msg));
+    receive(msg);
   };
 }
 
-// A connection that has gone quiet (phone asleep, robot reset) is closed and
-// reopened rather than left hanging.
+// Telemetry comes 10 times a second, so a connection that has gone quiet
+// (phone asleep, robot reset, a captive-portal sheet freezing the socket) is
+// closed and reopened rather than left hanging.
 setInterval(() => {
   if (isOpen() && Date.now() - lastMsg > 3500) ws!.close();
 }, 1000);
