@@ -102,7 +102,7 @@
   .back { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 12px; background: rgba(0, 0, 0, .55); }
   .box { width: min(740px, 100%); max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain; background: var(--surface);
     border: 1px solid var(--line-2); border-radius: var(--r); box-shadow: 0 20px 60px var(--shadow); padding: 14px 16px; }
-  header { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
   h3 { margin: 0; font-size: 17px; }
   h4 { margin: 12px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
   .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 0 22px; }
@@ -128,5 +128,5 @@
   .key i { display: inline-block; width: 14px; height: 0; border-top: 2px solid var(--accent); vertical-align: middle; margin-right: 4px; }
   .key i.t { border-top: 2px dashed var(--c3); }
   @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } .grid > div + div { margin-top: 16px; } }
-  @media (max-height: 600px) { .box { padding: 10px 16px; } h4 { margin: 9px 0 5px; } header { margin-bottom: 2px; } }
+  @media (max-height: 600px) { .box { padding: 10px 16px; } h4 { margin: 9px 0 5px; } header { margin-bottom: 12px; } }
 </style>

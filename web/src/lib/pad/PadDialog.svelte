@@ -1,17 +1,18 @@
-<!-- Controller: the controller drawn live, and what it does. Two tabs: Buttons,
-     and Axes (what the sticks drive, with the curve of each stick and trigger).
-     Opened from Drive (the Controller card and the gamepad card) and from
-     Drive settings. The lists come from actions.ts; nothing here knows the
-     actions one by one. -->
+<!-- Controller: the controller drawn live, and what it does: its profile, then
+     two tabs: Buttons, and Axes (what the sticks drive, with the curve of each
+     stick axis and trigger). Opened from Drive (the Controller card and the
+     gamepad card) and from Drive settings. The lists come from actions.ts;
+     nothing here knows the actions one by one. -->
 <script lang="ts">
   import { untrack } from "svelte";
   import { drive, type Layout } from "../drive.svelte";
   import { log } from "../log.svelte";
   import Modal from "../ui/Modal.svelte";
+  import ProfileRow from "../ui/ProfileRow.svelte";
   import Seg from "../ui/Seg.svelte";
   import { ACTION, ACTIONS, type AxisBind } from "./actions";
   import {
-    AXES, axisValue, binds, bindButton, bindPair, bindStick, NO_STATE, readPad, resetAxes, resetButtons, saveBinds,
+    AXES, axisValue, binds, bindButton, bindPair, bindStick, NO_STATE, padProfiles, readPad, saveBinds, setup,
     toggleInvert, unbindButton, type PadState, type Said,
   } from "./binds.svelte";
   import { graphicsChip, rememberHandheld } from "./handheld";
@@ -128,10 +129,8 @@
   const clamp1 = (v: number) => Math.max(-1, Math.min(1, v));
   const left = (v: number) => `${Math.min(50, 50 + clamp1(v) * 50)}%`;
   const width = (v: number) => `${Math.abs(clamp1(v)) * 50}%`;
-  function reset() {
-    if (tab === "axes") resetAxes(); else resetButtons();
-    done({ text: tab === "axes" ? "The axes are back to the defaults." : "The buttons are back to the defaults.", warn: false });
-  }
+  // Another profile: whatever was being changed is gone
+  $effect(() => { void padProfiles.name; untrack(() => (listen = null)); });
 </script>
 
 <!-- Escape stops waiting for a button first, then closes the dialog. -->
@@ -170,7 +169,9 @@
     </div>
 
     <div class="acts">
-      <Seg class="schemes" label="Show" options={TABS} value={tab} onchange={(v) => { tab = v; listen = null; say(null); }} />
+      <h4>Profile</h4>
+      <ProfileRow profiles={padProfiles} label="Controller profile" />
+      <Seg class="schemes tabs" label="Show" options={TABS} value={tab} onchange={(v) => { tab = v; listen = null; say(null); }} />
       {#if listen}
         <p class="lhint"><span>{hint}</span><span class="spacer"></span>
           <button type="button" class="btn sm ghost" onclick={() => (listen = null)}>Cancel</button></p>
@@ -185,7 +186,7 @@
           {/if}
         {/if}
         {#if a.kind === "axis"}
-          {@const d = binds.map.axis[scheme][a.id]}
+          {@const d = setup().axis[scheme][a.id]}
           {@const v = axisValue(scheme, a.id, now)}
           {@const on = listen?.id === a.id}
           <div class="act" class:first={firstOf(i)} class:hit={Math.abs(v) > 0.2}>
@@ -199,7 +200,7 @@
                     onclick={() => toggleInvert(scheme, a.id)}>Invert</button>
           </div>
         {:else}
-          {@const list = binds.map.press[a.id]}
+          {@const list = setup().press[a.id]}
           {@const adding = listen?.id === a.id && listen.k === -1}
           <div class="act" class:first={firstOf(i)} class:hit={list.some((d) => now.on[d.b])}>
             <span class="an">{a.label}</span>
@@ -224,10 +225,6 @@
         <h4>Curves</h4>
         <CurveEditor {now} {names} />
       {/if}
-      <div class="pfoot">
-        <p>The sticks don't drive while this is open. Pause still works, and always keeps one button.</p>
-        <button type="button" class="btn sm" onclick={reset}>Reset</button>
-      </div>
     </div>
   </div>
 </Modal>
@@ -251,7 +248,8 @@
   .lv::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; border-left: 1px solid var(--line-2); }
   .lv i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--accent); }
   .acts :global(.schemes) { display: flex; margin-bottom: 4px; }
-  .acts :global(.parts) { margin-top: 8px; }
+  .acts h4:first-child { margin-top: 4px; }
+  .acts :global(.tabs) { margin-top: 14px; }
   .acts :global(.schemes button) { flex: 1; justify-content: center; }
   .act { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); min-height: 46px; }
   .act.first { border-top: 0; }
@@ -275,8 +273,6 @@
   .lhint { position: sticky; top: 0; z-index: 2; min-height: 44px; display: flex; align-items: center; gap: 8px; margin: 0 0 4px; padding: 6px 12px;
     border-radius: var(--r-sm); background: var(--accent-dim); font-size: 13.5px; line-height: 1.35; text-wrap: balance; }
   .lhint.warn { background: color-mix(in srgb, var(--warn) 20%, var(--surface)); }
-  .pfoot { display: flex; align-items: center; gap: 14px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
-  .pfoot p { flex: 1; margin: 0; font-size: 14px; line-height: 1.45; text-wrap: balance; }
   @media (max-width: 720px) { .pgrid { grid-template-columns: minmax(0, 1fr); } .acts { margin-top: 16px; } }
   @media (max-width: 500px) { .act { gap: 8px; } .an { flex-basis: 84px; } .bind button { padding: 0 9px; } .bind .x { padding: 0 8px 0 4px; } }
   @media (max-height: 600px) { .act { min-height: 40px; padding: 5px 0; } }

@@ -27,8 +27,8 @@ interface ButtonBase extends Base {
   /** Acts while the Controller dialog is open too, and wins over the others. */
   always?: boolean;
 }
-/** curves: this controller's profiles. */
-export interface PressAction extends ButtonBase { kind: "press"; run: (curves: Profiles) => void }
+/** profiles: this controller's. */
+export interface PressAction extends ButtonBase { kind: "press"; run: (profiles: Profiles) => void }
 export interface LevelAction extends ButtonBase { kind: "hold" | "value"; set: (v: number) => void }
 export interface AxisAction extends Base {
   kind: "axis";
@@ -61,7 +61,7 @@ export const ACTIONS: Action[] = [
       toast(`Scheme: ${name}`);
     } },
   { id: "profile", group: "Shortcuts", label: "Next profile", kind: "press", def: [],
-    run: (curves) => toast(`Profile: ${curves.next()}`) },
+    run: (profiles) => toast(`Profile: ${profiles.next()}`) },
   { id: "record", group: "Shortcuts", label: "Record", kind: "press", def: [], run: () => toast(record()) },
 ];
 

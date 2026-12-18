@@ -322,7 +322,7 @@
   .dlg[hidden] { display: none !important; }
   .dlg .box { width: min(620px, 100%); max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain;
     background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r); box-shadow: 0 20px 60px var(--shadow); padding: 14px 16px; }
-  .dlg .box > header { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .dlg .box > header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
   .dlg .box > header h3 { margin: 0; font-size: 17px; }
   .dlg h4 { margin: 12px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
   .dlg .pads { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -335,7 +335,7 @@
   .feel { margin-top: 10px; }
   .feelrows { display: grid; gap: 4px; align-content: center; grid-row: span 3; }
   .seg.wide { display: flex; } .seg.wide button, .acts .seg button { flex: 1; text-align: center; justify-content: center; }
-  .prof .btn { flex: none; }
+  .prof .btn { flex: none; } .prof .iconbtn:disabled { opacity: .45; cursor: default; }
   .feel svg .band { fill: var(--accent); opacity: .12; }
   .btn:disabled { opacity: .45; cursor: default; }
   .feel { display: grid; grid-template-columns: 88px 1fr; gap: 4px 12px; align-items: center; }
@@ -353,7 +353,7 @@
   .dlg a { color: var(--accent); }
   .dlg footer { display: flex; gap: 8px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
   @media (max-width: 640px) { .dgrid { grid-template-columns: 1fr; } .dgrid > div + div { margin-top: 16px; } }
-  @media (max-height: 600px) { .dlg .box { padding: 10px 16px; } .dlg h4 { margin: 9px 0 5px; } .dlg .box > header { margin-bottom: 2px; } }
+  @media (max-height: 600px) { .dlg .box { padding: 10px 16px; } .dlg h4 { margin: 9px 0 5px; } .dlg .box > header { margin-bottom: 12px; } }
   /* Speed's second unit, tap to switch */
   .stat.tap { cursor: pointer; } .stat .below { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
@@ -930,19 +930,25 @@
   .pv .nubg { transition: transform .04s linear; }
   .prow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .prow .sel { flex: 1 1 140px; min-width: 0; }
-  #pParts { margin-top: 8px; }
-  .cedit { display: grid; grid-template-columns: minmax(0, 190px) minmax(0, 1fr); gap: 18px; align-items: center; margin-top: 10px; }
-  .cedit svg { width: 100%; aspect-ratio: 1; display: block; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; touch-action: none; cursor: grab; }
-  .cedit .dz { fill: color-mix(in srgb, var(--muted) 22%, transparent); } .cedit .edge { fill: none; stroke: var(--line-2); stroke-width: .8; }
-  .cedit .gl { fill: none; stroke: color-mix(in srgb, var(--accent) 38%, transparent); stroke-width: .7; } .cedit .half { fill: none; stroke: color-mix(in srgb, var(--accent) 75%, transparent); stroke-width: 1.1; }
-  .cedit .line { fill: none; stroke: var(--accent); stroke-width: 2; } .cedit .hd { fill: var(--bg); stroke: var(--accent); stroke-width: 1.8; }
-  .cedit .link { fill: none; stroke: var(--text); stroke-width: .8; } .cedit .now { fill: var(--text); } .cedit .sent { fill: none; stroke: var(--text); stroke-width: 1.2; }
-  .ckey { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--muted); margin-top: 5px; white-space: nowrap; }
-  .ckey b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
-  .ckey i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--text); margin-right: 6px; } .ckey i.out { background: none; box-shadow: inset 0 0 0 1.5px var(--text); }
-  #pSliders { display: grid; gap: 8px; } .cedit .dsl { grid-template-columns: 1fr auto; gap: 0 8px; } .cedit .dsl input { grid-row: 2; grid-column: 1 / -1; }
-  @media (max-width: 500px) { .cedit { grid-template-columns: minmax(0, 150px) minmax(0, 1fr); gap: 14px; } }
-  @media (max-height: 600px) { .cedit { grid-template-columns: minmax(0, 170px) minmax(0, 1fr); } #pSliders { gap: 4px; } }
+  .raw { display: grid; gap: 1px; margin: 8px 0 12px; }
+  .raw .ax { display: grid; grid-template-columns: 100px minmax(0, 1fr) 42px; gap: 10px; align-items: center; font: inherit; font-size: 13px; color: var(--muted); white-space: nowrap;
+    height: 28px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--r-sm); background: none; cursor: pointer; text-align: left; }
+  .raw .ax.on { background: var(--surface-2); border-color: var(--accent); color: var(--text); font-weight: 600; }
+  .raw .ax em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
+  .raw .bar2 { position: relative; height: 8px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--line); }
+  .raw .bar2::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; border-left: 1px solid var(--line-2); } .raw .bar2.one::after { left: 0; }
+  .raw .bar2 i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--accent); } .raw .bar2 i.in { background: var(--muted); }
+  .raw .bar2 u { position: absolute; top: -1px; bottom: -1px; background: color-mix(in srgb, var(--muted) 38%, transparent); }
+  .cedit { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 18px; align-items: center; }
+  .cedit svg { width: 100%; aspect-ratio: 1; display: block; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; touch-action: none; cursor: pointer; }
+  .cedit .dz { fill: color-mix(in srgb, var(--muted) 22%, transparent); } .cedit .grid { fill: none; stroke: var(--line); stroke-width: .5; }
+  .cedit .axes { fill: none; stroke: var(--line-2); stroke-width: .9; } .cedit .gl { fill: none; stroke: var(--line-2); stroke-width: .7; stroke-dasharray: 3 3; }
+  .cedit .line { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linejoin: round; }
+  .cedit .hd { fill: var(--bg); stroke: var(--accent); stroke-width: 1.6; } .cedit .hd.mir { opacity: .55; } .cedit .hd.on { fill: var(--accent); }
+  .cedit .now { fill: var(--text); pointer-events: none; }
+  #pSliders { display: grid; gap: 6px; margin-top: 12px; } .cedit .dsl { grid-template-columns: 1fr auto; gap: 0 8px; } .cedit .dsl input { grid-row: 2; grid-column: 1 / -1; } .cedit .dsl input:disabled { opacity: .45; }
+  .pbtn { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; } .pbtn[hidden] { display: none; } .pbtn .btn { padding: 0 6px; }
+  @media (max-width: 500px) { .cedit { grid-template-columns: minmax(0, 1fr); gap: 14px; } .cedit svg { width: min(100%, 270px); margin: 0 auto; } }
   .bvals { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
   .bvals span { min-width: 28px; height: 24px; padding: 0 5px; display: grid; place-items: center; border-radius: 6px; font-size: 11.5px; font-weight: 650;
     border: 1px solid var(--line); color: var(--muted); background: color-mix(in srgb, var(--accent) calc(var(--v, 0) * 100%), var(--surface-2)); }
@@ -977,8 +983,7 @@
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); align-content: start; }
   .padgal .pv { margin: 0; background: var(--surface); }
   .padgal figcaption { font-weight: 650; font-size: 14px; margin: 2px 4px 8px; }
-  .pfoot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
-  .pfoot .fine { flex: 1 1 200px; margin: 0; }
+  #pTabs { margin-top: 14px; }
   .mockonly { border: 1px dashed var(--line-2); border-radius: var(--r-sm); padding: 6px 10px; margin-top: 12px; font-size: 12px; color: var(--muted);
     display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   @media (max-width: 500px) { .act { gap: 8px; } .act .an { flex-basis: 84px; } .bind { padding: 0 8px; } }
@@ -995,6 +1000,7 @@
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></symbol>
   <symbol id="i-batt" viewBox="0 0 24 24"><rect x="3" y="7" width="16" height="10" rx="2"/><path d="M22 11v2"/><path d="M6 10v4M9 10v4M12 10v4" /></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 5L4 10l5 5M4 10h10.5a5.5 5.5 0 0 1 0 11H8"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5"/></symbol>
   <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
   <symbol id="i-pad" viewBox="0 0 24 24"><path d="M7 8h10a5 5 0 0 1 4.6 7l-.6 1.6a2.4 2.4 0 0 1-4.1.6L15 15H9l-1.9 2.2a2.4 2.4 0 0 1-4.1-.6L2.4 15A5 5 0 0 1 7 8z"/><path d="M7 11v3M5.5 12.5h3M16 12h.01M18 11h.01"/></symbol>
@@ -1488,20 +1494,18 @@
         <div class="bvals" id="pBtns"></div>
       </div>
       <div class="acts">
+        <h4>Profile</h4>
+        <div class="prof" id="pProf"></div>
         <div class="seg wide" id="pTabs"><button data-t="keys" class="on">Buttons</button><button data-t="feel">Axes</button></div>
         <p class="lhint" id="pHint" hidden></p>
         <div id="pActs"></div>
         <div id="pFeel" hidden>
           <h4>Curves</h4>
-          <div class="prof" id="pProf"></div>
-          <div class="seg wide" id="pParts"></div>
-          <div class="cedit"><div><svg id="pCurve" viewBox="0 0 100 100" aria-label="Curve"></svg>
-              <div class="ckey"><span><i></i>In</span><b id="pIn"></b></div><div class="ckey"><span><i class="out"></i>Out</span><b id="pOut"></b></div></div>
-            <div id="pSliders"></div></div>
-        </div>
-        <div class="pfoot">
-          <p class="fine">The sticks don't drive while this is open. Pause still works, and always keeps one button.</p>
-          <button class="btn sm" onclick="resetMap()">Reset</button>
+          <div class="raw" id="pAxes"></div>
+          <div class="cedit"><svg id="pCurve" viewBox="0 0 100 100" aria-label="Curve"></svg>
+            <div><div class="seg wide" id="pMode"><button data-m="">Expo</button><button data-m="1">Points</button></div>
+              <div id="pSliders"></div>
+              <div class="pbtn" id="pPts"><button class="btn sm" id="pAdd">Add point</button><button class="btn sm" id="pDel">Delete point</button></div></div></div>
         </div>
       </div>
     </div>
@@ -1597,7 +1601,7 @@
   const dirtySet = (p) => JSON.stringify(p.value) !== JSON.stringify(p.all[p.name]);
   // The profile's row: pick, delete, save. get(): the set now; draw(): after a change.
   function profileRow(el, get, draw) {
-    el.innerHTML = `<select class="sel"></select><button class="btn sm psv">Save</button><button class="btn sm ghost psv">Save as…</button><button class="iconbtn" title="Delete this profile"><svg class="i"><use href="#i-trash"/></svg></button>`;
+    el.innerHTML = `<select class="sel"></select><button class="btn sm psv">Save</button><button class="btn sm ghost psv">Save as…</button><button class="iconbtn"><svg class="i"><use/></svg></button>`;
     const sel = el.querySelector("select"), del = el.querySelector(".iconbtn"), [save, as] = el.querySelectorAll(".psv");
     const pick = (n) => { const p = get(); p.name = n; p.value = clone(p.all[n]); keepSet(p); draw(); };
     const saveAs = () => { const p = get(), n = (prompt("Name for this profile", p.name === "Default" ? "My profile" : p.name + " 2") || "").trim();
@@ -1606,10 +1610,12 @@
     sel.onchange = () => pick(sel.value);
     save.onclick = () => { const p = get(); if (p.name === "Default") return saveAs(); p.all[p.name] = clone(p.value); keepSet(p); draw(); };
     as.onclick = saveAs;
-    del.onclick = () => { const p = get(); if (p.name === "Default" || !confirm(`Delete the profile "${p.name}"?`)) return; delete p.all[p.name]; pick("Default"); };
+    // Default can't be deleted: there the last button puts it back as it was
+    del.onclick = () => { const p = get(); if (p.name === "Default") return pick("Default"); if (!confirm(`Delete the profile "${p.name}"?`)) return; delete p.all[p.name]; pick("Default"); };
     return () => { const p = get(), d = dirtySet(p);
       sel.innerHTML = Object.keys(p.all).map((n) => `<option value="${n}"${n === p.name ? " selected" : ""}>${n}${d && n === p.name ? " (edited)" : ""}</option>`).join("");
-      save.disabled = !d || p.name === "Default"; del.disabled = p.name === "Default"; };
+      save.disabled = !d || p.name === "Default"; const def = p.name === "Default";
+      del.disabled = def && !d; del.title = def ? "Reset to the defaults" : "Delete this profile"; del.querySelector("use").setAttribute("href", def ? "#i-undo" : "#i-trash"); };
   }
   const touch = profileSet("mock.touch", DEFAULTS, { Gentle: { stick: { dz: 6, em: 50, et: 50 }, split: { dz: 6, em: 50, et: 40 }, tank: { dz: 6, em: 40 } } });
   let scheme = "stick";
@@ -2344,7 +2350,7 @@
   //            the triggers), "value" is 0…1 from one trigger. Axis actions
   //            belong to drive schemes and are bound per scheme.
   //  PADS      the drawings and which controller ids get each (OpenController, below).
-  //  pmap      the bindings, saved per controller id (sbr.padmap.<id> on the
+  //  pm()      the bindings, saved per controller id (sbr.padmap.<id> on the
   //            page). A saved map gets the defaults of actions added since.
   //            "always": still acts while this dialog is open (the others only light up).
   // A binding is a button {b}, an axis {a, inv} or two buttons {p, n, inv}.
@@ -2502,7 +2508,6 @@
   }
 
   // Bindings
-  const PADKEY = "mock.padmap";
   function defMap() {
     const m = { press: {}, axis: { stick: {}, split: {}, tank: {} }, }; 
     for (const A of ACTIONS) {
@@ -2511,18 +2516,14 @@
     }
     return m;
   }
-  function loadMap() {
-    const d = defMap();
-    try {
-      const m = JSON.parse(localStorage.getItem(PADKEY));
-      if (!m?.press) return d;
-      for (const id in d.press) m.press[id] ??= d.press[id];
-      for (const sc in d.axis) { m.axis[sc] ??= {}; for (const id in d.axis[sc]) if (!(id in m.axis[sc])) m.axis[sc][id] = d.axis[sc][id]; }
-      return m;
-    } catch { return d; }
+  const FEEL0 = [8, 8, 8, 8, 5, 5].map((dz) => ({ dz, ex: 0 })), padSets = {};
+  // A controller's profiles: the buttons, what the sticks drive, and the curves, all in one.
+  function padProf(ty = lastType || cardType || DEMO_PAD) {
+    const d = { ...defMap(), curves: FEEL0 };
+    return (padSets[ty] ??= profileSet("mock.pad." + ty, d, { Gentle: { ...d, curves: FEEL0.map((f) => ({ ...f, ex: 50 })) } }));
   }
-  let pmap = loadMap();
-  const saveMap = () => localStorage.setItem(PADKEY, JSON.stringify(pmap));
+  const pm = () => padProf().value;
+  const saveMap = () => { keepSet(padProf()); drawPadProf(); padSummary(); };
 
   let padType = "auto", padDemo = true, padRAF = 0, padSch = "stick", listen = null, hintTimer = 0, lastType = "", lastSt = null;
   const padMan = new Set();
@@ -2540,30 +2541,43 @@
   }
   const DEMO_PAD = "retroidG2";   // mockup only: what the pretend controller looks like
   const typeOf = (st) => padType !== "auto" ? padType : st.live ? lookFor(st.id) : DEMO_PAD;
-  // How each stick axis (0-3) and trigger (6, 7: inputs 4 and 5) feels: its own deadzone and
-  // expo, in this controller's own profiles.
-  const FEEL0 = [8, 8, 8, 8, 5, 5].map((dz) => ({ dz, ex: 0 })), feels = {};
-  const padFeel = (ty = lastType || cardType || DEMO_PAD) => (feels[ty] ??= profileSet("mock.padfeel." + ty, FEEL0, { Gentle: FEEL0.map((f) => ({ ...f, ex: 50 })) }));
-  const felt = (i, v) => shape(v, padFeel().value[i].dz / 100, padFeel().value[i].ex / 100);
+  // Stick axes 0-3, then the triggers (6, 7): inputs 4 and 5
+  const felt = (i, v) => (CV ? CV.shaped(v, pm().curves[i]) : shape(v, pm().curves[i].dz / 100, 0));
   const feltB = (b, st) => (b === 6 || b === 7 ? felt(b - 2, st.b[b] || 0) : st.b[b] || 0);
   // The page's own picture of a curve: a stick both ways in one, a trigger as a line
   let CV = null;
   const cvReady = import("/src/lib/curve.ts").then((m) => (CV = m));
-  let pTab = "keys", part = 0, drag = null;
-  const idx = () => (part < 2 ? [2 * part, 2 * part + 1] : [part + 2]);
-  const partRaw = (st) => (part < 2 ? [st.a[2 * part] || 0, -(st.a[2 * part + 1] || 0)] : [st.b[part + 4] || 0]);
-  const drawPadProf = profileRow(pProf, () => padFeel(), () => drawPadFeel());
+  let pTab = "keys", part = 0, pti = 1, drag = null;
+  const both = () => part < 4, curve = () => pm().curves[part];
+  const setCurve = (c) => { pm().curves[part] = c; saveMap(); };
+  const rawIn = (i, st) => (i < 4 ? (st.a[i] || 0) * (i % 2 ? -1 : 1) : st.b[i + 2] || 0);   // up is positive
+  const drawPadProf = profileRow(pProf, () => padProf(), () => { renderActs(); drawPadFeel(); padSummary(); drawPadProf(); });
   function drawPadFeel() {
-    const T = PT(lastType || DEMO_PAD), F = padFeel().value, ways = part < 2 ? [" ↔", " ↕"] : [""];
-    pParts.innerHTML = ["Left stick", "Right stick", bname(T, 6), bname(T, 7)].map((n, i) => `<button class="${i === part ? "on" : ""}" onclick="part = ${i}; drawPadFeel()">${n}</button>`).join("");
-    const o = {}; idx().forEach((i, k) => { o["dz" + k] = F[i].dz; o["ex" + k] = F[i].ex; });
-    sliders(pSliders, [...ways.map((w, k) => ["dz" + k, "Deadzone" + w, 0, 30]), ...ways.map((w, k) => ["ex" + k, "Expo" + w, 0, 100])], o, () => {
-      idx().forEach((i, k) => (F[i] = { dz: o["dz" + k], ex: o["ex" + k] })); keepSet(padFeel()); drawPadCurve(); });
+    const T = PT(lastType || DEMO_PAD);
+    pAxes.innerHTML = FEEL0.map((_, i) => `<button class="ax${i === part ? " on" : ""}" onclick="part = ${i}; pti = 1; drawPadFeel()"><span>${i < 4 ? AXN[i] : bname(T, i + 2)}</span><span class="bar2${i > 3 ? " one" : ""}"><u></u><i></i></span><em></em></button>`).join("");
+    drawPadSet(); drawPadProf();
+  }
+  function drawPadSet() {
+    const c = curve(), adv = !!c.adv;
+    pMode.querySelectorAll("button").forEach((b) => b.classList.toggle("on", !!b.dataset.m === adv));
+    if (adv) pti = Math.max(0, Math.min(pti, c.pts.length - 1));
+    const last = adv && pti === c.pts.length - 1, o = adv ? { dz: c.dz, x: c.pts[pti][0], y: c.pts[pti][1] } : { dz: c.dz, ex: c.ex };
+    sliders(pSliders, adv ? [["dz", "Deadzone", 0, 30], ["x", "Point input", 0, 100], ["y", "Point output", 0, 100]] : [["dz", "Deadzone", 0, 30], ["ex", "Expo", 0, 100]], o, () => {
+      const was = curve();
+      setCurve(adv ? CV.setPoint({ ...was, dz: o.dz }, pti, o.x, o.y) : { ...was, dz: o.dz, ex: o.ex });
+      if (adv) { const now = curve().pts[pti]; ["x", "y"].forEach((k, i) => { o[k] = now[i]; const e = pSliders.querySelector(`[data-k=${k}]`); e.value = now[i]; e.nextElementSibling.textContent = now[i] + "%"; }); }
+      drawPadCurve(); });
+    if (adv) pSliders.querySelector("[data-k=x]").disabled = last;   // the end is always at full travel
+    pPts.hidden = !adv; pAdd.disabled = adv && !CV.addPoint(c); pDel.disabled = last || (adv && c.pts.length < 2);
     drawPadCurve();
   }
-  function drawPadCurve() { pCurve.innerHTML = CV.curveSvg(idx().map((i) => padFeel().value[i])); drawPadProf(); }
-  pCurve.onpointerdown = (e) => { pCurve.setPointerCapture(e.pointerId); drag = CV.curveDrag(pCurve, clone(idx().map((i) => padFeel().value[i])), e); };
-  pCurve.onpointermove = (e) => { if (!drag) return; const c = drag(e); idx().forEach((i, k) => (padFeel().value[i] = c[k])); keepSet(padFeel()); drawPadFeel(); };
+  function drawPadCurve() { pCurve.innerHTML = CV.graphSvg(curve(), both(), pti); }
+  pMode.querySelectorAll("button").forEach((b) => (b.onclick = () => { setCurve(b.dataset.m ? CV.toPoints(curve()) : { ...curve(), adv: false }); drawPadSet(); }));
+  pAdd.onclick = () => { const a = CV.addPoint(curve()); if (a) { setCurve(a.curve); pti = a.i; drawPadSet(); } };
+  pDel.onclick = () => { setCurve(CV.removePoint(curve(), pti)); drawPadSet(); };
+  pCurve.onpointerdown = (e) => { drag = CV.graphPress(pCurve, clone(curve()), both(), e); if (!drag) return;
+    pCurve.setPointerCapture(e.pointerId); setCurve(drag.curve); if (drag.sel >= 0) pti = drag.sel; drawPadSet(); };
+  pCurve.onpointermove = (e) => { if (drag) { setCurve(drag.move(e)); drawPadSet(); } };
   pCurve.onpointerup = pCurve.onpointercancel = () => (drag = null);
   function pickPadTab(t) { pTab = t; pTabs.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
     if (listen) stopListen(); else renderActs(); pFeel.hidden = t === "keys"; if (t === "feel") drawPadFeel(); }
@@ -2591,12 +2605,12 @@
       }
       const L = (k) => listen?.act === A.id && listen.k === k;
       if (A.kind === "axis") {
-        const d = pmap.axis[padSch][A.id];
+        const d = pm().axis[padSch][A.id];
         const txt = L(0) ? (listen.first == null ? "Move or press…" : `${bname(T, listen.first)} / press…`) : bindLabel(T, d);
         h += `<div class="act" data-a="${A.id}"><span class="an">${A.label}</span><span class="binds"><button class="bind${d ? "" : " none"}${L(0) ? " listen" : ""}"${d?.p != null ? ` title="${bname(T, d.p)} ${A.ends[0]}, ${bname(T, d.n)} ${A.ends[1]}"` : ""} onclick="listenFor('${A.id}',0)">${txt}</button></span>`
           + `<span class="lv"><i></i></span><button class="btn sm inv${d?.inv ? " on" : ""}" onclick="toggleInv('${A.id}')"${d ? "" : " disabled"}>Invert</button></div>`;
       } else {
-        const list = pmap.press[A.id], lock = A.keepOne && list.length === 1;
+        const list = pm().press[A.id], lock = A.keepOne && list.length === 1;
         h += `<div class="act" data-a="${A.id}"><span class="an">${A.label}</span><span class="binds">`
           + list.map((d, k) => `<button class="bind${L(k) ? " listen" : ""}" onclick="listenFor('${A.id}',${k})">${L(k) ? "Press…" : bindLabel(T, d)}`
             + (lock || L(k) ? "" : `<span class="x" title="Remove" onclick="event.stopPropagation(); unbind('${A.id}',${k})">×</span>`) + `</button>`).join("")
@@ -2628,20 +2642,20 @@
   let claimMsg = null;
   function claim(b, forAct) {
     const T = PT(lastType), from = [];
-    for (const [id, list] of Object.entries(pmap.press))
+    for (const [id, list] of Object.entries(pm().press))
       if (id !== forAct && ACT[id]?.keepOne && list.length === 1 && list[0].b === b) { claimMsg = [`${bname(T, b)} is ${ACT[id].label}'s only button. Give it another one first.`, true]; return false; }
-    for (const [id, list] of Object.entries(pmap.press)) {
+    for (const [id, list] of Object.entries(pm().press)) {
       if (id === forAct) continue;
       const k = list.findIndex((d) => d.b === b);
       if (k >= 0) { list.splice(k, 1); from.push(ACT[id]?.label ?? id); }
     }
-    for (const sc in pmap.axis) for (const [id, d] of Object.entries(pmap.axis[sc]))
-      if (d && (d.p === b || d.n === b) && !(id === forAct && sc === padSch)) { pmap.axis[sc][id] = null; from.push(ACT[id]?.label ?? id); }
+    for (const sc in pm().axis) for (const [id, d] of Object.entries(pm().axis[sc]))
+      if (d && (d.p === b || d.n === b) && !(id === forAct && sc === padSch)) { pm().axis[sc][id] = null; from.push(ACT[id]?.label ?? id); }
     if (from.length) claimMsg = [`${bname(T, b)} moved from ${[...new Set(from)].join(", ")}.`, false];
     return true;
   }
   function bindPress(b) {
-    const { act, k } = listen, list = pmap.press[act];
+    const { act, k } = listen, list = pm().press[act];
     if (list.some((d, j) => d.b === b && j !== k)) return stopListen();
     if (claim(b, act)) { if (k >= 0) list[k] = { b }; else list.push({ b }); saveMap(); }
     stopListen(); showClaim();
@@ -2649,18 +2663,15 @@
   function showClaim() { if (claimMsg) say(...claimMsg); claimMsg = null; }
   function bindAxis(d) {
     const { act } = listen, T = PT(lastType), from = [];
-    if (d.a != null) for (const [id, o] of Object.entries(pmap.axis[padSch]))
-      if (id !== act && o?.a === d.a) { pmap.axis[padSch][id] = null; from.push(ACT[id].label); }
-    pmap.axis[padSch][act] = d; saveMap(); stopListen();
+    if (d.a != null) for (const [id, o] of Object.entries(pm().axis[padSch]))
+      if (id !== act && o?.a === d.a) { pm().axis[padSch][id] = null; from.push(ACT[id].label); }
+    pm().axis[padSch][act] = d; saveMap(); stopListen();
     if (from.length) claimMsg = [`${AXN[d.a]} moved from ${from.join(", ")}.`, false];
     showClaim();
   }
-  function unbind(id, k) { pmap.press[id].splice(k, 1); saveMap(); renderActs(); }
-  function toggleInv(id) { const d = pmap.axis[padSch][id]; if (d) { d.inv = !d.inv; saveMap(); renderActs(); } }
+  function unbind(id, k) { pm().press[id].splice(k, 1); saveMap(); renderActs(); }
+  function toggleInv(id) { const d = pm().axis[padSch][id]; if (d) { d.inv = !d.inv; saveMap(); renderActs(); } }
   function pickPadScheme(k) { padSch = k; if (listen && ACT[listen.act].kind === "axis") listen = null; renderActs(); }
-  function resetMap() {
-    const d = defMap();
-    if (pTab === "feel") { pmap.axis = d.axis; padFeel().name = "Default"; padFeel().value = clone(FEEL0); keepSet(padFeel()); drawPadFeel(); } else pmap.press = d.press; saveMap(); listen = null; renderActs(); say(`The ${pTab === "feel" ? "axes" : "buttons"} are back to the defaults.`); padSummary(); }
   function setPadType(v) { padType = v; }
   function rumble() {
     const act = lastSt?.gp?.vibrationActuator;
@@ -2693,7 +2704,7 @@
       cardType = ty; cardFor = "";
       cardView.innerHTML = padSvg(T.L); cardName.textContent = T.label;
       const letter = (k) => /^[A-Z]$/.test(k);
-      cardSays.innerHTML = ACTIONS.filter((A) => A.kind !== "axis" && pmap.press[A.id].length).map((A) => { const ks = pmap.press[A.id].map((d) => bname(T, d.b));
+      cardSays.innerHTML = ACTIONS.filter((A) => A.kind !== "axis" && pm().press[A.id].length).map((A) => { const ks = pm().press[A.id].map((d) => bname(T, d.b));
         return `<span>${[...ks.filter(letter).sort(), ...ks.filter((k) => !letter(k))].map((k) => `<kbd>${SHAPES[k] ? `<svg viewBox="0 0 12 12"><path d="${SHAPES[k]}"/></svg>` : k}</kbd>`).join("")}${A.label}</span>`; }).join("");
     }
     const rows = ACTIONS.filter((A) => A.kind === "axis" && sch in A.def);
@@ -2702,7 +2713,7 @@
       cardBars.innerHTML = rows.map((A) => `<div class="pb"><span>${A.label}</span><div class="lv"><i></i></div><em></em></div>`).join("");
     }
     lightPad(cardView, st);
-    const got = rows.map((A) => Math.max(-1, Math.min(1, axisVal(pmap.axis[sch][A.id], st))));
+    const got = rows.map((A) => Math.max(-1, Math.min(1, axisVal(pm().axis[sch][A.id], st))));
     demo.live = st.live ? (sch === "tank" ? { move: (got[0] + got[1]) / 2, turn: got[1] - got[0] } : { move: got[0], turn: -got[1] }) : null;
     rows.forEach((A, i) => {
       const v = got[i], el = cardBars.children[i], b = el.querySelector("i");
@@ -2783,14 +2794,17 @@
     lightPad(pView, st);
     const bar = (el, v) => { el.style.left = Math.min(50, 50 + v * 50) + "%"; el.style.width = Math.abs(v) * 50 + "%"; };
     if (pTab === "feel") {
-      const raw = partRaw(st), c = idx().map((i) => padFeel().value[i]), num = (v) => (part < 2 ? (v < 0 ? "−" : "+") : "") + Math.abs(v).toFixed(2);
-      CV.curveDots(pCurve, c, raw); pIn.textContent = raw.map(num).join(" "); pOut.textContent = raw.map((v, k) => num(CV.shaped(v, c[k]))).join(" ");
+      pAxes.querySelectorAll(".ax").forEach((r, i) => { const v = rawIn(i, st), dz = pm().curves[i].dz, one = i > 3, u = r.querySelector("u"), k = r.querySelector("i");
+        if (one) { k.style.left = 0; k.style.width = v * 100 + "%"; u.style.left = 0; u.style.width = dz + "%"; }
+        else { bar(k, v); u.style.left = 50 - dz / 2 + "%"; u.style.width = dz + "%"; }
+        k.classList.toggle("in", Math.abs(v) * 100 <= dz); r.querySelector("em").textContent = (one ? "" : v < 0 ? "−" : "+") + Math.abs(v).toFixed(2); });
+      CV.graphDot(pCurve, curve(), both(), rawIn(part, st));
     }
     pBtns.querySelectorAll("span").forEach((c) => { const v = st.b[+c.dataset.i] || 0; c.style.setProperty("--v", v); c.classList.toggle("on", v > .5); });
     pActs.querySelectorAll(".act").forEach((r) => {
       const A = ACT[r.dataset.a];
-      if (A.kind === "axis") { const v = axisVal(pmap.axis[padSch][A.id], st); bar(r.querySelector(".lv i"), Math.max(-1, Math.min(1, v))); r.classList.toggle("hit", Math.abs(v) > .2); }
-      else r.classList.toggle("hit", pmap.press[A.id].some((d) => (st.b[d.b] || 0) > .5));
+      if (A.kind === "axis") { const v = axisVal(pm().axis[padSch][A.id], st); bar(r.querySelector(".lv i"), Math.max(-1, Math.min(1, v))); r.classList.toggle("hit", Math.abs(v) > .2); }
+      else r.classList.toggle("hit", pm().press[A.id].some((d) => (st.b[d.b] || 0) > .5));
     });
     if (listen) {
       const src = listen.live ? st : { b: st.b.map((_, i) => (padMan.has(i) ? 1 : 0)), a: [0, 0, 0, 0] };
@@ -2830,7 +2844,7 @@
   async function openPad() {
     await padsReady; await cvReady;
     padSch = driveBox.dataset.layout || "stick"; lastType = ""; listen = null; say("");
-    padDlg.hidden = false; cancelAnimationFrame(padRAF); padTick();
+    padDlg.hidden = false; cancelAnimationFrame(padRAF); padTick(); pickPadTab(pTab);
   }
   function closePad() { padDlg.hidden = true; cancelAnimationFrame(padRAF); listen = null; padMan.clear(); padSummary(); }
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !padDlg.hidden) { e.stopImmediatePropagation(); listen ? stopListen() : closePad(); } }, true);

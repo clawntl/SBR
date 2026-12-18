@@ -1,4 +1,5 @@
-<!-- Profiles in one row: pick, save, save under a new name, delete. A new name
+<!-- Profiles in one row: pick, save, save under a new name, delete (Default
+     can't be: there the last button puts it back as it was). A new name
      is typed here (prompt() doesn't work in the Wi-Fi sign-in window). -->
 <script lang="ts">
   import { ask } from "../ask.svelte";
@@ -35,7 +36,12 @@
     </select>
     <button type="button" class="btn sm" disabled={!profiles.changed || !own} onclick={() => profiles.save()}>Save</button>
     <button type="button" class="btn sm ghost" onclick={startSaveAs}>Save as…</button>
-    <button type="button" class="iconbtn" title="Delete this profile" aria-label="Delete this profile" disabled={!own} onclick={remove}><Icon name="trash" /></button>
+    {#if own}
+      <button type="button" class="iconbtn" title="Delete this profile" aria-label="Delete this profile" onclick={remove}><Icon name="trash" /></button>
+    {:else}
+      <button type="button" class="iconbtn" title="Reset to the defaults" aria-label="Reset to the defaults" disabled={!profiles.changed}
+              onclick={() => profiles.pick(DEFAULT_PROFILE)}><Icon name="undo" /></button>
+    {/if}
   {/if}
 </div>
 

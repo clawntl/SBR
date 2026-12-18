@@ -1,7 +1,7 @@
 // The controller in use, as the page shows it (the Controller dialog and the
 // card on Drive): its drawing, its exact name and what its buttons are called.
 import { BUTTON_ACTIONS } from "./actions";
-import { binds, saveBinds } from "./binds.svelte";
+import { binds, saveBinds, setup } from "./binds.svelte";
 import { HANDHELDS } from "./handheld";
 import { handheldOf, plainName } from "./input.svelte";
 import { buttonNames, drawings, lookFor, modelName } from "./looks.svelte";
@@ -36,7 +36,7 @@ export function padKeys(): { label: string; keys: string[] }[] {
   const n = look || !binds.map.names.length ? names : binds.map.names;
   const letter = (k: string) => /^[A-Z]$/.test(k);
   return BUTTON_ACTIONS.flatMap((a) => {
-    const keys = binds.map.press[a.id].map((d) => n[d.b] ?? `B${d.b}`);
+    const keys = setup().press[a.id].map((d) => n[d.b] ?? `B${d.b}`);
     return keys.length ? [{ label: a.label, keys: [...keys.filter(letter).sort(), ...keys.filter((k) => !letter(k))] }] : [];
   });
 }

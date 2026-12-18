@@ -4,8 +4,8 @@
 import { drive, padDrive, padRelease, releaseAll, touching, type TrackName } from "../drive.svelte";
 import { storageGet, storageSet } from "../storage";
 import { log } from "../log.svelte";
-import { AXIS_ACTIONS, BUTTON_ACTIONS } from "./actions";
-import { axisValue, binds, curveProfiles, readPad, savedName, useController, type PadState } from "./binds.svelte";
+import { AXIS_ACTIONS, BUTTON_ACTIONS, type PressAction } from "./actions";
+import { axisValue, binds, padProfiles, readPad, savedName, setup, useController, type PadState } from "./binds.svelte";
 import { HANDHELDS, ownControls } from "./handheld";
 
 const GAMEPAD_ID_KEY = "sbr.gamepadId";
@@ -16,7 +16,7 @@ export const padDialog = $state({ open: false });
 
 let touchOnly = false;                          // "Touch only" was picked
 let was: boolean[] | null = null;               // buttons at the last look; null: buttons held when it connects do nothing
-let centreFirst = false;                        // after the dialog: not until the sticks have been let go
+let centreFirst = false;                        // after the dialog or another profile: not until the sticks have been let go
 const levels: Record<string, number> = {};      // hold and value actions, as last set
 
 // Captive-portal browsers may lack the Gamepad API or throw from it.
@@ -109,18 +109,22 @@ export function closePadDialog(): void {
 function runButtons(s: PadState): void {
   const now = s.on, prev = was ?? now;
   was = now;
-  const held = (id: string) => binds.map.press[id].some((d) => now[d.b]);
-  const pressed = (id: string) => binds.map.press[id].some((d) => now[d.b] && !prev[d.b]);
+  const held = (id: string) => setup().press[id].some((d) => now[d.b]);
+  const pressed = (id: string) => setup().press[id].some((d) => now[d.b] && !prev[d.b]);
   const stopping = BUTTON_ACTIONS.some((a) => a.always && held(a.id));
+  const due: PressAction[] = [];  // all found before any runs: Next profile changes what the buttons do
   for (const a of BUTTON_ACTIONS) {
     const off = !a.always && (padDialog.open || stopping);
     if (a.kind === "press") {
-      if (!off && pressed(a.id)) a.run(curveProfiles);
+      if (!off && pressed(a.id)) due.push(a);
       continue;
     }
-    const v = off ? 0 : a.kind === "hold" ? Number(held(a.id)) : Math.max(0, ...binds.map.press[a.id].map((d) => s.b[d.b] ?? 0));
+    const v = off ? 0 : a.kind === "hold" ? Number(held(a.id)) : Math.max(0, ...setup().press[a.id].map((d) => s.b[d.b] ?? 0));
     if (v !== (levels[a.id] ?? 0)) { levels[a.id] = v; a.set(v); }
   }
+  const drives = JSON.stringify(setup().axis);
+  for (const a of due) a.run(padProfiles);
+  if (JSON.stringify(setup().axis) !== drives) { centreFirst = true; padRelease(); }  // a held stick doesn't start driving something else
 }
 
 function pollPad(): void {
