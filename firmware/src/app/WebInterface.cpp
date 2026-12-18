@@ -168,7 +168,8 @@ void telemetryJson(Text &t, const ControlTask::Snapshot &s, bool running)
           static_cast<unsigned long>(millis()), state, paused ? "true" : "false", tilt,
           s.est.thetaDot * kDeg, sp, tilt - sp, s.phi, s.phiDot, s.link[0].velocity, s.link[1].velocity,
           s.est.psiDot * kDeg, s.iCmd[0] + s.iCmd[1], s.iCmd[0], s.iCmd[1], s.link[0].iq, s.link[1].iq,
-          s.phi - s.phiRef, s.speedRef, s.est.psi * kDeg, s.turnRef * kDeg, 0.5f * (s.iCmd[1] - s.iCmd[0]), tilt);
+          s.phi - s.phiRef, s.speedRef, s.est.psi * kDeg, s.turnRef * kDeg, 0.5f * (s.iCmd[1] - s.iCmd[0]),
+          s.est.lambda * kDeg);
     t.add("\"gx\":%.2f,\"gy\":%.2f,\"gz\":%.2f,\"ax\":%.3f,\"ay\":%.3f,\"az\":%.3f,\"hz\":962,\"jx\":%.2f,"
           "\"jy\":%.2f,\"src\":\"%s\",\"batt\":%.2f,\"battL\":%.2f,\"battR\":%.2f,\"battKnown\":%s,"
           "\"battPct\":%d,\"battMins\":-3,\"battLow\":%s,\"battType\":%d,\"battCells\":%d,\"battFlags\":%u,\"drv\":[",

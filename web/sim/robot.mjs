@@ -239,7 +239,7 @@ class Robot {
       yaw: r2(this.yawRate), lqr: r2(iq * 2, 3), cl: r2(iq - turn, 3), cr: r2(iq + turn, 3), ml: drv[0].iq, mr: drv[1].iq,
       perr: r2(active ? this.phi - this.phiRef : 0, 3), vref: r2(held && active ? this.drive.y * (this.get("vMax") || 0.5) : 0),
       hdg: r2(this.heading), herr: 0, yref: r2(held && active ? this.drive.x * (this.get("turnMax") || 180) : 0),
-      ycur: turn, pitch: r2(this.tilt),
+      ycur: turn, pitch: r2(1.5 + Math.sin(t / 900) * 0.2),
       gx: r2((Math.random() - 0.5) * 0.4), gy: r2((Math.random() - 0.5) * 0.4), gz: r2(this.yawRate),
       ax: r2(-0.013, 3), ay: r2(0.03, 3), az: r2(1.008, 3), hz: 962,
       jx: held ? r2(this.drive.x) : 0, jy: held ? r2(this.drive.y) : 0, src: held ? "web" : "none",

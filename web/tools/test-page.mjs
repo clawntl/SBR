@@ -74,12 +74,32 @@ try {
   check("big button now says Pause", (await bigButton()).endsWith("Pause"), await bigButton());
   check("state chip says Balancing", await page.eval(`document.querySelector(".appbar .chip").textContent.includes("Balancing")`));
 
+  // ---- The robot card: 2D at first, the words and angles, and something drawn in each view
+  const robSays = () => page.eval(`document.querySelector(".rob .says b")?.textContent`);
+  // Part of each third of the picture that isn't empty (read in the frame it was drawn in)
+  const robInk = () => page.eval(`new Promise((done) => { let n = 0, best = [0, 0, 0]; const look = () => {
+    const v = document.querySelector(".rob canvas"), c = document.createElement("canvas"); c.width = 90; c.height = 60;
+    const x = c.getContext("2d"); x.drawImage(v, 0, 0, 90, 60);
+    best = best.map((b, i) => { const d = x.getImageData(i * 30, 0, 30, 60).data; let k = 0; for (let j = 3; j < d.length; j += 4) if (d[j] > 200) k++; return Math.max(b, k / 1800); });
+    ++n < 20 ? requestAnimationFrame(look) : done(best); }; requestAnimationFrame(look); })`);
+  check("robot card: 2D at first", await page.eval(`document.querySelector(".rob").classList.contains("flat")`));
+  check("robot card: says Balancing", await until(async () => (await robSays()) === "Balancing", 2000), await robSays());
+  check("robot card: side lean from its own reading", await page.eval(`/Lean\\+01\\.\\d°/.test(document.querySelector(".rob .angles").textContent)`));
+  let ink = await robInk();
+  check("robot card: drawn from the side, behind and above", ink.every((v) => v > 0.05), ink.map((v) => v.toFixed(2)).join(", "));
+  await press("3D", `document.querySelector(".rob")`);
+  await sleep(200);
+  ink = await robInk();
+  check("robot card: 3D drawn, and remembered", ink[1] > 0.15 && await page.eval(`!document.querySelector(".rob").classList.contains("flat") && localStorage.getItem("sbr.robotView") === "3d"`), ink.map((v) => v.toFixed(2)).join(", "));
+  await press("2D", `document.querySelector(".rob")`);
+
   // ---- One stick: full forward, held still for a second
   const pad = await page.centre(".stick");
   let release = await page.drag(pad, { x: pad.x, y: pad.y - pad.h / 2 }, 1000);
   let s = await sim();
   check("stick forward sends y = 1", near(s.drive.x, 0) && near(s.drive.y, 1), fmt(s.drive));
   check("held still: frames keep coming", s.drive.ageMs < 250, `last ${s.drive.ageMs} ms ago`);
+  check("robot card: says Driving forwards", await until(async () => (await robSays()) === "Driving forwards", 1500), await robSays());
   await sleep(500);
   check("Speed shows m/s and km/h", await page.eval(`(() => { const t = [...document.querySelectorAll(".stat")].find((e) => e.textContent.includes("Speed")).textContent;
     return /m\\/s/.test(t) && /km\\/h/.test(t) && !/^0\\.00/.test(t.replace(/^\\D+/, "")); })()`));
@@ -200,6 +220,7 @@ try {
   // ---- Pause
   await page.click(".pausebig button");
   check("Pause: robot paused", await until(async () => (await sim()).state === "paused", 1500));
+  check("robot card: says Paused", await until(async () => (await robSays()) === "Paused", 1500), await robSays());
 
   // ---- Phone upright: everything on one screen
   await page.device("pixel6");
@@ -208,6 +229,7 @@ try {
   let p = await page.centre(".stick");
   check("upright: stick a good size", p.w > 300, `${Math.round(p.w)} px`);
   check("upright: Pause button on screen", await page.eval(`document.querySelector(".pausebig button").getBoundingClientRect().bottom <= innerHeight - 60`));
+  check("upright: room for the robot card", await page.eval(`(() => { const o = document.querySelector(".rob").getBoundingClientRect(), k = document.querySelector(".controls").getBoundingClientRect(); return o.height >= 130 && o.bottom <= document.querySelector(".stick").getBoundingClientRect().top && k.top > 0; })()`));
   check("upright: no scrolling", await page.eval(`document.documentElement.scrollHeight <= innerHeight + 1`));
   check("upright: battery shows % and volts", await page.eval(`(() => { const b = document.querySelector(".appbar .batt");
     return !!b?.offsetParent && /%/.test(b.textContent) && / V/.test(b.textContent); })()`));
@@ -440,6 +462,7 @@ try {
   for (const dev of ["pixel6-land", "retroid", "pixel6"]) {
     await page.device(dev);
     await sleep(300);
+    check(`robot card fits beside it: ${dev}`, await page.eval(`(() => { const o = document.querySelector(".rob").getBoundingClientRect(), k = document.querySelector(".controls").getBoundingClientRect(); return o.height >= 125 && o.bottom <= k.top; })()`));
     check(`gamepad card fits: ${dev}`, await page.eval(`(() => { const c = document.querySelector(".padcard"), r = c.getBoundingClientRect(), v = c.querySelector(".pv").getBoundingClientRect(), g = c.querySelector(".pv svg").getBoundingClientRect();
       return r.top >= document.querySelector(".appbar").getBoundingClientRect().bottom && r.bottom <= innerHeight && c.scrollHeight <= c.clientHeight + 1 && g.bottom <= v.bottom && g.height > 90 && document.documentElement.scrollHeight <= innerHeight + 1; })()`));
   }

@@ -85,6 +85,9 @@
   kbd svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   @media (orientation: landscape) and (max-height: 600px) {
-    .padcard { max-height: calc(100dvh - var(--bar) - 20px); }
+    .padcard { height: 100%; max-height: calc(100dvh - var(--bar) - 20px); justify-content: space-between; }  /* level with the other side */
+  }
+  @media (orientation: portrait) and (max-width: 700px) {
+    .padcard { max-height: 100%; }
   }
 </style>

@@ -14,6 +14,7 @@
   } from "../lib/drive.svelte";
   import { choosePad, openPadDialog, refreshPads } from "../lib/pad/input.svelte";
   import PadCard from "../lib/pad/PadCard.svelte";
+  import RobotCard from "./drive/RobotCard.svelte";
   import Card from "../lib/ui/Card.svelte";
   import Seg from "../lib/ui/Seg.svelte";
   import Stat from "../lib/ui/Stat.svelte";
@@ -121,6 +122,7 @@
       </Stat>
       <Stat k="Turn" v={t ? steady(t.yaw, 3, 0) : "-"} unit="°/s" />
     </div>
+    <RobotCard />
     <div class="controls">
       <Seg label="Layout" options={LAYOUT_OPTS} value={segValue} onchange={pickLayout} />
       <span class="spacer"></span>
@@ -199,9 +201,10 @@
   @media (orientation: portrait) and (max-width: 700px) {
     .drive { display: flex; flex-direction: column; align-items: stretch; gap: 10px; height: calc(100dvh - var(--bar) - var(--nav) - 26px); }  /* main: 10 px above, 16 below */
     .side { display: contents; }
-    .stats { order: 1; }
-    .stage { order: 2; flex: 1; min-height: 0; padding: 0; }
-    .stick { width: min(100%, 44dvh); }
+    .stats, .drive :global(.rob) { order: 1; }
+    .drive :global(.rob) { flex: 1 1 130px; height: auto; min-height: 130px; max-height: 300px; }
+    .stage { order: 2; flex: 0 1 auto; min-height: 0; padding: 0; margin: auto 0; }
+    .stick { width: min(100%, 44dvh, calc(100dvh - var(--bar) - var(--nav) - 370px)); }  /* leaves the robot card its 130 px */
     .slider { height: min(40dvh, 300px); }
     .slider.across { width: 44vw; }
     .controls { order: 3; }
@@ -222,7 +225,8 @@
     .rs { grid-area: r; margin-right: var(--slm); }
     .slider { height: var(--slh); max-height: 400px; }
     .slider.across { width: var(--turnw); height: 92px; }
-    .side { grid-area: mid; gap: 8px; }
+    .side { grid-area: mid; gap: 8px; height: 100%; min-height: 0; }
+    .drive :global(.rob) { flex: 1 1 0; height: auto; }
     .drive :global(.gp) { display: none; }
     .one:not(.pad) .sidebtn, .drive:not(.pad) .pinbtn { display: inline-grid; }
     .pausebig .btn.big { height: 48px; }

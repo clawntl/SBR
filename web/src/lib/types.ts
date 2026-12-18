@@ -19,7 +19,9 @@ export interface Telemetry {
   type: "telemetry"; t: number; state: string; paused: boolean;
   tilt: number; rate: number; sp: number; dev: number; phi: number; wheel: number; wl: number; wr: number;
   yaw: number; lqr: number; cl: number; cr: number; ml: number; mr: number; perr: number; vref: number;
-  hdg: number; herr: number; yref: number; ycur: number; pitch: number;
+  hdg: number; herr: number; yref: number; ycur: number;
+  /** side lean, deg, right side down */
+  pitch: number;
   gx: number; gy: number; gz: number; ax: number; ay: number; az: number; hz: number; jx: number; jy: number;
   src: string; batt: number; battL: number; battR: number; battKnown: boolean; battPct: number;
   battMins: number; battLow: boolean; battType: number; battCells: number; battFlags: number;

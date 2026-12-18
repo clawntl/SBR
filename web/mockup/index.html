@@ -204,6 +204,23 @@
   .pls kbd svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
   .pbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .controls { display: flex; gap: 8px; align-items: center; }
+  /* The robot now: its pose, what it's doing and where it's going */
+  .card.rob { position: relative; margin: 0; padding: 0; overflow: hidden; container-type: size; height: clamp(150px, 100dvh - 470px, 270px); min-height: 0; display: flex; flex-direction: column; }
+  .rob canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  .rob canvas:active { cursor: grabbing; }
+  .rob.flat canvas { top: 42px; height: calc(100% - 42px - 28px); cursor: default; }
+  .robtop { position: relative; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 8px 8px 0 12px; pointer-events: none; }
+  .robtop .seg { pointer-events: auto; flex: none; }
+  .robtop .seg button { padding: 5px 11px; min-height: 0; }
+  .robsay { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 14px; line-height: 1.2; text-wrap: balance; }
+  .robsay i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+  .robsay b { color: var(--text); font-weight: 650; }
+  .robsay.ok { color: var(--ok); } .robsay.warn { color: var(--warn); } .robsay.bad { color: var(--bad); }
+  .robang { position: absolute; z-index: 1; left: 12px; right: 12px; bottom: 7px; display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--muted); font-weight: 600; pointer-events: none; }
+  @container (max-height: 229px) and (max-width: 460px) { .rob:not(.flat) .robsay { max-width: 136px; min-height: 0; padding-top: 4px; align-items: baseline; } }
+  .robang b { color: var(--text); margin-left: 6px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .rob:not(.flat) .robang .t { display: none; }
+  .rob.flat .robang { left: 0; right: 0; gap: 0; } .rob.flat .robang span { flex: 1; text-align: center; white-space: nowrap; }
   .sidebtn { display: none; }
 
   /* ---------- Tune ---------- */
@@ -526,8 +543,10 @@
     .drive { display: flex; flex-direction: column; align-items: stretch; gap: 10px; height: calc(100dvh - var(--bar) - var(--nav) - 26px); }
     .drive .side { display: contents; }
     .drive .stats { order: 1; grid-template-columns: repeat(3, 1fr); }
-    .drive .stage { order: 2; flex: 1; min-height: 0; padding: 0; }
-    .drive .stick { width: min(100%, 44dvh); }
+    .drive .card.rob { order: 1; flex: 1 1 130px; height: auto; min-height: 130px; max-height: 300px; }
+    .drive .stage { order: 2; flex: 0 1 auto; min-height: 0; padding: 0; margin: auto 0; }
+    .drive .stick { width: min(100%, 44dvh, calc(100dvh - var(--bar) - var(--nav) - 370px)); }
+    .drive.pad .padcard { max-height: 100%; }
     .drive .slider { height: min(40dvh, 300px); }
     .drive .slider.across { width: 44vw; height: 92px; }
     .drive .controls { order: 3; }
@@ -552,7 +571,8 @@
     .drive .rs { grid-area: r; margin-right: 18px; }
     :is(.drive, .dock) .slider { height: calc(100dvh - var(--bar) - 60px); max-height: 400px; }
     :is(.drive, .dock) .slider.across { width: min(30vw, 260px); height: 92px; }
-    .drive .side { grid-area: mid; gap: 8px; }
+    .drive .side { grid-area: mid; gap: 8px; height: 100%; min-height: 0; }
+    .drive .card.rob { flex: 1 1 0; height: auto; }
     .drive .stats { grid-template-columns: repeat(3, 1fr); }
     .drive .stat { padding: 6px 10px; } .drive .stat .v { font-size: 17px; }
     .drive .gp { display: none; }
@@ -560,7 +580,7 @@
     .drive[data-layout=split] .sidebtn, .drive[data-layout=tank] .sidebtn, .drive.pad .sidebtn, .drive.pad .pinbtn { display: none; }
     .drive .pausebig .btn.big { height: 48px; }
     .drive.pad { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "mid r"; }
-    .drive.pad .padcard { grid-area: r; max-height: calc(100dvh - var(--bar) - 20px); }
+    .drive.pad .padcard { grid-area: r; height: 100%; max-height: calc(100dvh - var(--bar) - 20px); justify-content: space-between; }
   }
 </style>
 <style>
@@ -1009,9 +1029,15 @@
       </div>
       <div class="side">
         <div class="stats">
-          <div class="stat"><div class="k">Tilt</div><div class="v">+00.4<small>°</small></div></div>
-          <div class="stat tap" title="Tap to change the units" onclick="nextPair(this)"><div class="k">Speed</div><div class="v">+0.32<small>m/s</small></div><div class="below">+01.2 km/h</div></div>
-          <div class="stat"><div class="k">Turn</div><div class="v">+012<small>°/s</small></div></div>
+          <div class="stat"><div class="k">Tilt</div><div class="v"><span id="stTilt">+00.4</span><small>°</small></div></div>
+          <div class="stat tap" id="stSpeed" title="Tap to change the units" onclick="nextPair(this)"><div class="k">Speed</div><div class="v">+0.32<small>m/s</small></div><div class="below">+01.2 km/h</div></div>
+          <div class="stat"><div class="k">Turn</div><div class="v"><span id="stTurn">+012</span><small>°/s</small></div></div>
+        </div>
+        <div class="card rob" id="robCard">
+          <div class="robtop"><span class="robsay" id="robSay"><i></i><b>Balancing</b></span>
+            <div class="seg" id="robSeg"><button class="on" data-v="2d">2D</button><button data-v="3d">3D</button></div></div>
+          <canvas id="robView" aria-label="The robot now" title="Drag to look round, double tap to go back"></canvas>
+          <div class="robang" id="robAng"><span class="t">Tilt<b></b></span><span>Lean<b></b></span><span>Heading<b></b></span></div>
         </div>
         <div class="controls">
           <div class="seg" id="layoutSeg">
@@ -1599,6 +1625,9 @@
   let pairAt = 0;
   function nextPair(s) {
     pairAt = (pairAt + 1) % PAIRS.length;
+    showPair(s);
+  }
+  function showPair(s) {
     const [top, under] = PAIRS[pairAt].map((u) => SPEEDS[u]);
     s.querySelector(".v").innerHTML = `${top[0]}<small>${top[1]}</small>`; s.querySelector(".below").textContent = under.join(" ");
   }
@@ -2608,7 +2637,8 @@
     requestAnimationFrame(cardTick);
     if (!PADS || !driveBox.classList.contains("pad") || !cardView.offsetParent || !padDlg.hidden) return;
     const st = readPad(), ty = typeOf(st), T = PT(ty), sch = driveBox.dataset.layout || "stick";
-    if (!st.live) { st.b.fill(0); if (sch !== "stick") st.a[0] = 0; if (sch !== "tank") st.a[3] = 0; }  // the pretend one only drives
+    if (!st.live) { st.b.fill(0); st.a = sch === "stick" ? [-demo.turn, -demo.move, 0, 0] : sch === "split" ? [0, -demo.move, -demo.turn, 0]
+      : [0, -demo.move + demo.turn * .5, 0, -demo.move - demo.turn * .5]; }  // the pretend one drives what the robot card shows
     if (ty !== cardType) {
       cardType = ty; cardFor = "";
       cardView.innerHTML = padSvg(T.L); cardName.textContent = T.label;
@@ -2622,11 +2652,75 @@
       cardBars.innerHTML = rows.map((A) => `<div class="pb"><span>${A.label}</span><div class="lv"><i></i></div><em></em></div>`).join("");
     }
     lightPad(cardView, st);
+    const got = rows.map((A) => Math.max(-1, Math.min(1, axisVal(pmap.axis[sch][A.id], st))));
+    demo.live = st.live ? (sch === "tank" ? { move: (got[0] + got[1]) / 2, turn: got[1] - got[0] } : { move: got[0], turn: -got[1] }) : null;
     rows.forEach((A, i) => {
-      const v = Math.max(-1, Math.min(1, axisVal(pmap.axis[sch][A.id], st))), el = cardBars.children[i], b = el.querySelector("i");
+      const v = got[i], el = cardBars.children[i], b = el.querySelector("i");
       b.style.left = Math.min(50, 50 + v * 50) + "%"; b.style.width = Math.abs(v) * 50 + "%";
       el.querySelector("em").textContent = (v < 0 ? "−" : "+") + Math.abs(v).toFixed(2);
     });
+  }
+
+  // The robot card on Drive. Mockup only: a pretend robot that drives, turns, falls and is stood up again,
+  // or holds one pose with ?pose=still|drive|back|spin|rings|fallen|side|over|imu|offline.
+  // Pause and Resume work, and a real gamepad drives it.
+  const demo = { move: 0, turn: 0, live: null };
+  {
+    const RAD = Math.PI / 180, q = new URLSearchParams(location.search);
+    let view = null;
+    const P = { tilt: 0, lean: 0, hdg: 0, wl: 0, wr: 0, x: 0, y: 0, run: 0, v: 0, yaw: 0, level: "ok" };
+    const SAY = { tipped: "Fallen", paused: "Paused", waiting: "Hold upright to start", "imu-stall": "IMU not answering", offline: "Not connected" };
+    const LEVEL = { balancing: "ok", tipped: "warn", paused: "warn", waiting: "warn", "imu-stall": "bad", offline: "bad" };
+    const CHIP = { balancing: "Balancing", tipped: "Fallen", paused: "Paused", waiting: "Hold upright", "imu-stall": "IMU stalled", offline: "Offline" };
+    //       seconds, m/s, deg/s, state, tilt, lean
+    const RUN = [[3, 0, 0], [3, .45, 0], [3, .4, 45], [2, 0, 0], [2.5, 0, 90], [1.2, 0, 0], [2.5, -.3, 0], [2, 0, 0], [5, 0, 0, "tipped", 90, 0], [2, 0, 0, "waiting", 0, 0]];
+    const HOLD = { still: [1, 0, 0], drive: [1, .45, 25], back: [1, -.3, 0], spin: [1, 0, 90], rings: [1, 0, 0, "paused", 25, 0], fallen: [1, 0, 0, "tipped", 90, 0], side: [1, 0, 0, "tipped", 4, 86],
+      over: [1, 0, 0, "tipped", 172, 0], imu: [1, 0, 0, "imu-stall", 25, 0], offline: [1, 0, 0, "offline", 25, 0] }[q.get("pose")];
+    let at = 0, left = RUN[0][0], last = performance.now(), vt = 0, shown = "", dv = 0;
+    const lying = () => { const t = Math.abs(P.tilt); return Math.abs(P.lean) > 55 ? "on its side" : t > 140 ? "upside down" : t > 45 ? (P.tilt > 0 ? "on its front" : "on its back") : t > 23 ? "resting on its rings" : ""; };
+    function say(state) {
+      if (state !== "balancing") { const l = state === "tipped" || state === "paused" ? lying() : ""; return SAY[state] + (l ? ", " + l : ""); }
+      const go = Math.abs(P.v) > .05 ? (P.v > 0 ? "Driving forwards" : "Driving back") : "", to = Math.abs(P.yaw) > 8 ? "turning " + (P.yaw > 0 ? "left" : "right") : "";
+      return go && to ? `${go}, ${to}` : go || (to ? to[0].toUpperCase() + to.slice(1) : "Balancing");
+    }
+    const fix = (v, whole, dp) => { const a = Math.abs(v).toFixed(dp); return (v < 0 && +a ? "−" : "+") + a.padStart(whole + (dp ? dp + 1 : 0), "0"); };
+    let mode = q.get("view") || localStorage.getItem("mock.robot") || "2d";
+    import("/src/lib/robotview.ts").then((m) => { view = m.createRobotView(robView); setView(mode); });  // the page's own drawing code
+    function setView(m) { mode = m; if (view) view.view.mode = m; robCard.classList.toggle("flat", m === "2d"); robSeg.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === m)); localStorage.setItem("mock.robot", m); }
+    robSeg.querySelectorAll("button").forEach((b) => (b.onclick = () => setView(b.dataset.v)));
+    setView(mode);
+    let textAt = 0;
+    function tick(now) {
+      requestAnimationFrame(tick);
+      const dt = Math.min(.05, (now - last) / 1000); last = now;
+      let S = HOLD || RUN[at];
+      if (demo.live) S = [1, demo.live.move * .6, demo.live.turn * 120];
+      else if (!HOLD && running && (left -= dt) < 0) { at = (at + 1) % RUN.length; left = RUN[at][0]; S = RUN[at]; }
+      if (!running && (S[3] ?? "balancing") === "balancing") S = [1, 0, 0, "paused", 25, 0];
+      const state = S[3] ?? "balancing", up = state === "balancing";
+      const was = P.v; vt += (S[1] - vt) * Math.min(1, dt * 2.2); P.v += (vt - P.v) * Math.min(1, dt * 5); if (!up) P.v = vt = 0;
+      dv += ((P.v - was) / Math.max(dt, .001) - dv) * Math.min(1, dt * 8);
+      P.yaw += (S[2] - P.yaw) * Math.min(1, dt * 5);
+      const aim = up ? dv * 7 + Math.sin(now / 310) * .25 : S[4];
+      P.tilt += (aim - P.tilt) * Math.min(1, dt * (up ? 9 : state === "waiting" ? 3 : 4)); P.lean += ((S[5] ?? 0) + (up ? Math.sin(now / 700) * .15 : 0) - P.lean) * Math.min(1, dt * 4);
+      P.hdg += P.yaw * dt; if (P.hdg > 180) P.hdg -= 360; if (P.hdg < -180) P.hdg += 360;
+      const ds = P.v * 1000 * dt, dw = P.yaw * RAD * dt * 45;
+      P.run += ds; P.x += ds * Math.cos(P.hdg * RAD); P.y += ds * Math.sin(P.hdg * RAD); P.wl += (ds - dw) / 29; P.wr += (ds + dw) / 29;
+      P.level = LEVEL[state]; robView.style.opacity = state === "offline" || state === "imu-stall" ? .4 : 1;  // not live: dimmed
+      demo.move = Math.max(-1, Math.min(1, vt / .6)); demo.turn = Math.max(-1, Math.min(1, P.yaw / 120));
+      if (!driveBox.offsetParent) return;
+      view?.draw(P);
+      driveBox.querySelectorAll(".stage .nub").forEach((n) => { const w = n.closest(".slider-wrap"), l = w?.getAttribute("aria-label"), m = l === "Left wheel" ? demo.move - demo.turn * .5 : l === "Right wheel" ? demo.move + demo.turn * .5 : demo.move;
+        if (!w || l === "Turn") n.style.left = 50 - demo.turn * (w ? 35 : 45) + "%"; if (l !== "Turn") n.style.top = 50 - m * (w ? 37 : 45) + "%"; });
+      if (now - textAt < 100) return; textAt = now;   // the robot sends 10 a second
+      const t = say(state); if (t !== shown) { shown = t; robSay.lastElementChild.textContent = t; }
+      robSay.className = "robsay " + P.level; stateChip.className = "chip " + P.level; stateChip.lastElementChild.textContent = CHIP[state];
+      [P.tilt, P.lean].forEach((v, i) => (robAng.children[i].lastElementChild.textContent = fix(v, Math.abs(v) >= 99.95 ? 3 : 2, 1) + "°"));
+      robAng.children[2].lastElementChild.textContent = fix(P.hdg, 3, 0) + "°";
+      stTilt.textContent = fix(P.tilt, 2, 1); stTurn.textContent = fix(P.yaw, 3, 0);
+      SPEEDS.ms[0] = fix(P.v, 1, 2); SPEEDS.kmh[0] = fix(P.v * 3.6, 2, 1); SPEEDS.mph[0] = fix(P.v * 2.23694, 2, 1); showPair(stSpeed);
+    }
+    requestAnimationFrame(tick);
   }
 
   function padTick() {
