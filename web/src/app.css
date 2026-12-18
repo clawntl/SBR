@@ -178,7 +178,7 @@ input.inp:focus, select.sel:focus { outline: none; border-color: var(--accent); 
 .dw text { fill: var(--muted); font: 600 9px system-ui, sans-serif; text-anchor: middle; }
 .dw text.l { text-anchor: start; } .dw text.r { text-anchor: end; } .dw text.ac { fill: var(--accent); } .dw text.okt { fill: var(--ok); }
 .dw text.big { font-size: 11px; }
-svg.dw.bigd { width: 100%; max-width: 380px; height: auto; margin: 2px auto 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+svg.dw.bigd { width: 100%; max-width: 380px; height: auto; margin: 8px auto 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
 @media (orientation: landscape) and (max-height: 600px) { svg.dw.bigd { max-width: 300px; } }
 
 /* Lists of rows that open a dialog (Drivers, Updates, Settings) */
@@ -220,6 +220,9 @@ button.li:disabled { cursor: default; opacity: .5; }
 
 /* Inside dialogs */
 .lead { font-size: 14px; margin: 0 0 6px; line-height: 1.45; }
+/* No lines left with one word or a few (CLAUDE.md): balance short text, pretty for paragraphs */
+h1, h2, h3, h4, .tt, .ts, .fine, .callout { text-wrap: balance; }
+p, li, dd, .lead { text-wrap: pretty; }
 .fine { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; line-height: 1.4; }
 .r2 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
 .r2 .lab { font-size: 13px; color: var(--muted); min-width: 76px; }

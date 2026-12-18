@@ -104,6 +104,9 @@
   /* ---------- Cards and controls ---------- */
   .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; margin-bottom: 14px; }
   .card > header { display: flex; align-items: center; gap: 8px; margin: -2px 0 12px; min-height: 30px; }
+  /* No lines left with one word or a few: balance short text, pretty for paragraphs */
+  h1, h2, h3, h4, .tt, .ts, .fine, .callout { text-wrap: balance; }
+  p, li, dd, .lead, .help { text-wrap: pretty; }
   .card > header h3 { margin: 0; font-size: 15px; font-weight: 700; }
   .card > header .sub { color: var(--muted); font-size: 13px; }
   .card.fold > header { cursor: pointer; margin-bottom: 0; }
@@ -585,8 +588,21 @@
   .brd .nums .v small { font-size: 12px; color: var(--muted); font-weight: 500; margin-left: 2px; }
   .brd .ft { font-size: 12.5px; color: var(--muted); }
   .brd .warnl { color: var(--bad); font-size: 12.5px; margin-top: 4px; }
-  .pausenote { display: flex; align-items: center; gap: 10px; background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--warn-text);
-    border-radius: var(--r-sm); padding: 8px 12px; font-size: 13px; margin-top: 12px; }
+  /* Settings that need the motors paused: greyed and blurred under a note with a Pause button, while it balances */
+  .card[data-lock] { position: relative; }
+  .card.locked { min-height: 280px; }
+  .card.locked > :not(header):not(.lockcover) { filter: blur(2.5px) grayscale(.8); opacity: .35; pointer-events: none; user-select: none; }
+  .card.locked > header > :not(h3):not(.info) { opacity: .35; pointer-events: none; }
+  .lockcover { display: none; }
+  .card.locked > .lockcover { display: flex; position: absolute; inset: 50px 0 0; align-items: center; justify-content: center; padding: 12px; z-index: 2; }
+  .lockcover .lbox { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; width: min(300px, 100%);
+    background: color-mix(in srgb, var(--surface-2) 92%, transparent); border: 1px solid var(--line-2); border-radius: 18px;
+    padding: 20px 22px 18px; box-shadow: 0 12px 36px rgba(0, 0, 0, .4); }
+  .lockcover .lic { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--warn); }
+  .lockcover .lic svg { width: 20px; height: 20px; }
+  .lockcover b { font-size: 15px; font-weight: 650; line-height: 1.35; text-wrap: balance; }
+  .lockcover .btn { min-width: 132px; justify-content: center; border-radius: 999px; }
   .drv2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 14px; align-items: stretch; }
   .drv2 > .card { display: flex; flex-direction: column; }
   .lst { display: flex; flex-direction: column; }
@@ -616,9 +632,9 @@
 
   /* Dialog contents */
   .dlg .box.narrow { width: min(460px, 100%); }
-  .dlg .bigd { width: 100%; max-width: 380px; height: auto; display: block; margin: 2px auto 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+  .dlg .bigd { width: 100%; max-width: 380px; height: auto; display: block; margin: 14px auto 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
   .dlg .lead { font-size: 14px; margin: 0 0 6px; line-height: 1.45; }
-  .dlg .fine { font-size: 12.5px; color: var(--muted); margin: 6px 0 0; line-height: 1.4; }
+  .dlg .fine { font-size: 14px; color: var(--text); margin: 10px 0 0; line-height: 1.45; text-wrap: balance; }
   .dlg .fgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-top: 10px; }
   .dlg .fgrid label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
   .dlg input.num { height: 38px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; color: var(--text); font: inherit;
@@ -759,6 +775,7 @@
   .a-how header + div > .howh:first-child { margin-top: 0; }
   .hsteps { margin: 4px 0; padding-left: 20px; font-size: 14px; line-height: 1.45; } .hsteps li { margin: 3px 0; }
   ul.hsteps { padding-left: 18px; }
+  .hnote { font-size: 14px; line-height: 1.45; margin: 10px 0 0; }
   .fixes { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px 12px; align-items: center; margin: 10px 0 4px; }
   .fixes svg { width: 84px; height: 26px; display: block; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
   .fixes b { display: block; font-size: 13.5px; } .fixes span { font-size: 13px; color: var(--muted); }
@@ -1008,11 +1025,10 @@
           <div class="ft">Node 2 · firmware 1.66.0 · no errors</div>
         </div>
       </div>
-      <div class="pausenote"><b>⏸</b><span>Pause the robot to change settings or run the set-up.</span></div>
     </div>
 
     <div class="drv2">
-      <div class="card">
+      <div class="card" data-lock="Pause to change the drivers' settings.">
         <header><h3>Settings</h3><div class="spacer"></div>
           <button class="iconbtn" title="More" onclick="openDlg('boards')"><svg class="i"><use href="#i-more"/></svg></button></header>
         <div class="lst">
@@ -1033,7 +1049,7 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" data-lock="Pause to run the set-up.">
         <header><h3>Set-up</h3></header>
         <div class="lst">
           <button class="li" onclick="openDlg('identify')"><span data-draw="thIdentify"></span>
@@ -1054,7 +1070,7 @@
   <!-- ================= Updates ================= -->
   <section class="page" id="p-updates">
     <div class="grid2">
-      <div class="card ota flexcol" id="ota" data-s="idle">
+      <div class="card ota flexcol" id="ota" data-s="idle" data-lock="Pause to update.">
         <header><h3>Robot firmware</h3><button class="info" onclick="help(this)">i</button></header>
         <p class="help">From the firmware build: .pio/build/s31zero/firmware.bin (not firmware.factory.bin). Settings are kept. If the new firmware doesn't run for 10 seconds, the robot goes back to this one by itself.</p>
         <div class="ver"><span class="big">0.9.4</span><span class="muted">running · build 1ac71ff · 17 Dec</span></div>
@@ -1084,7 +1100,7 @@
             <button class="btn" style="margin-top:12px" onclick="ota.dataset.s='idle'">Done</button></div>
         </div>
       </div>
-      <div class="card flexcol">
+      <div class="card flexcol" data-lock="Pause to update.">
         <header><h3>Motor driver firmware</h3><button class="info" onclick="help(this)">i</button></header>
         <p class="help">The update image from the BLDC-Driver build, like minifoc_mk2-1.67.0.bin (not firmware.bin or the -full one). About 15 s per board. A board that stops halfway waits in its bootloader: update it again.</p>
         <div class="lst brdrows">
@@ -1207,8 +1223,8 @@
   <section class="page" id="p-settings">
     <div class="grid2" style="max-width:1100px;margin:0 auto">
       <div>
-        <div class="card flexcol"><header><h3>Wi-Fi</h3><button class="info" onclick="help(this)">i</button></header>
-          <p class="help">Joined to a network, the robot keeps its own network on too (unless you switch it off), so you can always reach it at 192.168.4.1. If it can't find the network it joined for 30 s, its own network comes on by itself. It only sees 2.4 GHz networks. Changes only while paused.</p>
+        <div class="card flexcol" data-lock="Pause to change Wi-Fi."><header><h3>Wi-Fi</h3><button class="info" onclick="help(this)">i</button></header>
+          <p class="help">Joined to a network, the robot keeps its own network on too (unless you switch it off), so you can always reach it at 192.168.4.1. If it can't find the network it joined for 30 s, its own network comes on by itself. It only sees 2.4 GHz networks.</p>
           <div class="lst">
             <div class="li" style="cursor:default"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="17" r="1.6"/><path d="M8.5 13.5a5 5 0 0 1 7 0M5.5 10.5a9.2 9.2 0 0 1 13 0"/><path d="M12 19v3"/></svg></span>
               <span class="tx"><div class="tt"><span class="sdot ok"></span>Own network SBR-1A2B</div><div class="ts">On · 1 connected · 192.168.4.1</div></span>
@@ -1226,8 +1242,7 @@
         </div>
       </div>
       <div>
-        <div class="card flexcol"><header><h3>This screen</h3></header>
-          <div class="small muted" style="margin-bottom:6px">Theme</div>
+        <div class="card flexcol"><header><h3>Theme</h3></header>
           <div class="themes" id="themes">
             <button class="theme" data-th="dark"><div class="pic"><b></b><b></b><b class="a"></b></div><div class="lab">Dark<span class="tick">✓</span></div></button>
             <button class="theme" data-th="light"><div class="pic"><b></b><b></b><b class="a"></b></div><div class="lab">Light<span class="tick">✓</span></div></button>
@@ -1235,12 +1250,14 @@
           </div>
           <div class="small muted" style="margin:14px 0 6px">Colour</div>
           <div class="swatches" id="swatches"><button class="sw" data-ac="blue" title="Blue" style="--d:#4fa3ff;--l:#1f6fd1"><span></span></button><button class="sw" data-ac="teal" title="Teal" style="--d:#2dd4bf;--l:#0f8a7e"><span></span></button><button class="sw" data-ac="green" title="Green" style="--d:#4ade80;--l:#18914a"><span></span></button><button class="sw" data-ac="orange" title="Orange" style="--d:#ff9f43;--l:#c25e00"><span></span></button><button class="sw" data-ac="pink" title="Pink" style="--d:#f472b6;--l:#c2255c"><span></span></button><button class="sw" data-ac="purple" title="Purple" style="--d:#a78bfa;--l:#7048e8"><span></span></button></div>
-          <div class="lst" style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px">
+        </div>
+        <div class="card flexcol"><header><h3>Advanced</h3></header>
+          <div class="lst">
             <label class="li"><span class="ic"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg></span>
-              <span class="tx"><div class="tt">Developer mode</div></span>
+              <span class="tx"><div class="tt">Developer mode</div><div class="ts">Motor and current loop settings, automated tests, slider limits</div></span>
               <input type="checkbox" class="switch" onchange="document.body.classList.toggle('dev', this.checked)"></label>
           </div>
-                  </div>
+        </div>
       </div>
     </div>
   </section>
@@ -1471,8 +1488,14 @@
     pauseBig.className = "btn big " + (running ? "danger" : "primary");
     stateChip.className = "chip " + (running ? "ok" : "warn");
     stateChip.lastElementChild.textContent = running ? "Balancing" : "Paused";
+    showLocks();
   }
   stopBtn.onclick = toggleRun;
+  document.querySelectorAll("[data-lock]").forEach((c) => c.insertAdjacentHTML("beforeend",
+    `<div class="lockcover"><div class="lbox"><span class="lic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+      <b>${c.dataset.lock}</b><button class="btn danger" onclick="if (running) toggleRun()">${icon("pause")}<span>Pause</span></button></div></div>`));
+  const showLocks = () => document.querySelectorAll("[data-lock]").forEach((c) => c.classList.toggle("locked", running));
+  showLocks();
 
   // Settings rows
   const PARAMS = [  // [key, group, name, unit, min, max, step, value, help]
@@ -1893,7 +1916,7 @@
       `,
       foot: `${CANCEL}<button class="btn primary" onclick="closeDlg()">Join</button>` }),
     zero: () => ({ title: "Zero the IMU", body: D.lay() + `<ol class="lead" style="padding-left:20px;margin:4px 0">
-      <li>Motors paused <span style="color:var(--ok)">✓</span></li><li>Let it rest on its ring, leaning over</li><li>Don't touch it for 3 seconds</li></ol>
+      <li>Motors paused ${running ? `<button class="btn danger sm" onclick="toggleRun(); openDlg('zero')">Pause</button>` : `<span style="color:var(--ok)">✓</span>`}</li><li>Let it rest on its ring, leaning over</li><li>Don't touch it for 3 seconds</li></ol>
       <p class="fine">Refused if it moves. Lying on its back works too.</p>`,
       foot: `${CANCEL}<button class="btn primary" onclick="zeroRun()">Zero IMU</button>` }),
   };
@@ -1978,7 +2001,7 @@
   };
   const ol = (...li) => `<ol class="hsteps">${li.map((x) => `<li>${x}</li>`).join("")}</ol>`;
   const ul = (...li) => `<ul class="hsteps">${li.map((x) => `<li>${x}</li>`).join("")}</ul>`;
-  const fine = (t) => `<p class="fine">${t}</p>`;
+  const fine = (t) => `<p class="hnote">${t}</p>`;
   const FIXES = [
     [(t) => 3 * Math.sin(t * 60), "Fast shaking", "Lower Tilt gain."],
     [(t) => 1.2 * Math.sin(t * 160), "Buzzing", "Lower Tilt rate gain."],
@@ -2001,13 +2024,12 @@
         "Phone on its side: the pin on Drive keeps the controls on every tab.") + fine("Top speed and turn rate: Tune, Driving.")],
       ["pad", "pad", "Use a gamepad", "Press a button once to wake it", () => HD.pad() + ul(
         "Press any button once to wake it: the touch controls hide.", "The left stick drives. Move+Turn: the right stick turns. Tank: one stick per wheel.",
-        "A, B, X or Y pauses; Start resumes.", "It drives on every tab.") + fine("Not in the Wi-Fi sign-in window: open the address in Chrome or Edge.")],
+        "A, B, X or Y pauses; Start resumes.", "It drives on every tab.") + fine("Not in the Wi-Fi sign-in window: open the page in your browser.")],
     ]],
     ["Problems", [
-      ["wobble", "wave", "It wobbles or falls over", "Which gain to change", () => `<p class="lead">Change one gain at a time, in small steps (Tune, Balance).</p>
-        <div class="fixes">${FIXES.map(([f, s, t]) => `${trace(f)}<div><b>${s}</b><span>${t}</span></div>`).join("")}</div>` + fine("Save when it's right.")],
-      ["creep", "creep", "It creeps or leans", "Balance angle (Tune)", () => HD.creep() + ul("Creeps forwards: lower Balance angle.", "Creeps backwards: raise it.")
-        + fine("Tune, Balance. Save when it stands still.")],
+      ["wobble", "wave", "It wobbles or falls over", "Which gain to change", () => `<p class="lead">Change one gain at a time, in small steps (Tune, Balance). Save when it's right.</p>
+        <div class="fixes">${FIXES.map(([f, s, t]) => `${trace(f)}<div><b>${s}</b><span>${t}</span></div>`).join("")}</div>`],
+      ["creep", "creep", "It creeps or leans", "Balance angle (Tune)", () => HD.creep() + ul("Creeps forwards: lower Balance angle.", "Creeps backwards: raise it.", "Save when it stands still.")],
       ["turn", "turn", "It turns by itself", "Zero the IMU (Tune)", () => D.lay() + ol("Pause it.", "Let it rest on its ring, leaning over.", "Tune, IMU: Zero..., then don't touch it for 3 s.")
         + fine("Heading gain holds its heading with the gyro, so a gyro offset turns it slowly. Zeroing removes the offset.")],
       ["nostart", "warn", "The motors won't start", "Battery, or Start motors", () => HD.nostart() + ul(

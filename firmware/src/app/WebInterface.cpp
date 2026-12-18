@@ -14,6 +14,7 @@
 #include "Config.h"
 #include "WebIndexHtml.h"
 #include "WebNewHtml.h"
+#include "WebPortalHtml.h"
 #include "app/DriverUpdate.h"
 #include "app/Ota.h"
 #include "app/Settings.h"
@@ -637,10 +638,6 @@ esp_err_t newPageHandler(httpd_req_t *req)
     return httpd_resp_send(req, reinterpret_cast<const char *>(WEB_NEW_HTML_GZ), WEB_NEW_HTML_GZ_LEN);
 }
 
-// Captive portal: the network has no internet, so a phone with mobile data on
-// would look for the page there. Every name resolves to the robot and every
-// other address redirects to the page, so the phone offers "Sign in to
-// network", which opens it over WiFi.
 // POST /driver-firmware?node=1: an update image for a motor driver, as it is.
 esp_err_t driverFirmwareHandler(httpd_req_t *req)
 {
@@ -713,8 +710,12 @@ esp_err_t firmwareHandler(httpd_req_t *req)
     return ESP_OK;
 }
 
+// Captive portal: the network has no internet, so a phone with mobile data on
+// would look for the page there. Every name resolves to the robot and every
+// other address redirects to the launcher, so the phone offers "Sign in to
+// network", which opens it over Wi-Fi.
 // Asked on its own network (192.168.4.x)? Then a sign-in check from a phone,
-// sent on to the page by address. On a joined network: the page, here.
+// sent on to the launcher (/portal) by address. On a joined network: the page, here.
 bool onOwnNetwork(httpd_req_t *req)
 {
     sockaddr_storage a = {};
@@ -730,10 +731,44 @@ bool onOwnNetwork(httpd_req_t *req)
     return (ip & 0x00FFFFFF) == (192u | (168u << 8) | (4u << 16));  // network order
 }
 
+// The launcher in a phone's Wi-Fi sign-in window (web/portal.html), with its
+// own network's name for {{NAME}}. In a browser it goes on to the page.
+esp_err_t portalHandler(httpd_req_t *req)
+{
+    static Wireless::Status st;  // the web server runs one request at a time
+    Wireless::read(st);
+    char name[33 * 6];           // HTML-escaped: at most 6 characters for one
+    size_t n = 0;
+    for (const char *p = st.apName; *p != '\0' && n + 7 < sizeof(name); p++) {
+        const char *e = *p == '&' ? "&amp;" : *p == '<' ? "&lt;" : *p == '>' ? "&gt;" : *p == '"' ? "&quot;" : nullptr;
+        if (e != nullptr) {
+            n += strlcpy(name + n, e, sizeof(name) - n);
+        } else {
+            name[n++] = *p;
+        }
+    }
+    name[n] = '\0';
+
+    httpd_resp_set_type(req, "text/html");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    static constexpr char kMark[] = "{{NAME}}";
+    const char *html = reinterpret_cast<const char *>(WEB_PORTAL_HTML);
+    const char *end  = html + WEB_PORTAL_HTML_LEN;
+    while (html < end) {
+        const char *at = static_cast<const char *>(memmem(html, end - html, kMark, sizeof(kMark) - 1));
+        const char *upto = at != nullptr ? at : end;
+        if (upto > html && httpd_resp_send_chunk(req, html, upto - html) != ESP_OK) return ESP_FAIL;
+        if (at == nullptr) break;
+        if (httpd_resp_send_chunk(req, name, n) != ESP_OK) return ESP_FAIL;
+        html = at + sizeof(kMark) - 1;
+    }
+    return httpd_resp_send_chunk(req, nullptr, 0);
+}
+
 esp_err_t redirectHandler(httpd_req_t *req, httpd_err_code_t)
 {
     httpd_resp_set_status(req, "302 Found");
-    httpd_resp_set_hdr(req, "Location", onOwnNetwork(req) ? "http://192.168.4.1/" : "/");
+    httpd_resp_set_hdr(req, "Location", onOwnNetwork(req) ? "http://192.168.4.1/portal" : "/");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
     return httpd_resp_send(req, nullptr, 0);
 }
@@ -767,6 +802,11 @@ void webTask(void *)
     oldPage.method      = HTTP_GET;
     oldPage.handler     = oldPageHandler;
     httpd_register_uri_handler(gServer, &oldPage);
+    httpd_uri_t portal = {};
+    portal.uri         = "/portal";
+    portal.method      = HTTP_GET;
+    portal.handler     = portalHandler;
+    httpd_register_uri_handler(gServer, &portal);
     httpd_uri_t cap = {};
     cap.uri         = "/capture.csv";
     cap.method      = HTTP_GET;

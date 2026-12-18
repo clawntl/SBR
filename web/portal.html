@@ -1,0 +1,112 @@
+<!doctype html>
+<!-- The launcher page in a phone's Wi-Fi sign-in window: the robot sends the
+     phone's internet check here (/portal, on its own network). Not everything
+     works in that window, so this page hands over to the browser: on Android a
+     link out (Android then offers "Continue anyway via browser", which opens the
+     default browser), on Apple's sign-in sheet the steps. In a browser it goes
+     straight on to the robot's page. Served as it is, with the NAME marks replaced by
+     the robot's Wi-Fi name (firmware WebInterface.cpp). Its look: web/mockup/portal.html. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title>{{NAME}}</title>
+<style>
+  :root { --bg: #0f1115; --surface: #171a20; --surface-2: #1f232b; --line: #2a2f39; --line-2: #3a404c; --text: #e8eaef; --muted: #9aa3b2;
+    --accent: #4fa3ff; --on-accent: #031220; --ok: #3ecf6e; --warn-bg: rgba(240, 180, 41, .08); --warn-line: rgba(240, 180, 41, .35); }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f5; --line: #dde2e9; --line-2: #c9d0da; --text: #151a22; --muted: #5d6675;
+      --accent: #1f6fd1; --on-accent: #ffffff; --ok: #18914a; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { min-height: 100dvh; display: flex; align-items: center; justify-content: center;
+    padding: max(20px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); }
+  .wrap { width: min(440px, 100%); display: flex; flex-direction: column; gap: 18px; }
+  .who { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; }
+  .who .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .who b { color: var(--text); font-size: 15px; }
+  h1 { margin: 0; font-size: 24px; line-height: 1.25; text-wrap: balance; }
+  .lead { margin: -6px 0 0; color: var(--muted); text-wrap: pretty; }
+  .btn { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 0 22px; border-radius: 999px;
+    font: 650 16.5px system-ui, sans-serif; text-decoration: none; border: 1px solid transparent; cursor: pointer; }
+  .btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .btn.primary { background: var(--accent); color: var(--on-accent); }
+  .btn.ghost { background: none; color: var(--text); border-color: var(--line-2); min-height: 46px; font-size: 15px; }
+  /* Then: Android's own page, drawn, with the link to tap */
+  .then { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 16px; display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 16px; align-items: center; }
+  .then svg { width: 112px; height: auto; display: block; }
+  .then p { margin: 0; text-wrap: balance; }
+  .then b { color: var(--accent); }
+  .or { text-align: center; color: var(--muted); font-size: 14px; margin: 0; text-wrap: balance; }
+  .half { display: contents; }
+  body:not(.is-android) .android, body:not(.is-apple) .apple { display: none !important; }
+  .steps ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+  .steps li { text-wrap: pretty; }
+  .nw { white-space: nowrap; }
+  .steps li::marker { color: var(--accent); font-weight: 700; }
+  .steps code, .or code { font: 600 14px ui-monospace, Consolas, monospace; color: var(--text); background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; white-space: nowrap; }
+  @media (orientation: landscape) and (max-height: 600px) {
+    .wrap { width: min(780px, 100%); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 18px 32px; align-items: center; }
+    .half { display: flex; flex-direction: column; gap: 14px; }
+    .or { grid-column: 1 / -1; }
+  }
+</style>
+</head>
+<body>
+<main><div class="wrap">
+  <div class="half">
+  <div class="who"><span class="dot"></span><span>Connected to <b>{{NAME}}</b></span></div>
+  <h1>Open this page in your browser</h1>
+  <p class="lead">Not all features work in this window.</p>
+  </div>
+  <div class="half android">
+  <a class="btn primary" href="intent://192.168.4.1/#Intent;scheme=http;action=android.intent.action.VIEW;end">
+    <svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>Open in browser</a>
+  <div class="then">
+    <svg viewBox="0 0 112 150" aria-hidden="true">
+      <rect x="4" y="2" width="104" height="146" rx="14" fill="var(--bg)" stroke="var(--line-2)" stroke-width="2"/>
+      <rect x="16" y="22" width="70" height="7" rx="3.5" fill="var(--line-2)"/>
+      <rect x="16" y="38" width="80" height="5" rx="2.5" fill="var(--line)"/><rect x="16" y="49" width="74" height="5" rx="2.5" fill="var(--line)"/>
+      <rect x="16" y="60" width="56" height="5" rx="2.5" fill="var(--line)"/>
+      <rect x="16" y="76" width="80" height="5" rx="2.5" fill="var(--line)"/><rect x="16" y="87" width="62" height="5" rx="2.5" fill="var(--line)"/>
+      <rect x="10" y="102" width="92" height="22" rx="7" fill="none" stroke="var(--accent)" stroke-width="2"/>
+      <rect x="16" y="110" width="76" height="6" rx="3" fill="var(--accent)"/>
+      <path d="M78 122l7 17 3-7 7-3z" fill="var(--text)" stroke="var(--bg)" stroke-width="1.5" stroke-linejoin="round"/>
+    </svg>
+    <p>Android then shows a warning. Tap <b>Continue anyway via browser</b>.</p>
+  </div>
+  <a class="btn ghost" href="/">Use it here instead</a>
+  </div>
+  <div class="half apple">
+  <div class="then steps">
+    <svg viewBox="0 0 112 150" aria-hidden="true">
+      <rect x="4" y="2" width="104" height="146" rx="14" fill="var(--bg)" stroke="var(--line-2)" stroke-width="2"/>
+      <rect x="62" y="12" width="36" height="14" rx="7" fill="none" stroke="var(--accent)" stroke-width="2"/><rect x="68" y="17" width="24" height="4" rx="2" fill="var(--accent)"/>
+      <text x="80" y="40" fill="var(--accent)" font-size="10" font-weight="700" text-anchor="middle">1</text>
+      <rect x="16" y="50" width="70" height="5" rx="2.5" fill="var(--line)"/><rect x="16" y="61" width="56" height="5" rx="2.5" fill="var(--line)"/>
+      <rect x="10" y="84" width="92" height="58" rx="10" fill="var(--surface-2)" stroke="var(--line-2)" stroke-width="1.5"/>
+      <rect x="20" y="94" width="72" height="5" rx="2.5" fill="var(--line-2)"/>
+      <rect x="16" y="118" width="80" height="18" rx="6" fill="none" stroke="var(--accent)" stroke-width="2"/><rect x="24" y="124.5" width="64" height="5" rx="2.5" fill="var(--accent)"/>
+      <text x="16" y="113" fill="var(--accent)" font-size="10" font-weight="700">2</text>
+      <path d="M80 132l7 15 3-6 6-3z" fill="var(--text)" stroke="var(--bg)" stroke-width="1.5" stroke-linejoin="round"/>
+    </svg>
+    <ol><li>Tap <b>Cancel</b>.</li><li>Choose <b class="nw">Use Without Internet</b>. The other choice leaves the robot's Wi-Fi.</li>
+      <li>Open <code>192.168.4.1</code> in Safari.</li></ol>
+  </div>
+  <a class="btn ghost" href="/">Use it here instead</a>
+  </div>
+  <p class="or android">Or type <code>192.168.4.1</code> in Chrome or Firefox.</p>
+</div></main>
+<script>
+  // Android's sign-in window is a WebView ("; wv)"); Apple's sign-in sheet has no "Safari/" (Safari, Chrome and
+  // Firefox on Apple all do). Anywhere else, a browser: go straight on to the robot's page.
+  const ua = navigator.userAgent;
+  const apple = /iPhone|iPad|Macintosh/.test(ua) && !/Safari\//.test(ua);
+  const android = !apple && / wv\)/.test(ua);
+  if (!apple && !android) location.replace("/");
+  document.body.classList.add(apple ? "is-apple" : "is-android");
+</script>
+</body>
+</html>

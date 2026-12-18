@@ -41,5 +41,7 @@
   h2 { font-size: 17px; margin: 0; }
   .sub { color: var(--muted); font-size: 13px; min-width: 0; }
   .body { padding: 4px 18px 8px; overflow: auto; min-height: 0; overscroll-behavior: contain; }
+  /* Notes in a dialog at the normal size, not small print (user, 2026-12-18) */
+  .body :global(.fine) { font-size: 14px; color: var(--text); margin: 10px 0 0; line-height: 1.45; text-wrap: balance; }
   .actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; padding: 12px 18px 16px; border-top: 1px solid var(--line); }
 </style>

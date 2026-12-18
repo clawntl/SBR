@@ -61,7 +61,7 @@
 </script>
 
 <div class="grid2 updates">
-  <Card title="Robot firmware" class="flexcol"
+  <Card title="Robot firmware" class="flexcol" lock="Pause to update."
         help="Choose .pio/build/s31zero/firmware.bin from the firmware build (not firmware.factory.bin). Settings are kept. If the new firmware doesn't run for 10 seconds, the robot goes back to this one by itself.">
     <div class="ver">
       <span class="big">{info?.fw ?? (ota.phase === "run" ? ota.from : "-")}</span>
@@ -121,7 +121,7 @@
     {/if}
   </Card>
 
-  <Card title="Motor driver firmware" class="flexcol"
+  <Card title="Motor driver firmware" class="flexcol" lock="Pause to update."
         help="The update image from the BLDC-Driver build, like minifoc_mk2-1.13.0.bin (not firmware.bin or the -full one). About 15 s per board. A board that stops halfway waits in its bootloader: update it again.">
     {#if robot.drivers}
       <div class="lst">

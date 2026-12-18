@@ -98,13 +98,13 @@
       { k: "pad", ic: "pad", t: "Use a gamepad", sub: "Press a button once to wake it", fig: howPad, parts: [
         ["ul", ["Press any button once to wake it: the touch controls hide.", "The left stick drives. Move+Turn: the right stick turns. Tank: one stick per wheel.",
           "A, B, X or Y pauses; Start resumes.", "It drives on every tab."]],
-        ["fine", "Not in the Wi-Fi sign-in window: open the address in Chrome or Edge."]] },
+        ["fine", "Not in the Wi-Fi sign-in window: open the page in your browser."]] },
     ]],
     ["Problems", [
       { k: "wobble", ic: "wave", t: "It wobbles or falls over", sub: "Which gain to change", parts: [
-        ["lead", "Change one gain at a time, in small steps (Tune, Balance)."], ["fixes"], ["fine", "Save when it's right."]] },
+        ["lead", "Change one gain at a time, in small steps (Tune, Balance). Save when it's right."], ["fixes"]] },
       { k: "creep", ic: "creep", t: "It creeps or leans", sub: "Balance angle (Tune)", fig: howCreep, parts: [
-        ["ul", ["Creeps forwards: lower Balance angle.", "Creeps backwards: raise it."]], ["fine", "Tune, Balance. Save when it stands still."]] },
+        ["ul", ["Creeps forwards: lower Balance angle.", "Creeps backwards: raise it.", "Save when it stands still."]]] },
       { k: "turn", ic: "turn", t: "It turns by itself", sub: "Zero the IMU (Tune)", fig: rest, parts: [
         ["ol", ["Pause it.", "Let it rest on its ring, leaning over.", "Tune, IMU: Zero..., then don't touch it for 3 s."]],
         ["fine", "Heading gain holds its heading with the gyro, so a gyro offset turns it slowly. Zeroing removes the offset."]] },

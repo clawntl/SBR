@@ -1,6 +1,7 @@
-<!-- Settings tab: Wi-Fi (its own network, joining another; changes only while
-     paused: the firmware refuses them otherwise), and this screen: theme,
-     colour and developer mode. Rows that open a dialog, as on the Drivers tab. -->
+<!-- Settings tab: Wi-Fi (its own network, joining another; covered with a
+     Pause button while it balances: the firmware refuses changes then), the
+     theme and colour, and developer mode (Advanced). Rows that open a dialog,
+     as on the Drivers tab. -->
 <script lang="ts">
   import { robot, send } from "../lib/robot.svelte";
   import { log } from "../lib/log.svelte";
@@ -14,8 +15,9 @@
 
   const w = $derived(robot.wifi);
   const t = $derived(robot.telemetry);
-  const running = $derived(t?.state === "balancing" || t?.state === "waiting");
-  const can = $derived(robot.connected && !!w && !running);
+  // As the firmware: only refused while balancing (waiting to be stood up, it stops first).
+  const balancing = $derived(t?.state === "balancing");
+  const can = $derived(robot.connected && !!w && !balancing);
   // This page came over the robot's own network (not a joined one).
   const onOwn = location.hostname === "192.168.4.1";
 
@@ -108,11 +110,12 @@
   const HELP = "Joined to a network, the robot keeps its own network on too (unless you switch it off), so you can always "
     + "reach it at 192.168.4.1. If it can't find the network it joined for 30 s, its own network comes on by itself. "
     + "To get back to its own network from anywhere: hold BOOT for 5 s while it's paused (the light flashes blue). "
-    + "It only sees 2.4 GHz networks. Changes only while paused.";
+    + "It only sees 2.4 GHz networks.";
 </script>
 
 <div class="settings">
-  <Card title="Wi-Fi" help={HELP} class="flexcol">
+  <div>
+  <Card title="Wi-Fi" help={HELP} class="flexcol" lock="Pause to change Wi-Fi.">
     {#if !w}
       <p class="muted">{robot.connected ? "This firmware has no Wi-Fi settings: update it (Updates)." : "Not connected."}</p>
     {:else}
@@ -152,12 +155,12 @@
         {/if}
       </div>
       {#if w.fail}<p class="callout bad">{w.fail}</p>{/if}
-      {#if running}<p class="callout info">Pause first to change Wi-Fi.</p>{/if}
     {/if}
   </Card>
+  </div>
 
-  <Card title="This screen" class="flexcol">
-    <div class="small muted lab1">Theme</div>
+  <div>
+  <Card title="Theme" class="flexcol">
     <div class="themes" role="radiogroup" aria-label="Theme">
       {#each THEMES as th (th.value)}
         <button type="button" class="theme" data-th={th.value} class:on={look.theme === th.value} role="radio"
@@ -174,14 +177,17 @@
                 title={a.label} aria-label={a.label} style="--d:{a.dark};--l:{a.light}" onclick={() => setAccent(a.value)}><span></span></button>
       {/each}
     </div>
-    <div class="lst devrow">
+  </Card>
+  <Card title="Advanced" class="flexcol">
+    <div class="lst">
       <label class="li">
         <span class="ic"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16" /></svg></span>
-        <span class="tx"><div class="tt">Developer mode</div></span>
+        <span class="tx"><div class="tt">Developer mode</div><div class="ts">Motor and current loop settings, automated tests, slider limits</div></span>
         <input id="dev-mode" type="checkbox" role="switch" class="switch" checked={dev.on} onchange={(e) => setDev(e.currentTarget.checked)} />
       </label>
     </div>
   </Card>
+  </div>
 </div>
 
 {#if joining && w}
@@ -258,7 +264,9 @@
     max-width: 1100px; margin: 0 auto; display: grid; gap: 0 14px; align-items: stretch;
     grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
   }
-  .lab1 { margin-bottom: 6px; } .lab2 { margin: 14px 0 6px; }
+  .settings > div { display: flex; flex-direction: column; min-width: 0; }
+  .settings > div > :global(.card:last-child) { flex: 1 1 auto; }
+  .lab2 { margin: 14px 0 6px; }
   .themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .theme { border: 2px solid var(--line); border-radius: var(--r-sm); padding: 0; background: none; cursor: pointer; overflow: hidden;
     text-align: left; color: var(--text); display: block; }
@@ -279,7 +287,6 @@
   .sw span { display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--d); }
   :global(:root[data-theme="light"]) .sw span { background: var(--l); }
   .sw.on { border-color: var(--text); }
-  .devrow { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
   label.li { cursor: pointer; }
   .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 7px; vertical-align: 1px; }
   .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); }

@@ -127,11 +127,10 @@
       <div class="robot" style:order="1">{@html dw.rear(m.drv.map(linkClass))}</div>
     </div>
     {#each notes as n (n)}<div class="callout info gapt">{n}</div>{/each}
-    {#if balancing}<div class="callout gapt">⏸ Pause to change settings or run the set-up.</div>{/if}
   </Card>
 
   <div class="drv2">
-    <Card title="Settings" class="flexcol">
+    <Card title="Settings" class="flexcol" lock="Pause to change the drivers' settings.">
       {#snippet head()}<span class="spacer"></span>
         <button type="button" class="iconbtn" title="More" aria-label="More" onclick={() => open("boards")}><Icon name="more" /></button>{/snippet}
       <div class="lst">
@@ -166,7 +165,7 @@
       </div>
     </Card>
 
-    <Card title="Set-up" class="flexcol">
+    <Card title="Set-up" class="flexcol" lock="Pause to run the set-up.">
       <div class="lst">
         <button type="button" class="li" onclick={() => open("identify")}>{@html dw.thIdentify()}
           <span class="tx"><div class="tt">Identify motor</div></span><span class="chev"></span></button>

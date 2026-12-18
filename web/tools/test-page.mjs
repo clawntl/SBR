@@ -379,11 +379,13 @@ try {
     await page.eval(`document.querySelector(".appbar .pill").click()`);
     await until(async () => (await sim()).state !== "paused", 1500);
   }
+  await until(async () => (await sim()).state === "balancing", 3000);  // waiting to be stood up first: changes still allowed then
   await sleep(300);
   check("wifi: no changes while it runs", await page.eval(`[...document.querySelectorAll(".settings button")].filter((b) => b.textContent.includes("Change")).every((b) => b.disabled)`)
-    && (await text()).includes("Pause first"));
-  await page.eval(`document.querySelector(".appbar .pill").click()`);  // Pause
-  await until(async () => (await sim()).state === "paused", 2000);
+    && (await text()).includes("Pause to change Wi-Fi."));
+  await page.eval(`document.querySelector(".settings .lockcover button").click()`);  // the cover's Pause
+  check("wifi: the cover's Pause pauses, and the cover goes", await until(async () => (await sim()).state === "paused", 2000)
+    && await until(() => page.eval(`!document.querySelector(".lockcover")`), 1000));
 
   const errs = await page.eval("JSON.stringify(__errs)");
   check("no script errors", errs === "[]", errs);

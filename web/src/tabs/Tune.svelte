@@ -1,7 +1,7 @@
 <!-- Tune tab: live readouts, charts, recording, the IMU's zero and the
      settings. PC: settings on the right; phone: one column. -->
 <script lang="ts">
-  import { robot, send } from "../lib/robot.svelte";
+  import { robot, send, setPaused } from "../lib/robot.svelte";
   import { log, toast } from "../lib/log.svelte";
   import { storageGet, storageSet } from "../lib/storage";
   import { batteryClass, batterySource, batteryText, motorsGaveUp, signed } from "../lib/format";
@@ -164,7 +164,8 @@
         <p class="lead center"><b class="ok-t">✓ Zeroed</b>{g?.noise ? ` · noise ${g.noise.toFixed(2)} °/s` : ""}</p>
       {:else}
         <ol class="lead steps">
-          <li>Motors paused {#if paused}<span class="ok-t">✓</span>{:else}<span class="bad-t">: pause first</span>{/if}</li>
+          <li>Motors paused {#if paused}<span class="ok-t">✓</span>{:else}<button type="button" class="btn danger sm zp"
+            onclick={() => setPaused(true)}><Icon name="pause" />Pause</button>{/if}</li>
           <li>Let it rest on its ring, leaning over</li><li>Don't touch it for 3 seconds</li>
         </ol>
         <p class="fine">Refused if it moves. Lying on its back works too.</p>
@@ -258,4 +259,5 @@
   }
   /* Room under the floating save bar */
   .tune { padding-bottom: 60px; }
+  .zp { margin-left: 8px; vertical-align: middle; }
 </style>

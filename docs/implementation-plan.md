@@ -476,7 +476,7 @@ Runaway (in mode W), lifted-wheel and battery cut-outs are **not** included unti
 - **The joined network's password** never leaves the robot. Its own network's password is shown on the page (Info), as before.
 - **2.4 GHz only**: the ESP32-S31 has no 5 GHz radio (no `SOC_WIFI_SUPPORT_5G`).
 - **Messages**: `wifi` to the page (own network, joined network, last scan; on connecting and on every change); `wifiScan`, `wifiJoin {ssid, pass}`, `wifiForget`, `wifiAp {name, pass}`, `wifiKeepAp {on}` from it.
-- **Sign-in redirect**: on its own network, unknown addresses go to `http://192.168.4.1/` (the phone's "Sign in to network"); on a joined network, to `/`.
+- **Sign-in redirect**: on its own network, unknown addresses go to `http://192.168.4.1/portal` (the phone's "Sign in to network"); on a joined network, to `/`. `/portal` (`web/portal.html`, with the robot's Wi-Fi name filled in) hands over to the browser: inside Android's sign-in window a link out (Android then offers "Continue anyway via browser"), inside Apple's sign-in sheet the steps (Cancel, Use Without Internet, Safari); in a browser it goes straight on to `/` (user, 2026-12-18).
 - **Cores**: all Wi-Fi calls run in the `web` task (core 0). Arduino's network event task is on core 0 too (`ARDUINO_EVENT_RUNNING_CORE=0` in the board file; the stock board has 1). The Wi-Fi driver, lwIP and `esp_timer` tasks are on core 0 in this framework's build.
 
 ### 8.2 Rules (the web page depends on them)
