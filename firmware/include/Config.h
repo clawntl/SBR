@@ -2,7 +2,7 @@
 #pragma once
 
 #define FW_NAME    "SBR controller"
-#define FW_VERSION "0.9.13"
+#define FW_VERSION "0.9.14"
 #define FW_STAGE   8
 
 // The git revision (FW_GIT_REV) is in BuildInfo.h, written by

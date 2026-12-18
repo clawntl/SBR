@@ -219,9 +219,31 @@ export function toggleInvert(scheme: Layout, id: string): void {
  *  trigger does well before half way) and stick axes (-1 to 1), as they are. */
 export interface PadState { b: number[]; on: boolean[]; a: number[] }
 export const NO_STATE: PadState = { b: [], on: [], a: [] };
+
+/** A handheld set to report its triggers as both digital and analog (a Retroid
+ *  setting) sends the digital press first: all the way in for up to 0.15 s, then
+ *  how far it really is (measured in Firefox, 2026-12-18). So a jump from
+ *  nothing to all the way waits this long for the real value. One that never
+ *  gives part-way values is a plain button, and doesn't wait again. */
+const SETTLE = 250;  // ms
+interface Pull { id: string; raw: number; since: number; kind: "" | "analog" | "button" }
+const pulls: Pull[] = TRIGGERS.map(() => ({ id: "", raw: 0, since: 0, kind: "" }));
+function settled(t: number, id: string, v: number): number {
+  let p = pulls[t];
+  const now = performance.now();
+  if (p.id !== id) p = pulls[t] = { id, raw: 0, since: 0, kind: "" };
+  if (v > 0 && v < 1) { p.kind = "analog"; p.since = 0; }
+  else if (v === 0) {
+    if (p.since && !p.kind && now - p.since >= SETTLE) p.kind = "button";
+    p.since = 0;
+  } else if (p.raw === 0 && p.kind !== "button") p.since = now;
+  p.raw = v;
+  return p.since && now - p.since < SETTLE ? 0 : v;
+}
 export function readPad(gp: Gamepad): PadState {
   const { buttons } = gp, list = lettersSwapped(gp.id) ? buttons.map((x, i) => (i < 4 ? buttons[i ^ 1] ?? x : x)) : buttons;
-  return { b: list.map((x) => x.value || Number(x.pressed)), on: list.map((x) => x.pressed || x.value > 0.5), a: [...gp.axes] };
+  const pull = (v: number, i: number) => (TRIGGERS.includes(i) ? settled(TRIGGERS.indexOf(i), gp.id, v) : v);
+  return { b: list.map((x, i) => pull(x.value || Number(x.pressed), i)), on: list.map((x) => x.pressed || x.value > 0.5), a: [...gp.axes] };
 }
 /** A stick axis (0 to 3; up is positive) or a trigger's pull (4, 5), as it is. */
 export const inputAt = (i: number, s: PadState): number =>

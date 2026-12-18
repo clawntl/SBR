@@ -419,7 +419,7 @@ try {
   await tapPad(9);
   await until(async () => (await sim()).state === "balancing", 3000);
   await page.eval(`__pad.buttons[7] = { pressed: true, value: 1 }; __pad.axes = [0, 0.9, 0.6, 0]`);
-  await sleep(300);
+  await sleep(500);
   s = await sim();
   check("gamepad card: the drawing and the bars are live", await page.eval(`document.querySelector('.padcard g[data-b="7"]').classList.contains("on")
     && /^Move\\+1\\.00$/.test(document.querySelector(".padcard .bar").textContent.replace(/\\s/g, "")) && parseFloat(document.querySelector(".padcard .lv i").style.width) > 48`));
@@ -430,6 +430,17 @@ try {
   s = await sim();
   check("a trigger pulled 30 % gives 30 %, less the deadzone", near(s.drive.y, (0.3 - 0.05) / 0.95), fmt(s.drive));
   await hold(7, false);
+  // As Firefox on Android gives a pull (recorded on a Retroid): all the way in for a moment, then the real values
+  const most = async (steps) => { let top = 0; for (const [v, ms] of steps) { await page.eval(`__pad.buttons[7] = { pressed: ${v >= 0.25}, value: ${v} }`);
+    for (const t0 = Date.now(); Date.now() - t0 < ms;) { top = Math.max(top, (await sim()).drive.y); await sleep(10); } } return top; };
+  await page.eval(`__pad.axes = [0, 0, 0, 0]`);
+  await sleep(200);
+  let top = await most([[1, 140], [0.014, 50], [0.1, 50], [0.2, 100]]);
+  check("a trigger's false jump to the end at the start of a pull: not driven", top < 0.2, top.toFixed(2));
+  top = await most([[0.6, 60], [1, 150]]);
+  check("a quick real pull isn't held up", near(top, 1), top.toFixed(2));
+  await hold(7, false);
+  await sleep(200);
   // The trigger's own curve, and a profile of this controller's
   await press("Settings", `document.querySelector(".padcard")`);
   await sleep(200);
