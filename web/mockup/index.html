@@ -97,7 +97,7 @@
   /* Bottom navigation (phone upright) */
   .bottomnav { display: none; }
 
-  main { padding: 16px max(16px, env(safe-area-inset-right)) calc(24px + var(--nav)) max(16px, env(safe-area-inset-left)); max-width: 1400px; margin: 0 auto; }
+  main { padding: 16px max(16px, env(safe-area-inset-right)) calc(24px + var(--nav)) max(16px, env(safe-area-inset-left)); max-width: 2000px; margin: 0 auto; }
   section.page { display: none; }
   section.page.on { display: block; }
 
@@ -172,6 +172,8 @@
   .drive .stage { display: flex; justify-content: center; gap: 24px; align-items: center; padding: 8px 0; }
   .stick { position: relative; width: min(100%, 440px); aspect-ratio: 1; border-radius: 50%; touch-action: none;
     background: radial-gradient(circle, var(--pad-1) 0 55%, var(--pad-2) 56%); border: 1px solid var(--line-2); }
+  .stickbox { position: relative; width: min(100%, 440px); } .stickbox .stick { width: 100%; }
+  .stickbox .iconbtn { position: absolute; bottom: 0; } .stickbox .sidebtn { left: 0; } .stickbox .pinbtn { right: 0; }
   .stick::before, .stick::after { content: ""; position: absolute; background: var(--line); }
   .stick::before { left: 50%; top: 10%; bottom: 10%; width: 1px; } .stick::after { top: 50%; left: 10%; right: 10%; height: 1px; }
   .nub { position: absolute; left: 50%; top: 50%; width: 30%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%);
@@ -181,13 +183,23 @@
   .slider .nub { width: 74px; }
   .slider-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; font-weight: 600; }
   .drive[data-layout=stick] .sl, .drive[data-layout=split] .st, .drive[data-layout=split] .tk, .drive[data-layout=tank] .st, .drive[data-layout=tank] .sp { display: none; }
-  .padcard { display: none; background: var(--surface-2); border-radius: var(--r); padding: 16px; width: min(100%, 440px); }
+  .padcard { display: none; background: var(--surface-2); border-radius: var(--r); padding: 16px; width: 100%; }
   .drive.pad .stage > :not(.padcard) { display: none; }
   .drive.pad .padcard { display: flex; flex-direction: column; gap: 12px; }
   /* The gamepad's card: the controller drawn live, what it drives, and what its buttons do */
   .padcard > * { flex: none; }
   .padcard .pv { flex: 0 1 auto; margin: 0; min-height: 100px; display: flex; flex-direction: column; }
-  .padcard .pv svg { flex: 0 1 auto; min-height: 0; max-height: 260px; }
+  .padcard .pv svg { flex: 0 1 auto; min-height: 0; max-height: 250px; }
+  .drive.pad { max-width: none; }
+  @media (min-width: 1001px) and (min-height: 601px) {
+    /* Two equal halves, level at the bottom: the drawing and the robot share what's left */
+    .drive.pad { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; }
+    .drive.pad .stage { padding: 0; align-items: stretch; }
+    .drive.pad .padcard .pv { flex: 1 1 auto; justify-content: center; }
+    .drive.pad .padcard .pv svg { max-height: max(200px, calc(100dvh - 330px)); }
+    .drive.pad .card.gp { margin-bottom: 0; }
+    .drive.pad .card.rob { flex: 1 1 clamp(150px, 100dvh - 470px, 270px); height: auto; }
+  }
   .padcard .pv g[data-b] { cursor: default; }
   .pbs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; }
   .pb { display: flex; align-items: center; gap: 8px; font-size: 13px; min-width: 0; }
@@ -318,10 +330,12 @@
   .dlg .pads .pick.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   .dgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 0 22px; }
   .dgrid h4:first-child { margin-top: 4px; }
-  .prof { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .prof { display: flex; gap: 6px; align-items: center; }
   .prof .sel { flex: 1; min-width: 0; }
   .feel { margin-top: 10px; }
   .feelrows { display: grid; gap: 4px; align-content: center; grid-row: span 3; }
+  .seg.wide { display: flex; } .seg.wide button, .acts .seg button { flex: 1; text-align: center; justify-content: center; }
+  .prof .btn { flex: none; }
   .feel svg .band { fill: var(--accent); opacity: .12; }
   .btn:disabled { opacity: .45; cursor: default; }
   .feel { display: grid; grid-template-columns: 88px 1fr; gap: 4px 12px; align-items: center; }
@@ -338,7 +352,7 @@
   .dlg .key i.t { border-top: 2px dashed var(--c3, #f59e0b); }
   .dlg a { color: var(--accent); }
   .dlg footer { display: flex; gap: 8px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
-  @media (max-width: 640px) { .dgrid { grid-template-columns: 1fr; } }
+  @media (max-width: 640px) { .dgrid { grid-template-columns: 1fr; } .dgrid > div + div { margin-top: 16px; } }
   @media (max-height: 600px) { .dlg .box { padding: 10px 16px; } .dlg h4 { margin: 9px 0 5px; } .dlg .box > header { margin-bottom: 2px; } }
   /* Speed's second unit, tap to switch */
   .stat.tap { cursor: pointer; } .stat .below { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -386,7 +400,7 @@
       --edl: max(12px, env(safe-area-inset-left)); --edr: max(12px, env(safe-area-inset-right)); }
     body.docked:not(.on-drive):not(:has(.drive.pad)) .dock { display: block; }
     /* Move+Turn and Tank pinned: their pin in the top bar (the stick has its own, in its corner) */
-    body.docked:not([data-layout=stick]):not(.on-drive):not(:has(.drive.pad)) .barpin { display: inline-grid; }
+    body:is(.docked, .on-drive):not([data-layout=stick]):not(:has(.drive.pad)) .barpin { display: inline-grid; }
     .dock .end { position: fixed; top: var(--bar); bottom: 4px; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center; }
     .dock .end.l { left: var(--edl); } .dock .end.r { right: var(--edr); }
     .dock .end > * { display: none; }
@@ -401,7 +415,7 @@
     body.docked[data-layout=stick].dockleft:not(.on-drive):not(:has(.drive.pad)) main { padding-left: calc(var(--stickw) + 14px + var(--edl) + 16px); }
     body.docked[data-layout=split]:not(.on-drive):not(:has(.drive.pad)) main { padding-left: calc(var(--slw) + 18px + var(--edl) + 16px); padding-right: calc(var(--turnw) + 18px + var(--edr) + 16px); }
     body.docked[data-layout=tank]:not(.on-drive):not(:has(.drive.pad)) main { padding-left: calc(var(--slw) + 18px + var(--edl) + 16px); padding-right: calc(var(--slw) + 18px + var(--edr) + 16px); }
-    .drive:not(.pad) .pinbtn { display: inline-grid; }
+    .pinbtn { display: inline-grid; }
   }
   .devtag { flex: none; font-size: 11px; font-weight: 700; color: var(--muted); border: 1px solid var(--line-2); border-radius: 99px; padding: 2px 8px; white-space: nowrap; }
 
@@ -545,7 +559,7 @@
     .drive .stats { order: 1; grid-template-columns: repeat(3, 1fr); }
     .drive .card.rob { order: 1; flex: 1 1 130px; height: auto; min-height: 130px; max-height: 300px; }
     .drive .stage { order: 2; flex: 0 1 auto; min-height: 0; padding: 0; margin: auto 0; }
-    .drive .stick { width: min(100%, 44dvh, calc(100dvh - var(--bar) - var(--nav) - 370px)); }
+    .drive .stickbox { width: min(100%, 44dvh, calc(100dvh - var(--bar) - var(--nav) - 370px)); }
     .drive.pad .padcard { max-height: 100%; }
     .drive .slider { height: min(40dvh, 300px); }
     .drive .slider.across { width: 44vw; height: 92px; }
@@ -565,8 +579,8 @@
     .drive { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "l mid r"; gap: 16px;
       height: calc(100dvh - var(--bar) - 20px); align-items: center; }
     .drive .stage { display: contents; }
-    .drive .stick { grid-area: r; width: var(--stickw); margin-right: 14px; }
-    .drive.left .stick { grid-area: l; margin: 0 0 0 14px; }
+    .drive .stickbox { grid-area: r; width: var(--stickw); margin-right: 14px; }
+    .drive.left .stickbox { grid-area: l; margin: 0 0 0 14px; }
     .drive .ls { grid-area: l; margin-left: 18px; }
     .drive .rs { grid-area: r; margin-right: 18px; }
     :is(.drive, .dock) .slider { height: calc(100dvh - var(--bar) - 60px); max-height: 400px; }
@@ -577,7 +591,6 @@
     .drive .stat { padding: 6px 10px; } .drive .stat .v { font-size: 17px; }
     .drive .gp { display: none; }
     .drive .sidebtn { display: inline-grid; }
-    .drive[data-layout=split] .sidebtn, .drive[data-layout=tank] .sidebtn, .drive.pad .sidebtn, .drive.pad .pinbtn { display: none; }
     .drive .pausebig .btn.big { height: 48px; }
     .drive.pad { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "mid r"; }
     .drive.pad .padcard { grid-area: r; height: 100%; max-height: calc(100dvh - var(--bar) - 20px); justify-content: space-between; }
@@ -836,7 +849,7 @@
 
   /* ---------- Log ---------- */
   .logg { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 0 14px; align-items: stretch;
-    height: calc(100dvh - var(--bar) - var(--nav) - 40px); min-height: 420px; max-width: 1400px; margin: 0 auto; }
+    height: calc(100dvh - var(--bar) - var(--nav) - 40px); min-height: 420px; max-width: 2000px; margin: 0 auto; }
   .logg > .card { display: flex; flex-direction: column; min-height: 0; }
   .nowbox { background: var(--surface-2); border: 1px solid var(--accent); border-radius: var(--r-sm); padding: 12px 14px; }
   .nowbox .k { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; }
@@ -878,7 +891,7 @@
     body.docked:not(:has(.drive.pad)) .logc .log { height: 60vh; flex: none; }
   }
   /* ---- Controller dialog: a live drawing of the pad, and what each control does */
-  #padDlg .box { width: min(920px, 100%); }
+  #padDlg .box { width: min(920px, 100%); } #driveDlg .box { width: min(740px, 100%); }
   .pgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 26px; }
   @media (max-width: 720px) { .pgrid { grid-template-columns: minmax(0, 1fr); } .acts { margin-top: 14px; } }
   .pname { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; min-width: 0; }
@@ -917,21 +930,24 @@
   .pv .nubg { transition: transform .04s linear; }
   .prow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .prow .sel { flex: 1 1 140px; min-width: 0; }
-  .raw { display: grid; gap: 2px; }
-  .raw .ax { display: grid; grid-template-columns: 86px minmax(0, 1fr) 38px minmax(0, 1.1fr) 32px; gap: 8px; align-items: center; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
-  .raw .ax em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
-  .raw .ax b { color: var(--text); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
-  .raw .ax input { accent-color: var(--accent); width: 100%; height: 28px; margin: 0; }
-  .raw .bar2 { position: relative; height: 8px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--line); }
-  .raw .bar2::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; border-left: 1px solid var(--line-2); }
-  .raw .bar2 i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--accent); }
-  .raw .bar2 i.in { background: var(--muted); }
-  .raw .bar2 u { position: absolute; top: -1px; bottom: -1px; background: color-mix(in srgb, var(--muted) 38%, transparent); }
+  #pParts { margin-top: 8px; }
+  .cedit { display: grid; grid-template-columns: minmax(0, 190px) minmax(0, 1fr); gap: 18px; align-items: center; margin-top: 10px; }
+  .cedit svg { width: 100%; aspect-ratio: 1; display: block; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; touch-action: none; cursor: grab; }
+  .cedit .dz { fill: color-mix(in srgb, var(--muted) 22%, transparent); } .cedit .edge { fill: none; stroke: var(--line-2); stroke-width: .8; }
+  .cedit .gl { fill: none; stroke: color-mix(in srgb, var(--accent) 38%, transparent); stroke-width: .7; } .cedit .half { fill: none; stroke: color-mix(in srgb, var(--accent) 75%, transparent); stroke-width: 1.1; }
+  .cedit .line { fill: none; stroke: var(--accent); stroke-width: 2; } .cedit .hd { fill: var(--bg); stroke: var(--accent); stroke-width: 1.8; }
+  .cedit .link { fill: none; stroke: var(--text); stroke-width: .8; } .cedit .now { fill: var(--text); } .cedit .sent { fill: none; stroke: var(--text); stroke-width: 1.2; }
+  .ckey { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--muted); margin-top: 5px; white-space: nowrap; }
+  .ckey b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .ckey i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--text); margin-right: 6px; } .ckey i.out { background: none; box-shadow: inset 0 0 0 1.5px var(--text); }
+  #pSliders { display: grid; gap: 8px; } .cedit .dsl { grid-template-columns: 1fr auto; gap: 0 8px; } .cedit .dsl input { grid-row: 2; grid-column: 1 / -1; }
+  @media (max-width: 500px) { .cedit { grid-template-columns: minmax(0, 150px) minmax(0, 1fr); gap: 14px; } }
+  @media (max-height: 600px) { .cedit { grid-template-columns: minmax(0, 170px) minmax(0, 1fr); } #pSliders { gap: 4px; } }
   .bvals { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
   .bvals span { min-width: 28px; height: 24px; padding: 0 5px; display: grid; place-items: center; border-radius: 6px; font-size: 11.5px; font-weight: 650;
     border: 1px solid var(--line); color: var(--muted); background: color-mix(in srgb, var(--accent) calc(var(--v, 0) * 100%), var(--surface-2)); }
   .bvals span.on { color: var(--bg); border-color: var(--accent); }
-  .acts h4:first-child { margin-top: 4px; }
+  .acts h4:first-child { margin-top: 12px; }
   .act { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); min-height: 46px; }
   .act:first-of-type, h4 + .act, .seg + .act { border-top: 0; }
   .act .an { flex: 0 0 104px; font-weight: 600; font-size: 14px; transition: color .08s; }
@@ -1004,7 +1020,7 @@
     <span class="chip ok" id="stateChip"><span class="dot"></span><span>Balancing</span></span>
     <span class="chip batt"><svg class="i"><use href="#i-batt"/></svg><span class="bt"><b>58%</b><span class="volts"><span class="sep"> · </span>11.4 V</span></span></span>
   </div>
-  <button class="iconbtn on barpin" title="Put the driving controls away" onclick="setDock(false)"><svg class="i"><use href="#i-pin"/></svg></button>
+  <button class="iconbtn barpin" title="Keep the controls on every tab" onclick="toggleDock()"><svg class="i"><use href="#i-pin"/></svg></button>
   <button class="iconbtn fullbtn" title="Full screen"><svg class="i"><use href="#i-full"/></svg></button>
   <button class="stop" id="stopBtn"><svg class="i"><use href="#i-pause"/></svg><span>Pause</span></button>
 </header>
@@ -1014,7 +1030,9 @@
   <section class="page" id="p-drive">
     <div class="drive" id="driveBox" data-layout="stick">
       <div class="stage">
-        <div class="stick st"><div class="nub" style="left:56%;top:38%"></div></div>
+        <div class="stickbox st"><div class="stick"><div class="nub" style="left:56%;top:38%"></div></div>
+          <button class="iconbtn sidebtn" title="Stick to the other end" onclick="swapSide()"><svg class="i"><use href="#i-swap"/></svg></button>
+          <button class="iconbtn pinbtn" title="Keep the controls on every tab" onclick="toggleDock()"><svg class="i"><use href="#i-pin"/></svg></button></div>
         <div aria-label="Move" class="slider-wrap sl sp ls"><div class="slider"><div class="nub" style="top:34%"></div></div></div>
         <div aria-label="Turn" class="slider-wrap sl sp rs"><div class="slider across"><div class="nub"></div></div></div>
         <div aria-label="Left wheel" class="slider-wrap sl tk ls"><div class="slider"><div class="nub" style="top:30%"></div></div></div>
@@ -1046,8 +1064,6 @@
             <button data-l="tank" title="One slider per wheel">Tank</button>
           </div>
           <div class="spacer"></div>
-          <button class="iconbtn sidebtn" title="Stick to the other end" onclick="swapSide()"><svg class="i"><use href="#i-swap"/></svg></button>
-          <button class="iconbtn pinbtn" id="pinBtn" title="Keep the controls on every tab" onclick="setDock(!document.body.classList.contains('docked'))"><svg class="i"><use href="#i-pin"/></svg></button>
           <button class="iconbtn" title="Drive settings" onclick="openDrive()"><svg class="i"><use href="#i-gear"/></svg></button>
         </div>
         <div class="pausebig"><button class="btn big danger" id="pauseBig" onclick="toggleRun()">Pause</button></div>
@@ -1427,34 +1443,28 @@
       <button class="btn primary sm" onclick="closeDrive()">Done</button></header>
     <div class="dgrid">
       <div>
-        <h4>Profile</h4>
-        <div class="prof">
-          <select class="sel" id="profSel" onchange="pickProfile(this.value)"></select>
-          <button class="iconbtn" id="profDel" title="Delete this profile" onclick="deleteProfile()"><svg class="i"><use href="#i-trash"/></svg></button>
-        </div>
-        <div class="prof" style="margin-top:6px">
-          <button class="btn sm" id="profSave" onclick="saveProfile()">Save</button>
-          <button class="btn sm ghost" onclick="saveProfileAs()">Save as…</button>
-          <span class="chip warn" id="profDirty" hidden>changed</span>
-        </div>
         <h4>Drive with</h4>
         <div class="pads" id="padPick">
           <button class="pick on" data-p="touch">Touch</button>
           <button class="pick" data-p="pad">Retroid Pocket G2</button>
           <button class="iconbtn" title="Look for controllers again"><svg class="i"><use href="#i-refresh"/></svg></button>
+          <button class="iconbtn" title="Controller settings" onclick="openPad()"><svg class="i"><use href="#i-pad"/></svg></button>
         </div>
-        <h4>Gamepad</h4>
-        <button class="btn sm" onclick="openPad()"><svg class="i"><use href="#i-pad"/></svg>Settings</button>
+        <h4>Scheme</h4>
+        <div class="seg wide" id="schemeSeg"><button data-s="stick">Stick</button><button data-s="split">Move+Turn</button><button data-s="tank">Tank</button></div>
+        <h4>Touch and controllers</h4>
+        <div class="feelrows" id="sharedRows"></div>
+        <p class="muted small" style="margin:8px 0 0">Top speed and turn rate: <a href="#tune" onclick="closeDrive()">Tune</a>.</p>
       </div>
       <div>
-        <h4>Scheme</h4>
-        <div class="seg" id="schemeSeg" style="display:flex"><button data-s="stick">Stick</button><button data-s="split">Move+Turn</button><button data-s="tank">Tank</button></div>
+        <h4>Touch profile</h4>
+        <div class="prof" id="touchProf"></div>
+        <h4 id="touchHead">Touch curve</h4>
         <div class="feel" id="feel">
           <svg viewBox="0 0 100 100"></svg>
-          <div class="feelrows"></div>
+          <div class="feelrows" id="touchRows"></div>
         </div>
         <div class="key" id="feelKey"></div>
-        <p class="muted small" style="margin:8px 0 0">Top speed and turn rate: <a href="#tune" onclick="closeDrive()">Tune</a>.</p>
       </div>
     </div>
   </div>
@@ -1476,12 +1486,19 @@
           <button class="btn sm" id="pRumble" onclick="rumble()">Rumble</button>
         </div>
         <div class="bvals" id="pBtns"></div>
-        <h4>Deadzones</h4>
-        <div class="raw" id="pAxes"></div>
       </div>
       <div class="acts">
+        <div class="seg wide" id="pTabs"><button data-t="keys" class="on">Buttons</button><button data-t="feel">Axes</button></div>
         <p class="lhint" id="pHint" hidden></p>
         <div id="pActs"></div>
+        <div id="pFeel" hidden>
+          <h4>Curves</h4>
+          <div class="prof" id="pProf"></div>
+          <div class="seg wide" id="pParts"></div>
+          <div class="cedit"><div><svg id="pCurve" viewBox="0 0 100 100" aria-label="Curve"></svg>
+              <div class="ckey"><span><i></i>In</span><b id="pIn"></b></div><div class="ckey"><span><i class="out"></i>Out</span><b id="pOut"></b></div></div>
+            <div id="pSliders"></div></div>
+        </div>
         <div class="pfoot">
           <p class="fine">The sticks don't drive while this is open. Pause still works, and always keeps one button.</p>
           <button class="btn sm" onclick="resetMap()">Reset</button>
@@ -1555,64 +1572,68 @@
   document.body.dataset.layout = driveBox.dataset.layout;
   layoutSeg.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setLayout(b.dataset.l)));
   function swapSide() { const l = driveBox.classList.toggle("left"); document.body.classList.toggle("dockleft", l); }
-  function setDock(on) { document.body.classList.toggle("docked", on); pinBtn.classList.toggle("on", on); localStorage.setItem("mock.dock", on ? "1" : "0"); }
+  function setDock(on) { document.body.classList.toggle("docked", on); document.querySelectorAll(".pinbtn, .barpin").forEach((b) => b.classList.toggle("on", on)); localStorage.setItem("mock.dock", on ? "1" : "0"); }
+  const toggleDock = () => setDock(!document.body.classList.contains("docked"));
   setDock(new URLSearchParams(location.search).has("dock") || localStorage.getItem("mock.dock") === "1");
   function togglePad() { const on = driveBox.classList.toggle("pad"); padPick.querySelectorAll(".pick").forEach((x) => x.classList.toggle("on", (x.dataset.p === "pad") === on)); }
   // Drive settings dialog. Curve: deadzone d, then |out| = u^(1 + 2·expo) with
   // u = (|in| − d) / (1 − d): expo 50 % is the old SBR's square.
   function shape(v, dz, ex) { const a = Math.abs(v); if (a <= dz) return 0; return Math.sign(v) * ((a - dz) / (1 - dz)) ** (1 + 2 * ex); }
-  // What each scheme can set. Turn rate: a share of the robot's (Tune).
-  const SCHEME = {
-    stick: { note: "One stick: up/down moves, left/right turns. Turn rate takes the edge off turning while you also drive.",
-      rows: [["dz", "Touch deadzone", 0, 30], ["em", "Move expo", 0, 100], ["et", "Turn expo", 0, 100], ["tr", "Turn rate", 20, 100]] },
-    split: { note: "Two sliders: left moves, right turns. They spring back to the middle when you let go.",
-      rows: [["dz", "Touch deadzone", 0, 30], ["em", "Move expo", 0, 100], ["et", "Turn expo", 0, 100], ["tr", "Turn rate", 20, 100]] },
-    tank: { note: "One slider per wheel. Straight assist: sliders this close together drive dead straight.",
-      rows: [["dz", "Touch deadzone", 0, 30], ["em", "Expo", 0, 100], ["sa", "Straight assist", 0, 20]] },
-  };
-  const DEFAULTS = { stick: { dz: 0, em: 0, et: 0, tr: 100 }, split: { dz: 4, em: 0, et: 0, tr: 100 }, tank: { dz: 4, em: 0, sa: 6 } };
+  // Shared: one value per scheme, for touch and every controller. Touch has its own curves and
+  // profiles; each controller has its own too (the Controller dialog).
+  const SHARED = { stick: [["tr", "Turn rate", 20, 100]], split: [["tr", "Turn rate", 20, 100]], tank: [["sa", "Straight assist", 0, 20]] };
+  const TOUCH = { stick: [["dz", "Deadzone", 0, 30], ["em", "Move expo", 0, 100], ["et", "Turn expo", 0, 100]],
+    split: [["dz", "Deadzone", 0, 30], ["em", "Move expo", 0, 100], ["et", "Turn expo", 0, 100]], tank: [["dz", "Deadzone", 0, 30], ["em", "Expo", 0, 100]] };
+  const DEFAULTS = { stick: { dz: 0, em: 0, et: 0 }, split: { dz: 4, em: 0, et: 0 }, tank: { dz: 4, em: 0 } };
   const clone = (o) => JSON.parse(JSON.stringify(o));
-  let profiles = JSON.parse(localStorage.getItem("mock.profiles") || "null") ||
-    { Default: clone(DEFAULTS), Gentle: { stick: { dz: 6, em: 50, et: 50, tr: 70 }, split: { dz: 6, em: 50, et: 40, tr: 70 }, tank: { dz: 6, em: 40, sa: 10 } } };
-  let profName = localStorage.getItem("mock.profile") || "Default";
-  let feel = clone(profiles[profName] || DEFAULTS);
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } };
+  let shared = load("mock.shared", { stick: { tr: 100 }, split: { tr: 100 }, tank: { sa: 6 } });
+  // A set of named profiles, kept under a key; "Default" can't be changed.
+  function profileSet(key, defaults, extra = {}) {
+    const p = load(key, null) || { name: "Default", all: { Default: clone(defaults), ...clone(extra) } };
+    return Object.assign(p, { key, defaults, value: clone(p.value || p.all[p.name] || defaults) });
+  }
+  const keepSet = (p) => localStorage.setItem(p.key, JSON.stringify({ name: p.name, all: p.all, value: p.value }));
+  const dirtySet = (p) => JSON.stringify(p.value) !== JSON.stringify(p.all[p.name]);
+  // The profile's row: pick, delete, save. get(): the set now; draw(): after a change.
+  function profileRow(el, get, draw) {
+    el.innerHTML = `<select class="sel"></select><button class="btn sm psv">Save</button><button class="btn sm ghost psv">Save as…</button><button class="iconbtn" title="Delete this profile"><svg class="i"><use href="#i-trash"/></svg></button>`;
+    const sel = el.querySelector("select"), del = el.querySelector(".iconbtn"), [save, as] = el.querySelectorAll(".psv");
+    const pick = (n) => { const p = get(); p.name = n; p.value = clone(p.all[n]); keepSet(p); draw(); };
+    const saveAs = () => { const p = get(), n = (prompt("Name for this profile", p.name === "Default" ? "My profile" : p.name + " 2") || "").trim();
+      if (!n) return; if (n === "Default") return alert("Default can't be changed: pick another name");
+      p.all[n] = clone(p.value); pick(n); };
+    sel.onchange = () => pick(sel.value);
+    save.onclick = () => { const p = get(); if (p.name === "Default") return saveAs(); p.all[p.name] = clone(p.value); keepSet(p); draw(); };
+    as.onclick = saveAs;
+    del.onclick = () => { const p = get(); if (p.name === "Default" || !confirm(`Delete the profile "${p.name}"?`)) return; delete p.all[p.name]; pick("Default"); };
+    return () => { const p = get(), d = dirtySet(p);
+      sel.innerHTML = Object.keys(p.all).map((n) => `<option value="${n}"${n === p.name ? " selected" : ""}>${n}${d && n === p.name ? " (edited)" : ""}</option>`).join("");
+      save.disabled = !d || p.name === "Default"; del.disabled = p.name === "Default"; };
+  }
+  const touch = profileSet("mock.touch", DEFAULTS, { Gentle: { stick: { dz: 6, em: 50, et: 50 }, split: { dz: 6, em: 50, et: 40 }, tank: { dz: 6, em: 40 } } });
   let scheme = "stick";
-  const keepProfiles = () => { localStorage.setItem("mock.profiles", JSON.stringify(profiles)); localStorage.setItem("mock.profile", profName); };
-  function drawFeel() {
-    const f = feel[scheme], g = (k) => (f[k] ?? 0) / 100;
-    schemeSeg.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.s === scheme));
-    const rows = document.querySelector(".feelrows");
-    rows.innerHTML = SCHEME[scheme].rows.map(([k, label, lo, hi]) =>
-      `<label class="dsl"><span>${label}</span><input type="range" min="${lo}" max="${hi}" value="${f[k]}" data-k="${k}"><b>${f[k]}%</b></label>`).join("");
-    rows.querySelectorAll("input").forEach((i) => (i.oninput = () => { f[i.dataset.k] = +i.value; drawFeel(); }));
-    const path = (ex, scale = 1) => { let d = ""; for (let i = 0; i <= 60; i++) { const x = -1 + i / 30, y = shape(x, g("dz"), ex) * scale;
+  const sliders = (el, rows, o, done) => {
+    el.innerHTML = rows.map(([k, label, lo, hi]) => `<label class="dsl"><span>${label}</span><input type="range" min="${lo}" max="${hi}" value="${o[k]}" data-k="${k}"><b>${o[k]}%</b></label>`).join("");
+    el.querySelectorAll("input").forEach((i) => (i.oninput = () => { o[i.dataset.k] = +i.value; i.nextElementSibling.textContent = i.value + "%"; done(); }));
+  };
+  const drawTouchProf = profileRow(touchProf, () => touch, () => drawFeel());
+  function drawCurve() {
+    const f = touch.value[scheme], g = (k) => (f[k] ?? 0) / 100;
+    const path = (ex) => { let d = ""; for (let i = 0; i <= 60; i++) { const x = -1 + i / 30, y = shape(x, g("dz"), ex);
       d += (i ? "L" : "M") + (50 + x * 44).toFixed(1) + " " + (50 - y * 44).toFixed(1); } return d; };
-    const turn = scheme === "tank" ? "" : `<path class="tn" d="${path(g("et"), g("tr"))}"/>`;
-    document.querySelector("#feel svg").innerHTML = `<path class="ax" d="M6 50H94M50 6V94"/>${turn}<path class="mv" d="${path(g("em"))}"/>`;
-    feelKey.innerHTML = scheme === "tank" ? `<span><i></i>each wheel</span><span>slider → what is sent</span>`
-      : `<span><i></i>move</span><span><i class="t"></i>turn</span><span>${scheme === "stick" ? "stick" : "slider"} → what is sent</span>`;
-    profSel.innerHTML = Object.keys(profiles).map((n) => `<option${n === profName ? " selected" : ""}>${n}</option>`).join("");
-    const dirty = JSON.stringify(feel) !== JSON.stringify(profiles[profName]);
-    profDirty.hidden = !dirty;
-    profSave.disabled = !dirty;
-    profDel.disabled = profName === "Default";
+    document.querySelector("#feel svg").innerHTML = `<path class="ax" d="M6 50H94M50 6V94"/>${scheme === "tank" ? "" : `<path class="tn" d="${path(g("et"))}"/>`}<path class="mv" d="${path(g("em"))}"/>`;
+    feelKey.innerHTML = scheme === "tank" ? `<span><i></i>Each wheel</span>` : `<span><i></i>Move</span><span><i class="t"></i>Turn</span>`;
+    drawTouchProf();
+  }
+  function drawFeel() {
+    schemeSeg.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.s === scheme));
+    touchHead.textContent = "Touch curve: " + { stick: "Stick", split: "Move+Turn", tank: "Tank" }[scheme];
+    sliders(sharedRows, SHARED[scheme], shared[scheme], () => localStorage.setItem("mock.shared", JSON.stringify(shared)));
+    sliders(touchRows, TOUCH[scheme], touch.value[scheme], () => { keepSet(touch); drawCurve(); });
+    drawCurve();
   }
   schemeSeg.querySelectorAll("button").forEach((b) => (b.onclick = () => { scheme = b.dataset.s; drawFeel(); }));
-  function pickProfile(n) { profName = n; feel = clone(profiles[n]); keepProfiles(); drawFeel(); }
-  function saveProfile() {
-    if (profName === "Default") return saveProfileAs();
-    profiles[profName] = clone(feel); keepProfiles(); drawFeel();
-  }
-  function saveProfileAs() {
-    const n = (prompt("Name for this profile", profName === "Default" ? "My profile" : profName + " 2") || "").trim();
-    if (!n) return;
-    if (n === "Default") return alert("Default can't be changed: pick another name");
-    profiles[n] = clone(feel); profName = n; keepProfiles(); drawFeel();
-  }
-  function deleteProfile() {
-    if (profName === "Default" || !confirm(`Delete the profile "${profName}"?`)) return;
-    delete profiles[profName]; pickProfile("Default");
-  }
   padPick.querySelectorAll(".pick").forEach((b) => (b.onclick = () => {
     padPick.querySelectorAll(".pick").forEach((x) => x.classList.toggle("on", x === b));
     driveBox.classList.toggle("pad", b.dataset.p === "pad");
@@ -2483,7 +2504,7 @@
   // Bindings
   const PADKEY = "mock.padmap";
   function defMap() {
-    const m = { press: {}, axis: { stick: {}, split: {}, tank: {} }, dz: [8, 8, 8, 8] };   // dz: percent, per stick axis
+    const m = { press: {}, axis: { stick: {}, split: {}, tank: {} }, }; 
     for (const A of ACTIONS) {
       if (A.kind === "axis") for (const [sc, d] of Object.entries(A.def)) m.axis[sc][A.id] = { ...d };
       else m.press[A.id] = A.def.map((d) => ({ ...d }));
@@ -2495,7 +2516,6 @@
     try {
       const m = JSON.parse(localStorage.getItem(PADKEY));
       if (!m?.press) return d;
-      m.dz ??= d.dz;
       for (const id in d.press) m.press[id] ??= d.press[id];
       for (const sc in d.axis) { m.axis[sc] ??= {}; for (const id in d.axis[sc]) if (!(id in m.axis[sc])) m.axis[sc][id] = d.axis[sc][id]; }
       return m;
@@ -2508,7 +2528,7 @@
   const padMan = new Set();
   function readPad() {
     const gp = [...(navigator.getGamepads?.() || [])].find((x) => x && x.connected);
-    if (gp) return { id: gp.id, live: true, gp, b: gp.buttons.map((x) => x.value || (x.pressed ? 1 : 0)), a: [...gp.axes] };
+    if (gp) return { id: gp.id, live: true, gp, b: gp.buttons.map((x, i) => (i < 4 && /retroid/i.test(gp.id) ? gp.buttons[i ^ 1] : x)).map((x) => x.value || (x.pressed ? 1 : 0)), a: [...gp.axes] };
     const key = padType === "auto" ? DEMO_PAD : padType, n = PT(key).count, t = performance.now() / 1000, b = Array(n).fill(0), a = [0, 0, 0, 0];
     if (padDemo && !listen) {
       a[0] = Math.sin(t * 1.4) * .85; a[1] = -Math.cos(t * 1.4) * .85; a[2] = Math.sin(t * .8) * .6; a[3] = Math.sin(t * 1.1 + 1) * .5;
@@ -2520,9 +2540,37 @@
   }
   const DEMO_PAD = "retroidG2";   // mockup only: what the pretend controller looks like
   const typeOf = (st) => padType !== "auto" ? padType : st.live ? lookFor(st.id) : DEMO_PAD;
+  // How each stick axis (0-3) and trigger (6, 7: inputs 4 and 5) feels: its own deadzone and
+  // expo, in this controller's own profiles.
+  const FEEL0 = [8, 8, 8, 8, 5, 5].map((dz) => ({ dz, ex: 0 })), feels = {};
+  const padFeel = (ty = lastType || cardType || DEMO_PAD) => (feels[ty] ??= profileSet("mock.padfeel." + ty, FEEL0, { Gentle: FEEL0.map((f) => ({ ...f, ex: 50 })) }));
+  const felt = (i, v) => shape(v, padFeel().value[i].dz / 100, padFeel().value[i].ex / 100);
+  const feltB = (b, st) => (b === 6 || b === 7 ? felt(b - 2, st.b[b] || 0) : st.b[b] || 0);
+  // The page's own picture of a curve: a stick both ways in one, a trigger as a line
+  let CV = null;
+  const cvReady = import("/src/lib/curve.ts").then((m) => (CV = m));
+  let pTab = "keys", part = 0, drag = null;
+  const idx = () => (part < 2 ? [2 * part, 2 * part + 1] : [part + 2]);
+  const partRaw = (st) => (part < 2 ? [st.a[2 * part] || 0, -(st.a[2 * part + 1] || 0)] : [st.b[part + 4] || 0]);
+  const drawPadProf = profileRow(pProf, () => padFeel(), () => drawPadFeel());
+  function drawPadFeel() {
+    const T = PT(lastType || DEMO_PAD), F = padFeel().value, ways = part < 2 ? [" ↔", " ↕"] : [""];
+    pParts.innerHTML = ["Left stick", "Right stick", bname(T, 6), bname(T, 7)].map((n, i) => `<button class="${i === part ? "on" : ""}" onclick="part = ${i}; drawPadFeel()">${n}</button>`).join("");
+    const o = {}; idx().forEach((i, k) => { o["dz" + k] = F[i].dz; o["ex" + k] = F[i].ex; });
+    sliders(pSliders, [...ways.map((w, k) => ["dz" + k, "Deadzone" + w, 0, 30]), ...ways.map((w, k) => ["ex" + k, "Expo" + w, 0, 100])], o, () => {
+      idx().forEach((i, k) => (F[i] = { dz: o["dz" + k], ex: o["ex" + k] })); keepSet(padFeel()); drawPadCurve(); });
+    drawPadCurve();
+  }
+  function drawPadCurve() { pCurve.innerHTML = CV.curveSvg(idx().map((i) => padFeel().value[i])); drawPadProf(); }
+  pCurve.onpointerdown = (e) => { pCurve.setPointerCapture(e.pointerId); drag = CV.curveDrag(pCurve, clone(idx().map((i) => padFeel().value[i])), e); };
+  pCurve.onpointermove = (e) => { if (!drag) return; const c = drag(e); idx().forEach((i, k) => (padFeel().value[i] = c[k])); keepSet(padFeel()); drawPadFeel(); };
+  pCurve.onpointerup = pCurve.onpointercancel = () => (drag = null);
+  function pickPadTab(t) { pTab = t; pTabs.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
+    if (listen) stopListen(); else renderActs(); pFeel.hidden = t === "keys"; if (t === "feel") drawPadFeel(); }
+  pTabs.querySelectorAll("button").forEach((b) => (b.onclick = () => pickPadTab(b.dataset.t)));
   function axisVal(d, st) {
     if (!d) return 0;
-    const v = d.a != null ? shape(st.a[d.a] || 0, pmap.dz[d.a] / 100, 0) * (d.a % 2 ? -1 : 1) : (st.b[d.p] || 0) - (st.b[d.n] || 0);
+    const v = d.a != null ? felt(d.a, st.a[d.a] || 0) * (d.a % 2 ? -1 : 1) : feltB(d.p, st) - feltB(d.n, st);
     return d.inv ? -v : v;
   }
 
@@ -2530,13 +2578,13 @@
     pView.innerHTML = padSvg(T.L);
     // A real pad's own count; the pretend one has what's drawn.
     pBtns.innerHTML = Array.from({ length: lastSt?.live ? lastSt.b.length : T.count }, (_, i) => `<span data-i="${i}" title="${bname(T, i)}">${i}</span>`).join("");
-    pAxes.innerHTML = [0, 1, 2, 3].map((i) => `<label class="ax"><span>${AXN[i]}</span><span class="bar2"><u></u><i></i></span><em>0.00</em><input type="range" min="0" max="30" oninput="pmap.dz[${i}] = +this.value; saveMap()"><b></b></label>`).join("");
+    drawPadFeel();
   }
   function renderActs() {
     const T = PT(lastType || DEMO_PAD);
     let h = "", grp = "";
     for (const A of ACTIONS) {
-      if (A.kind === "axis" && !(padSch in A.def)) continue;
+      if (A.kind === "axis" ? pTab === "keys" || !(padSch in A.def) : pTab !== "keys") continue;
       if (A.group !== grp) {
         grp = A.group; h += `<h4>${grp}</h4>`;
         if (grp === "Drive") h += `<div class="seg">${SCHEMES.map(([k, t]) => `<button class="${k === padSch ? "on" : ""}" onclick="pickPadScheme('${k}')">${t}</button>`).join("")}</div>`;
@@ -2610,7 +2658,9 @@
   function unbind(id, k) { pmap.press[id].splice(k, 1); saveMap(); renderActs(); }
   function toggleInv(id) { const d = pmap.axis[padSch][id]; if (d) { d.inv = !d.inv; saveMap(); renderActs(); } }
   function pickPadScheme(k) { padSch = k; if (listen && ACT[listen.act].kind === "axis") listen = null; renderActs(); }
-  function resetMap() { pmap = defMap(); saveMap(); listen = null; renderActs(); say("Back to the defaults."); padSummary(); }
+  function resetMap() {
+    const d = defMap();
+    if (pTab === "feel") { pmap.axis = d.axis; padFeel().name = "Default"; padFeel().value = clone(FEEL0); keepSet(padFeel()); drawPadFeel(); } else pmap.press = d.press; saveMap(); listen = null; renderActs(); say(`The ${pTab === "feel" ? "axes" : "buttons"} are back to the defaults.`); padSummary(); }
   function setPadType(v) { padType = v; }
   function rumble() {
     const act = lastSt?.gp?.vibrationActuator;
@@ -2732,9 +2782,10 @@
     pRumble.disabled = st.live && !st.gp.vibrationActuator;
     lightPad(pView, st);
     const bar = (el, v) => { el.style.left = Math.min(50, 50 + v * 50) + "%"; el.style.width = Math.abs(v) * 50 + "%"; };
-    pAxes.querySelectorAll(".ax").forEach((r, i) => { const v = st.a[i] || 0, dz = pmap.dz[i], u = r.querySelector("u"), n = r.querySelector("input");
-      bar(r.querySelector("i"), v); r.querySelector("i").classList.toggle("in", Math.abs(v) * 100 <= dz); r.querySelector("em").textContent = (v < 0 ? "−" : "+") + Math.abs(v).toFixed(2);
-      u.style.left = 50 - dz / 2 + "%"; u.style.width = dz + "%"; if (+n.value !== dz) n.value = dz; r.querySelector("b").textContent = dz + "%"; });
+    if (pTab === "feel") {
+      const raw = partRaw(st), c = idx().map((i) => padFeel().value[i]), num = (v) => (part < 2 ? (v < 0 ? "−" : "+") : "") + Math.abs(v).toFixed(2);
+      CV.curveDots(pCurve, c, raw); pIn.textContent = raw.map(num).join(" "); pOut.textContent = raw.map((v, k) => num(CV.shaped(v, c[k]))).join(" ");
+    }
     pBtns.querySelectorAll("span").forEach((c) => { const v = st.b[+c.dataset.i] || 0; c.style.setProperty("--v", v); c.classList.toggle("on", v > .5); });
     pActs.querySelectorAll(".act").forEach((r) => {
       const A = ACT[r.dataset.a];
@@ -2777,14 +2828,14 @@
     }).join("") + `<option value="generic">Other</option>`;
   });
   async function openPad() {
-    await padsReady;
+    await padsReady; await cvReady;
     padSch = driveBox.dataset.layout || "stick"; lastType = ""; listen = null; say("");
     padDlg.hidden = false; cancelAnimationFrame(padRAF); padTick();
   }
   function closePad() { padDlg.hidden = true; cancelAnimationFrame(padRAF); listen = null; padMan.clear(); padSummary(); }
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !padDlg.hidden) { e.stopImmediatePropagation(); listen ? stopListen() : closePad(); } }, true);
   cardTick();
-  if (new URLSearchParams(location.search).has("pad")) openPad();
+  if (new URLSearchParams(location.search).has("pad")) openPad().then(() => new URLSearchParams(location.search).get("pad") === "curves" && pickPadTab("feel"));
   // Mockup only: ?gamepad starts with the gamepad driving, ?gamepad=ds4 as another controller
   const asPad = new URLSearchParams(location.search).get("gamepad");
   if (asPad !== null) { togglePad(); padsReady.then(() => { if (asPad in PADS.looks) padType = asPad; }); }

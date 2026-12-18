@@ -96,16 +96,22 @@
   </div>
 {/snippet}
 
-<div class="drive" class:pad={drive.padActive} class:left={drive.side === "left"} class:one={oneStick}>
+<div class="drive" class:pad={drive.padActive} class:left={drive.side === "left"}>
   <div class="stage">
     {#if drive.padActive}
       <PadCard />
     {:else if oneStick}
-      <div class="stick" class:off={!robot.connected} bind:this={pad} role="slider" tabindex="-1"
-           aria-label="Joystick" aria-valuenow={drive.y}
-           onpointerdown={stickDown} onpointermove={stickMove} onpointerup={stickRelease}
-           onpointercancel={stickRelease} onlostpointercapture={stickRelease}>
-        <div class="nub" style:left="{50 + clamp1(drive.x) * 50}%" style:top="{50 - clamp1(drive.y) * 50}%"></div>
+      <div class="stickbox">
+        <div class="stick" class:off={!robot.connected} bind:this={pad} role="slider" tabindex="-1"
+             aria-label="Joystick" aria-valuenow={drive.y}
+             onpointerdown={stickDown} onpointermove={stickMove} onpointerup={stickRelease}
+             onpointercancel={stickRelease} onlostpointercapture={stickRelease}>
+          <div class="nub" style:left="{50 + clamp1(drive.x) * 50}%" style:top="{50 - clamp1(drive.y) * 50}%"></div>
+        </div>
+        <button type="button" class="iconbtn sidebtn" title="Stick to the other end" aria-label="Stick to the other end"
+                onclick={() => setSide(drive.side === "left" ? "right" : "left")}><Icon name="swap" /></button>
+        <button type="button" class="iconbtn pinbtn" class:on={drive.docked} title="Keep the controls on every tab"
+                aria-label="Keep the controls on every tab" aria-pressed={drive.docked} onclick={() => setDock(!drive.docked)}><Icon name="pin" /></button>
       </div>
     {:else if drive.layout === "split"}
       {@render track("move", false, "Move", "ls")}{@render track("turn", true, "Turn", "rs")}
@@ -126,10 +132,6 @@
     <div class="controls">
       <Seg label="Layout" options={LAYOUT_OPTS} value={segValue} onchange={pickLayout} />
       <span class="spacer"></span>
-      <button type="button" class="iconbtn sidebtn" title="Stick to the other end" aria-label="Stick to the other end"
-              onclick={() => setSide(drive.side === "left" ? "right" : "left")}><Icon name="swap" /></button>
-      <button type="button" class="iconbtn pinbtn" class:on={drive.docked} title="Keep the controls on every tab"
-              aria-label="Keep the controls on every tab" aria-pressed={drive.docked} onclick={() => setDock(!drive.docked)}><Icon name="pin" /></button>
       <button type="button" class="iconbtn" title="Drive settings" aria-label="Drive settings"
               onclick={() => (settingsOpen = true)}><Icon name="gear" /></button>
     </div>
@@ -165,12 +167,15 @@
   .below { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
   .stage { display: flex; justify-content: center; gap: 28px; align-items: center; padding: 8px 0; min-width: 0; }
   .controls { display: flex; gap: 8px; align-items: center; }
-  .sidebtn, .pinbtn { display: none; }
+  /* The stick, with its swap and pin buttons in its corners, as on the other tabs (Dock) */
+  .stickbox { position: relative; width: min(100%, 440px); }
+  .sidebtn, .pinbtn { display: none; position: absolute; bottom: 0; }
+  .sidebtn { left: 0; } .pinbtn { right: 0; }
   .grow { flex: 1; }
   .note { margin: 8px 0 0; }
 
   .stick {
-    position: relative; width: min(100%, 440px); aspect-ratio: 1; border-radius: 50%; touch-action: none;
+    position: relative; width: 100%; aspect-ratio: 1; border-radius: 50%; touch-action: none;
     background: radial-gradient(circle, var(--pad-1) 0 55%, var(--pad-2) 56%); border: 1px solid var(--line-2);
   }
   .stick::before, .stick::after { content: ""; position: absolute; background: var(--line); }
@@ -197,6 +202,16 @@
     .drive { grid-template-columns: 1fr; max-width: 640px; }
   }
 
+  /* A gamepad: no touch controls to keep a size, so the cards fill the page */
+  .drive.pad { max-width: none; }
+  @media (min-width: 1001px) and (min-height: 601px) {
+    /* Two equal halves, level at the bottom */
+    .drive.pad { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; }
+    .drive.pad .stage { padding: 0; align-items: stretch; }
+    .drive.pad :global(.rob) { flex: 1 1 clamp(150px, 100dvh - 470px, 270px); height: auto; }
+    .drive.pad :global(.gp) { margin-bottom: 0; }
+  }
+
   /* Phone upright: stats, stick, controls and Pause on one screen */
   @media (orientation: portrait) and (max-width: 700px) {
     .drive { display: flex; flex-direction: column; align-items: stretch; gap: 10px; height: calc(100dvh - var(--bar) - var(--nav) - 26px); }  /* main: 10 px above, 16 below */
@@ -204,7 +219,7 @@
     .stats, .drive :global(.rob) { order: 1; }
     .drive :global(.rob) { flex: 1 1 130px; height: auto; min-height: 130px; max-height: 300px; }
     .stage { order: 2; flex: 0 1 auto; min-height: 0; padding: 0; margin: auto 0; }
-    .stick { width: min(100%, 44dvh, calc(100dvh - var(--bar) - var(--nav) - 370px)); }  /* leaves the robot card its 130 px */
+    .stickbox { width: min(100%, 44dvh, calc(100dvh - var(--bar) - var(--nav) - 370px)); }  /* leaves the robot card its 130 px */
     .slider { height: min(40dvh, 300px); }
     .slider.across { width: 44vw; }
     .controls { order: 3; }
@@ -219,8 +234,8 @@
       height: calc(100dvh - var(--bar) - 20px); align-items: center;
     }
     .stage { display: contents; }
-    .stick { grid-area: r; width: var(--stickw); margin-right: 14px; }
-    .left .stick { grid-area: l; margin: 0 0 0 14px; }
+    .stickbox { grid-area: r; width: var(--stickw); margin-right: 14px; }
+    .left .stickbox { grid-area: l; margin: 0 0 0 14px; }
     .ls { grid-area: l; margin-left: var(--slm); }  /* clear of Android's back swipe */
     .rs { grid-area: r; margin-right: var(--slm); }
     .slider { height: var(--slh); max-height: 400px; }
@@ -228,7 +243,7 @@
     .side { grid-area: mid; gap: 8px; height: 100%; min-height: 0; }
     .drive :global(.rob) { flex: 1 1 0; height: auto; }
     .drive :global(.gp) { display: none; }
-    .one:not(.pad) .sidebtn, .drive:not(.pad) .pinbtn { display: inline-grid; }
+    .sidebtn, .pinbtn { display: inline-grid; }
     .pausebig .btn.big { height: 48px; }
     .drive.pad { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "mid r"; }
     .drive.pad :global(.padcard) { grid-area: r; }

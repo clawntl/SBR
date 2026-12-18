@@ -5,14 +5,15 @@
 // input is re-sent every 100 ms; letting go, leaving the page or losing the
 // connection stops it.
 //
-// Each scheme (layout) has its own feel: a deadzone for touch, then an expo
-// curve on move and on turn, and a share of the robot's turn rate (tank:
-// straight assist instead). A gamepad never gets the touch deadzone: each of
-// its stick axes has its own (pad/binds.svelte.ts). Profiles keep a whole set
-// under a name. All kept on this phone or computer.
+// Touch has its own feel for each scheme (layout): a deadzone, then an expo
+// curve on move and on turn, with profiles that keep a whole set under a name.
+// A gamepad's sticks and triggers have their own, per controller
+// (pad/binds.svelte.ts). Shared by both: a share of the robot's turn rate, or
+// tank's straight assist. All kept on this phone or computer.
 import { isOpen, send, sendBinary } from "./robot.svelte";
 import { storageGet, storageSet } from "./storage";
-import { log } from "./log.svelte";
+import { shapeAxis } from "./curve";
+import { cleanProfiles, clone, DEFAULT_PROFILE, profilesOf, type ProfileSet } from "./profiles";
 
 export type Layout = "stick" | "split" | "tank";
 export type TrackName = "move" | "turn" | "left" | "right";
@@ -24,33 +25,32 @@ export const LAYOUT_HELP: Record<Layout, string> = {
   tank: "One slider per wheel: both up drives forwards, one up and one down spins on the spot. Gamepad: left and right stick up/down.",
 };
 
-/** Percent. dz: deadzone for touch (centre band); em, et: move and turn expo (50 = squared);
- *  tr: share of the robot's turn rate; sa: tank straight assist. */
-export interface SchemeFeel { dz: number; em: number; et: number; tr: number; sa: number }
-export interface Feel { stick: SchemeFeel; split: SchemeFeel; tank: SchemeFeel }
-const NEUTRAL: SchemeFeel = { dz: 0, em: 0, et: 0, tr: 100, sa: 0 };
-export const DEFAULT_FEEL: Feel = { stick: { ...NEUTRAL }, split: { ...NEUTRAL }, tank: { ...NEUTRAL } };
-export const DEFAULT_PROFILE = "Default";
+/** Touch, percent. dz: deadzone (centre band); em, et: move and turn expo (50 = squared). */
+export interface SchemeFeel { dz: number; em: number; et: number }
+export type Feel = Record<Layout, SchemeFeel>;
+/** Touch and gamepads, percent. tr: share of the robot's turn rate; sa: tank's straight assist. */
+export interface Shared { tr: number; sa: number }
+const NEUTRAL: SchemeFeel = { dz: 0, em: 0, et: 0 };
+const DEFAULT_FEEL: Feel = { stick: { ...NEUTRAL }, split: { ...NEUTRAL }, tank: { ...NEUTRAL } };
 
 const LAYOUT_KEY = "sbr.driveLayout";
 const SIDE_KEY = "sbr.stickSide";
 const DOCK_KEY = "sbr.dock";
-const FEEL_KEY = "sbr.driveFeel", PROFILE_KEY = "sbr.driveProfile", PROFILES_KEY = "sbr.driveProfiles";
+const FEEL_KEY = "sbr.driveFeel", PROFILE_KEY = "sbr.driveProfile", PROFILES_KEY = "sbr.driveProfiles", SHARED_KEY = "sbr.driveShared";
 const KEEPALIVE_MS = 100;
 
-const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const clampPct = (v: unknown, lo: number, hi: number, def: number) =>
   typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : def;
-/** A feel from storage or a file, checked, with anything missing at its default. */
-function cleanFeel(raw: unknown): Feel {
+/** Something for each scheme, from storage, checked, with anything missing at its default. */
+function perScheme<T>(raw: unknown, make: (s: Record<string, unknown>) => T): Record<Layout, T> {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const scheme = (k: Layout): SchemeFeel => {
-    const s = (r[k] && typeof r[k] === "object" ? r[k] : {}) as Record<string, unknown>;
-    return { dz: clampPct(s.dz, 0, 30, 0), em: clampPct(s.em, 0, 100, 0), et: clampPct(s.et, 0, 100, 0),
-             tr: clampPct(s.tr, 20, 100, 100), sa: clampPct(s.sa, 0, 20, 0) };
-  };
+  const scheme = (k: Layout) => make((r[k] && typeof r[k] === "object" ? r[k] : {}) as Record<string, unknown>);
   return { stick: scheme("stick"), split: scheme("split"), tank: scheme("tank") };
 }
+const cleanFeel = (raw: unknown): Feel =>
+  perScheme(raw, (s) => ({ dz: clampPct(s.dz, 0, 30, 0), em: clampPct(s.em, 0, 100, 0), et: clampPct(s.et, 0, 100, 0) }));
+const cleanShared = (raw: unknown): Record<Layout, Shared> =>
+  perScheme(raw, (s) => ({ tr: clampPct(s.tr, 20, 100, 100), sa: clampPct(s.sa, 0, 20, 0) }));
 function loadJson(key: string): unknown {
   try { return JSON.parse(storageGet(key) ?? "null"); } catch { return null; }
 }
@@ -58,62 +58,32 @@ function loadJson(key: string): unknown {
 const savedLayout = storageGet(LAYOUT_KEY);
 // The old page's gentle centre ("classic" layout) becomes the stick's own feel.
 const wasClassic = savedLayout === "classic" || storageGet("sbr.stickFeel") === "classic";
-const savedProfiles = loadJson(PROFILES_KEY);
-const profiles0: Record<string, Feel> = {};
-if (savedProfiles && typeof savedProfiles === "object") {
-  for (const [k, v] of Object.entries(savedProfiles)) if (k && k !== DEFAULT_PROFILE) profiles0[k] = cleanFeel(v);
-}
 const feel0 = loadJson(FEEL_KEY);
+const profiles0 = cleanProfiles(loadJson(PROFILES_KEY), cleanFeel);
 const name0 = storageGet(PROFILE_KEY);
 
-export const feel = $state({
-  /** In use now (may differ from its profile until saved). */
-  value: feel0 ? cleanFeel(feel0)
-    : wasClassic ? { ...clone(DEFAULT_FEEL), stick: { dz: 10, em: 50, et: 50, tr: 100, sa: 0 } } : clone(DEFAULT_FEEL),
-  name: name0 && (name0 === DEFAULT_PROFILE || name0 in profiles0) ? name0 : DEFAULT_PROFILE,
+export const touch = $state<ProfileSet<Feel>>({
+  value: feel0 ? cleanFeel(feel0) : wasClassic ? { ...clone(DEFAULT_FEEL), stick: { dz: 10, em: 50, et: 50 } } : clone(DEFAULT_FEEL),
+  name: name0 && name0 in profiles0 ? name0 : DEFAULT_PROFILE,
   profiles: profiles0,
 });
+// Up to 0.9.11 they were kept with the feel.
+export const shared = $state(cleanShared(loadJson(SHARED_KEY) ?? feel0));
 
-export const profileFeel = (name: string): Feel => (name === DEFAULT_PROFILE ? DEFAULT_FEEL : feel.profiles[name] ?? DEFAULT_FEEL);
-export const profileNames = (): string[] => [DEFAULT_PROFILE, ...Object.keys(feel.profiles).sort()];
-export const feelChanged = (): boolean => JSON.stringify(feel.value) !== JSON.stringify(profileFeel(feel.name));
-
-function keepFeel(): void {
-  storageSet(FEEL_KEY, JSON.stringify(feel.value));
-  storageSet(PROFILE_KEY, feel.name);
-  storageSet(PROFILES_KEY, JSON.stringify(feel.profiles));
+function keepTouch(): void {
+  storageSet(FEEL_KEY, JSON.stringify(touch.value));
+  storageSet(PROFILE_KEY, touch.name);
+  storageSet(PROFILES_KEY, JSON.stringify(touch.profiles));
+  storageSet(SHARED_KEY, JSON.stringify(shared));
 }
+export const touchProfiles = profilesOf(() => touch, DEFAULT_FEEL, keepTouch);
 export function setFeel(scheme: Layout, key: keyof SchemeFeel, v: number): void {
-  feel.value[scheme][key] = v;
-  keepFeel();
+  touch.value[scheme][key] = v;
+  keepTouch();
 }
-export function pickProfile(name: string): void {
-  feel.name = name === DEFAULT_PROFILE || name in feel.profiles ? name : DEFAULT_PROFILE;
-  feel.value = clone(profileFeel(feel.name));
-  keepFeel();
-}
-/** False if the name can't be used. */
-export function saveProfile(name = feel.name): boolean {
-  const n = name.trim().slice(0, 30);
-  if (!n || n === DEFAULT_PROFILE) return false;
-  feel.profiles[n] = clone(feel.value);
-  feel.name = n;
-  keepFeel();
-  log(`Drive profile saved: ${n}`);
-  return true;
-}
-export function deleteProfile(name: string): void {
-  if (name === DEFAULT_PROFILE) return;
-  delete feel.profiles[name];
-  if (feel.name === name) pickProfile(DEFAULT_PROFILE);
-  keepFeel();
-}
-
-/** Deadzone d (0..1), then |out| = u^(1 + 2·expo) with u = (|v| − d) / (1 − d). */
-export function shapeAxis(v: number, d: number, expo: number): number {
-  const a = Math.min(1, Math.abs(v));
-  if (a <= d) return 0;
-  return Math.sign(v) * ((a - d) / (1 - d)) ** (1 + 2 * expo);
+export function setShared(scheme: Layout, key: keyof Shared, v: number): void {
+  shared[scheme][key] = v;
+  keepTouch();
 }
 
 export const drive = $state({
@@ -167,20 +137,20 @@ function takeOver(): void {
   a?.takeover();
 }
 
-/** Turn and move to send, from what is held, through this scheme's feel. */
+/** Turn and move to send, from what is held. Touch goes through its feel; a
+ *  gamepad's sticks come with theirs done. */
 function output(): { x: number; y: number } {
   if (auto) return { x: auto.x, y: auto.y };
-  const f = feel.value[drive.layout];
-  const dz = drive.padActive && !touching() ? 0 : f.dz / 100;  // the touch deadzone is for touch only
-  const em = f.em / 100, et = f.et / 100, tr = f.tr / 100;
-  const t = drive.tracks;
+  const f = touch.value[drive.layout], own = drive.padActive && !touching();
+  const feel = (v: number, expo: number) => (own ? v : shapeAxis(v, f.dz / 100, expo / 100));
+  const t = drive.tracks, { tr, sa } = shared[drive.layout];
   if (drive.layout === "tank") {
-    let l = shapeAxis(t.left, dz, em), r = shapeAxis(t.right, dz, em);
-    if (Math.abs(l - r) < f.sa / 100) l = r = (l + r) / 2;  // straight assist
+    let l = feel(t.left, f.em), r = feel(t.right, f.em);
+    if (Math.abs(l - r) < sa / 100) l = r = (l + r) / 2;  // straight assist
     return tankMix(l, r);
   }
-  if (drive.layout === "split") return { x: shapeAxis(t.turn, dz, et) * tr, y: shapeAxis(t.move, dz, em) };
-  return { x: shapeAxis(drive.x, dz, et) * tr, y: shapeAxis(drive.y, dz, em) };
+  if (drive.layout === "split") return { x: feel(t.turn, f.et) * tr / 100, y: feel(t.move, f.em) };
+  return { x: feel(drive.x, f.et) * tr / 100, y: feel(drive.y, f.em) };
 }
 
 function sendDrive(): void {
@@ -290,7 +260,7 @@ export function setSide(side: Side): void {
   storageSet(SIDE_KEY, side);
 }
 
-// ---- A gamepad's sticks (pad/input.svelte.ts), past their own deadzones
+// ---- A gamepad's sticks and triggers (pad/input.svelte.ts), through their own deadzones and curves
 const TAKEOVER = 0.15;           // a stick moved this far takes over from a test
 
 /** What the gamepad's bindings give for this layout, each -1 to 1. */

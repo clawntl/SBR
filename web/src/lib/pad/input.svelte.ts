@@ -5,7 +5,7 @@ import { drive, padDrive, padRelease, releaseAll, touching, type TrackName } fro
 import { storageGet, storageSet } from "../storage";
 import { log } from "../log.svelte";
 import { AXIS_ACTIONS, BUTTON_ACTIONS } from "./actions";
-import { axisValue, binds, readPad, savedName, useController, type PadState } from "./binds.svelte";
+import { axisValue, binds, curveProfiles, readPad, savedName, useController, type PadState } from "./binds.svelte";
 import { HANDHELDS, ownControls } from "./handheld";
 
 const GAMEPAD_ID_KEY = "sbr.gamepadId";
@@ -115,7 +115,7 @@ function runButtons(s: PadState): void {
   for (const a of BUTTON_ACTIONS) {
     const off = !a.always && (padDialog.open || stopping);
     if (a.kind === "press") {
-      if (!off && pressed(a.id)) a.run();
+      if (!off && pressed(a.id)) a.run(curveProfiles);
       continue;
     }
     const v = off ? 0 : a.kind === "hold" ? Number(held(a.id)) : Math.max(0, ...binds.map.press[a.id].map((d) => s.b[d.b] ?? 0));

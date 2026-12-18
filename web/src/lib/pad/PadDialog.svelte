@@ -1,7 +1,8 @@
-<!-- Controller: what each button and stick does, each stick axis's deadzone,
-     and the controller drawn live. Opened from Drive (the Controller card and
-     the gamepad card) and from Drive settings. The list on the right comes from
-     actions.ts; nothing here knows the actions one by one. -->
+<!-- Controller: the controller drawn live, and what it does. Two tabs: Buttons,
+     and Axes (what the sticks drive, with the curve of each stick and trigger).
+     Opened from Drive (the Controller card and the gamepad card) and from
+     Drive settings. The lists come from actions.ts; nothing here knows the
+     actions one by one. -->
 <script lang="ts">
   import { untrack } from "svelte";
   import { drive, type Layout } from "../drive.svelte";
@@ -10,18 +11,22 @@
   import Seg from "../ui/Seg.svelte";
   import { ACTION, ACTIONS, type AxisBind } from "./actions";
   import {
-    AXES, DEADZONE_MAX, axisValue, binds, bindButton, bindPair, bindStick, NO_STATE, readPad, resetBinds, saveBinds, setDeadzone,
+    AXES, axisValue, binds, bindButton, bindPair, bindStick, NO_STATE, readPad, resetAxes, resetButtons, saveBinds,
     toggleInvert, unbindButton, type PadState, type Said,
   } from "./binds.svelte";
   import { graphicsChip, rememberHandheld } from "./handheld";
   import { activePad, closePadDialog, plainName } from "./input.svelte";
   import { AXIS_NAMES, drawings, loadDrawings, lookGroups } from "./looks.svelte";
   import { keepNames, shown } from "./shown.svelte";
+  import CurveEditor from "./CurveEditor.svelte";
   import PadView from "./PadView.svelte";
 
   const SCHEMES: { value: Layout; label: string }[] = [
     { value: "stick", label: "Stick" }, { value: "split", label: "Move+Turn" }, { value: "tank", label: "Tank" },
   ];
+  type Tab = "buttons" | "axes";
+  const TABS: { value: Tab; label: string }[] = [{ value: "buttons", label: "Buttons" }, { value: "axes", label: "Axes" }];
+  let tab = $state<Tab>("buttons");
   let scheme = $state<Layout>(untrack(() => drive.layout));
   void loadDrawings();
 
@@ -118,12 +123,15 @@
   });
 
   // ---- The list
-  const rows = $derived(ACTIONS.filter((a) => a.kind !== "axis" || scheme in a.def));
+  const rows = $derived(ACTIONS.filter((a) => (a.kind === "axis" ? tab === "axes" && scheme in a.def : tab === "buttons")));
   const firstOf = (i: number) => i === 0 || rows[i].group !== rows[i - 1].group;
   const clamp1 = (v: number) => Math.max(-1, Math.min(1, v));
   const left = (v: number) => `${Math.min(50, 50 + clamp1(v) * 50)}%`;
   const width = (v: number) => `${Math.abs(clamp1(v)) * 50}%`;
-  const num = (v: number) => (v < 0 ? "−" : "+") + Math.abs(v).toFixed(2);
+  function reset() {
+    if (tab === "axes") resetAxes(); else resetButtons();
+    done({ text: tab === "axes" ? "The axes are back to the defaults." : "The buttons are back to the defaults.", warn: false });
+  }
 </script>
 
 <!-- Escape stops waiting for a button first, then closes the dialog. -->
@@ -159,22 +167,10 @@
       <div class="bvals">
         {#each now.b as v, i (i)}<span class:on={now.on[i]} style:--v={v} title={buttonName(i)}>{i}</span>{/each}
       </div>
-      <h4>Deadzones</h4>
-      <div class="dzs">
-        {#each binds.map.dz as dz, i (i)}
-          {@const v = now.a[i] ?? 0}
-          <label class="dz"><span>{AXIS_NAMES[i]}</span>
-            <span class="bar"><u style:left="{50 - dz / 2}%" style:width="{dz}%"></u><i class:in={Math.abs(v) * 100 <= dz}
-              style:left={left(v)} style:width={width(v)}></i></span>
-            <em>{num(v)}</em>
-            <input type="range" min="0" max={DEADZONE_MAX} value={dz} aria-label="Deadzone, {AXIS_NAMES[i]}"
-                   oninput={(e) => setDeadzone(i, Number(e.currentTarget.value))} />
-            <b>{dz}%</b></label>
-        {/each}
-      </div>
     </div>
 
     <div class="acts">
+      <Seg class="schemes" label="Show" options={TABS} value={tab} onchange={(v) => { tab = v; listen = null; say(null); }} />
       {#if listen}
         <p class="lhint"><span>{hint}</span><span class="spacer"></span>
           <button type="button" class="btn sm ghost" onclick={() => (listen = null)}>Cancel</button></p>
@@ -224,9 +220,13 @@
           </div>
         {/if}
       {/each}
+      {#if tab === "axes"}
+        <h4>Curves</h4>
+        <CurveEditor {now} {names} />
+      {/if}
       <div class="pfoot">
         <p>The sticks don't drive while this is open. Pause still works, and always keeps one button.</p>
-        <button type="button" class="btn sm" onclick={() => { resetBinds(); done({ text: "Back to the defaults.", warn: false }); }}>Reset</button>
+        <button type="button" class="btn sm" onclick={reset}>Reset</button>
       </div>
     </div>
   </div>
@@ -247,20 +247,11 @@
     border: 1px solid var(--line); color: var(--muted); background: color-mix(in srgb, var(--accent) calc(var(--v, 0) * 100%), var(--surface-2)); }
   .bvals span.on { color: var(--bg); border-color: var(--accent); }
 
-  .dzs { display: grid; gap: 2px; }
-  .dz { display: grid; grid-template-columns: 86px minmax(0, 1fr) 38px minmax(0, 1.1fr) 32px; gap: 8px; align-items: center;
-    font-size: 12.5px; color: var(--muted); white-space: nowrap; }
-  .dz em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
-  .dz b { color: var(--text); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
-  .dz input { accent-color: var(--accent); width: 100%; height: 28px; margin: 0; }
-  .bar, .lv { position: relative; height: 8px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--line); }
-  .bar::after, .lv::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; border-left: 1px solid var(--line-2); }
-  .bar i, .lv i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--accent); }
-  .bar i.in { background: var(--muted); }
-  .bar u { position: absolute; top: -1px; bottom: -1px; background: color-mix(in srgb, var(--muted) 38%, transparent); }
-
-  .acts h4:first-child { margin-top: 4px; }
+  .lv { position: relative; height: 8px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--line); }
+  .lv::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; border-left: 1px solid var(--line-2); }
+  .lv i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--accent); }
   .acts :global(.schemes) { display: flex; margin-bottom: 4px; }
+  .acts :global(.parts) { margin-top: 8px; }
   .acts :global(.schemes button) { flex: 1; justify-content: center; }
   .act { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); min-height: 46px; }
   .act.first { border-top: 0; }

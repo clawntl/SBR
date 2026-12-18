@@ -8,7 +8,8 @@
 //   axis   -1 to 1, from a stick or from two buttons (such as the triggers).
 //          These are the drive schemes' inputs, bound per scheme; the id is
 //          the slider it moves (drive.svelte.ts).
-import { drive, setLayout, pickProfile, profileNames, feel, type Layout, type TrackName } from "../drive.svelte";
+import { drive, setLayout, type Layout, type TrackName } from "../drive.svelte";
+import type { Profiles } from "../profiles";
 import { send } from "../robot.svelte";
 import { log, toast } from "../log.svelte";
 import { record } from "../record.svelte";
@@ -26,7 +27,8 @@ interface ButtonBase extends Base {
   /** Acts while the Controller dialog is open too, and wins over the others. */
   always?: boolean;
 }
-export interface PressAction extends ButtonBase { kind: "press"; run: () => void }
+/** curves: this controller's profiles. */
+export interface PressAction extends ButtonBase { kind: "press"; run: (curves: Profiles) => void }
 export interface LevelAction extends ButtonBase { kind: "hold" | "value"; set: (v: number) => void }
 export interface AxisAction extends Base {
   kind: "axis";
@@ -59,11 +61,7 @@ export const ACTIONS: Action[] = [
       toast(`Scheme: ${name}`);
     } },
   { id: "profile", group: "Shortcuts", label: "Next profile", kind: "press", def: [],
-    run: () => {
-      const names = profileNames();
-      pickProfile(names[(names.indexOf(feel.name) + 1) % names.length]);
-      toast(`Profile: ${feel.name}`);
-    } },
+    run: (curves) => toast(`Profile: ${curves.next()}`) },
   { id: "record", group: "Shortcuts", label: "Record", kind: "press", def: [], run: () => toast(record()) },
 ];
 

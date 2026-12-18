@@ -94,10 +94,10 @@
   {#if t?.battKnown}
     <span class="chip batt {batteryClass(t)}" title={batterySource(t)}><Icon name={t.battType === 3 ? "plug" : "batt"} /><span class="bt">{#if t.battPct >= 0}<b>{t.battPct}%</b><span class="sep">·</span>{/if}<span class="volts">{t.batt.toFixed(1)} V</span></span></span>
   {/if}
-  {#if docked && drive.layout !== "stick"}
+  {#if drive.layout !== "stick" && !drive.padActive && (docked || tab === "drive")}
     <!-- The sliders' pin (the stick has its own, in its corner) -->
-    <button type="button" class="iconbtn on barpin" title="Put the controls away" aria-label="Put the controls away"
-            onclick={() => setDock(false)}><Icon name="pin" /></button>
+    <button type="button" class="iconbtn barpin" class:on={drive.docked} title="Keep the controls on every tab" aria-label="Keep the controls on every tab"
+            aria-pressed={drive.docked} onclick={() => setDock(!drive.docked)}><Icon name="pin" /></button>
   {/if}
   {#if canFull}
     <button type="button" class="iconbtn fullbtn" class:on={full} title="Full screen" aria-label="Full screen" onclick={toggleFull}><Icon name="full" /></button>

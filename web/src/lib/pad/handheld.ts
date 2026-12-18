@@ -32,6 +32,11 @@ function byChip(): string | null {
   return /Adreno.*\b(6\d\d|7[345]0|8\d\d)\b|Mali|PowerVR/i.test(chip) ? null : "retroidG2";
 }
 
+/** A Retroid in its Retro mode gives its buttons by letter: A, on the right, as
+ *  the browser's button 0, which is the bottom one. So A and B, and X and Y,
+ *  change places. In Xbox mode it gives them by place. */
+export const lettersSwapped = (id: string): boolean => /retroid/i.test(id);
+
 /** Picked by hand, for a controller on a handheld: that's what it is. */
 export function rememberHandheld(look: string): void {
   if (android && look in HANDHELDS) storageSet(KEY, look);

@@ -62,12 +62,12 @@
 <style>
   /* The drawing gives way when the card would be taller than the screen */
   .padcard { display: flex; flex-direction: column; gap: 12px;
-    background: var(--surface-2); border-radius: var(--r); padding: 16px; width: min(100%, 440px); }
+    background: var(--surface-2); border-radius: var(--r); padding: 16px; width: 100%; min-width: 0; }
   .padname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .chip { flex: none; }
   .padcard > * { flex: none; }
   .padcard > :global(.pv) { flex: 0 1 auto; margin: 0; min-height: 100px; display: flex; flex-direction: column; }
-  .padcard > :global(.pv svg) { flex: 0 1 auto; min-height: 0; max-height: 260px; }
+  .padcard > :global(.pv svg) { flex: 0 1 auto; min-height: 0; max-height: 250px; }
   .wait { min-height: 150px; display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center;
     background: var(--bg); border: 1px solid var(--line); border-radius: 12px; }
   .bars { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; }
@@ -84,6 +84,10 @@
   kbd:last-of-type { margin-right: 4px; }
   kbd svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (min-width: 1001px) and (min-height: 601px) {  /* half the page (Drive): the drawing takes what's left */
+    .padcard > :global(.pv) { flex: 1 1 auto; justify-content: center; }
+    .padcard > :global(.pv svg) { max-height: max(200px, calc(100dvh - 330px)); }
+  }
   @media (orientation: landscape) and (max-height: 600px) {
     .padcard { height: 100%; max-height: calc(100dvh - var(--bar) - 20px); justify-content: space-between; }  /* level with the other side */
   }

@@ -155,7 +155,7 @@ try {
   check("drive settings: opens on this scheme", await page.eval(`${DLG}.querySelector('[aria-checked="true"]').textContent === "Stick"`));
   await setRange("Move expo", 50);
   await sleep(100);
-  check("drive settings: shows 'changed'", await page.eval(`${DLG}.querySelector(".chip")?.textContent === "changed"`));
+  check("drive settings: shows 'edited'", await page.eval(`${DLG}.querySelector("select").selectedOptions[0].textContent === "Default (edited)"`));
   await press("Save as", DLG);
   await sleep(100);
   await type('[aria-label="Profile name"]', "Gentle");
@@ -309,6 +309,15 @@ try {
   check("landscape Move+Turn: sliders at both ends", bars.length === 2 && bars[0][0] < 100 && bars[1][1] > 915 - 100,
     JSON.stringify(bars.map((b) => b.map(Math.round))));
 
+  // ---- On its side: the stick's swap and pin in its corners, the sliders' pin in the top bar
+  await page.device("retroid");
+  await page.goto(`${base}/#drive`);
+  await sleep(600);
+  check("sideways: swap and pin in the stick's corners", await page.eval(`(() => { const r = (e) => document.querySelector(e).getBoundingClientRect(), k = r(".stick"), a = r(".sidebtn"), b = r(".pinbtn");
+    return a.width > 20 && Math.abs(a.left - k.left) <= 1 && Math.abs(b.right - k.right) <= 1 && Math.abs(a.bottom - k.bottom) <= 1; })()`));
+  await layout("Tank");
+  check("sideways: the sliders' pin in the top bar", await page.eval(`!!document.querySelector(".barpin")?.offsetParent && !document.querySelector(".pinbtn")`));
+
   // ---- Gamepad (a handheld's own controls): replaces the touch controls, drives on every tab
   await page.init(FAKE_PAD);
   await page.device("retroid");
@@ -351,7 +360,11 @@ try {
   const actRow = (label) => `[...${PDLG}.querySelectorAll(".act")].find((e) => e.querySelector(".an").textContent === ${JSON.stringify(label)})`;
   const bound = (label) => page.eval(`[...${actRow(label)}.querySelectorAll(".bind:not(.add)")].map((e) => e.textContent.replace("×", "").trim()).join(" ")`);
   const clickIn = async (label, sel) => { await page.eval(`${actRow(label)}.querySelector(${JSON.stringify(sel)}).click()`); await sleep(80); };
-  const setDz = (axis, v) => page.eval(`(() => { const i = ${PDLG}.querySelectorAll(".dz input")[${axis}]; i.value = ${v}; i.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+  const dialogTab = async (label) => { await press(label, `${PDLG}.querySelector('[aria-label="Show"]')`); await sleep(100); };
+  const part = async (n) => { await page.eval(`${PDLG}.querySelectorAll(".parts button")[${n}].click()`); await sleep(80); };  // 0, 1: sticks; 2, 3: triggers
+  const setCurve = async (n, label, v) => { await part(n); await page.eval(`(() => { const i = [...${PDLG}.querySelectorAll(".cs")].find((e) => e.querySelector("span").textContent === "${label}").querySelector("input");
+    i.value = ${v}; i.dispatchEvent(new Event("input", { bubbles: true })); })()`); await sleep(50); };
+  const padKept = (i = 0) => page.eval(`JSON.stringify(Object.entries(localStorage).filter(([k]) => k.startsWith("sbr.padmap.")).map(([, v]) => JSON.parse(v).curves)[${i}])`).then((v) => JSON.parse(v));
   const said = () => page.eval(`${PDLG}.querySelector(".lhint")?.textContent.trim() ?? ""`);
   await press("Settings", `document.querySelector(".padcard")`);
   check("controller dialog: opens and draws it", await until(() => page.eval(`${PDLG}?.querySelectorAll(".pv g[data-b]").length > 15`), 4000));
@@ -376,12 +389,22 @@ try {
   await clickIn("Record", ".add");
   await tapPad(2);
   check("Pause's last button can't be taken", (await bound("Pause")) === "X" && (await bound("Record")) === "" && (await said()).includes("only button"), await said());
+  await dialogTab("Axes");
+  check("Axes: what the sticks drive, no buttons", await page.eval(`[...${PDLG}.querySelectorAll(".act .an")].map((e) => e.textContent).join() === "Move,Turn"`));
   await clickIn("Move", ".bind");
   await tapPad(7);
   await tapPad(6);
   check("bind: triggers as an axis", (await bound("Move")) === "RT / LT", await bound("Move"));
-  await setDz(2, 20);
-  check("deadzones: one axis at a time", (await page.eval(`JSON.stringify(Object.entries(localStorage).filter(([k]) => k.startsWith("sbr.padmap.")).map(([, v]) => JSON.parse(v).dz))`)) === "[[8,8,20,8]]");
+  await setCurve(1, "Deadzone ↔", 20);
+  check("curves: one axis at a time", (await padKept()).value.map((v) => v.dz).join() === "8,8,20,8,5,5", JSON.stringify((await padKept()).value));
+  // The picture dragged: a stick's two axes at once, then the trigger's half-way point
+  const dragCurve = async (x0, y0, x1, y1) => { await page.eval(`(() => { const s = ${PDLG}.querySelector(".curve svg"), r = s.getBoundingClientRect(); s.setPointerCapture = () => {};
+    const e = (t, x, y) => s.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 1, clientX: r.left + r.width * x / 100, clientY: r.top + r.height * y / 100 }));
+    e("pointerdown", ${x0}, ${y0}); e("pointermove", ${x1}, ${y1}); e("pointerup", ${x1}, ${y1}); })()`); await sleep(80); };
+  await part(0);
+  await dragCurve(53.4, 46.6, 54.3, 43.55);
+  check("curves: a stick's two deadzones dragged together", (await padKept()).value.slice(0, 2).map((v) => v.dz).join() === "10,15", JSON.stringify((await padKept()).value));
+  await setCurve(0, "Deadzone ↔", 8); await setCurve(0, "Deadzone ↕", 8);
   await press("Done", PDLG);
   await sleep(200);
   const keysSay = () => page.eval(`[...document.querySelectorAll(".padcard .keys > span")].map((e) => [...e.querySelectorAll("kbd")].map((k) => k.getAttribute("aria-label") ?? k.textContent).join(" ") + ": " + e.lastChild.textContent).join(", ")`);
@@ -400,18 +423,39 @@ try {
   s = await sim();
   check("a trigger pulled 30 % gives 30 %, less the deadzone", near(s.drive.y, (0.3 - 0.05) / 0.95), fmt(s.drive));
   await hold(7, false);
+  // The trigger's own curve, and a profile of this controller's
+  await press("Settings", `document.querySelector(".padcard")`);
+  await sleep(200);
+  await dialogTab("Axes");
+  await setCurve(3, "Deadzone", 20);
+  await setCurve(3, "Expo", 50);
+  await press("Save as", PDLG);
+  await sleep(80);
+  await type('[aria-label="Profile name"]', "Race");
+  await press("Save", PDLG);
+  await sleep(80);
+  check("curves: saved as this controller's profile, not touch's", (await padKept()).name === "Race" && await page.eval(`!("Race" in JSON.parse(localStorage.getItem("sbr.driveProfiles") ?? "{}"))`));
+  await press("Done", PDLG);
+  await sleep(200);
+  await page.eval(`__pad.buttons[7] = { pressed: true, value: 0.6 }`);
+  await sleep(300);
+  s = await sim();
+  check("a trigger's deadzone and expo drive", near(s.drive.y, ((0.6 - 0.2) / 0.8) ** 2), fmt(s.drive));
+  await hold(7, false);
   await page.eval(`__pad.axes = [0, 0, 0.19, 0]`);
   await sleep(200);
   check("inside its deadzone: nothing", near((await sim()).drive.x, 0, 0.001));
   // The touch deadzone is for touch: at its most, the gamepad is the same
   await page.click('[aria-label="Drive settings"]');
   await sleep(150);
-  await setRange("Touch deadzone", 30);
+  await setRange("Deadzone", 30);
+  await setRange("Turn expo", 100);
+  await setRange("Turn rate", 50);
   await press("Done", DLG);
   await page.eval(`__pad.axes = [0, 0, 0.6, 0]`);
   await sleep(300);
   s = await sim();
-  check("the touch deadzone leaves the gamepad alone", near(s.drive.x, (0.6 - 0.2) / 0.8), fmt(s.drive));
+  check("touch's curve leaves the gamepad alone, the turn rate is shared", near(s.drive.x, (0.6 - 0.2) / 0.8 / 2), fmt(s.drive));
   await page.eval(`__pad.axes = [0, 0, 0, 0]`);
   await tapPad(3);
   check("Next scheme on a button", await page.eval(`localStorage.getItem("sbr.driveLayout") === "tank"`));
@@ -421,11 +465,16 @@ try {
   check("Pause's button pauses", await until(async () => (await sim()).state === "paused", 1500));
   await page.click('[aria-label="Drive settings"]');
   await sleep(150);
-  await press("Settings", DLG);
+  await page.eval(`${DLG}.querySelector('[aria-label="Controller settings"]').click()`);
   await sleep(300);
   await press("Reset", PDLG);
   await sleep(100);
-  check("Reset: the defaults", (await bound("Pause")) === "A B X Y" && (await page.eval(`${PDLG}.querySelectorAll(".dz b")[2].textContent`)) === "8%");
+  check("Reset on Buttons: the buttons only", (await bound("Pause")) === "A B X Y" && (await padKept()).name === "Race");
+  await dialogTab("Axes");
+  await page.eval(`(() => { const s = ${PDLG}.querySelector("[aria-label=Scheme] button:nth-child(2)"); s.click(); })()`);
+  await press("Reset", PDLG);
+  await sleep(100);
+  check("Reset on Axes: the sticks and curves, the profile stays", (await bound("Move")) === "Left stick ↕" && (await padKept()).value.map((v) => v.dz).join() === "8,8,8,8,5,5" && "Race" in (await padKept()).profiles);
   await page.eval(`dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))`);
   await sleep(100);
   check("Escape closes only the top dialog", await page.eval(`!${PDLG} && !!${DLG}`));
@@ -444,12 +493,23 @@ try {
   const dialogSays = () => page.eval(`${PDLG}?.querySelector(".pname b").textContent`);
   const cardSays = () => page.eval(`document.querySelector(".padname")?.textContent`);
   await page.goto(`${base}/?android#drive`);
+  // Retro mode gives the buttons by letter: A (on the right) is the browser's button 0
+  const lit = (b) => page.eval(`[...document.querySelectorAll(".padcard g[data-b].on")].map((g) => g.dataset.b).join()`).then((v) => v === String(b));
   check("Retroid: its exact name on Drive", await until(async () => (await cardSays()) === "Retroid Pocket G2", 3000), await cardSays());
+  await until(() => page.eval(`!!document.querySelector(".padcard .pv svg")`), 4000);
+  await hold(0, true); await sleep(150);
+  check("Retroid in Retro mode: A lights A, on the right", await lit(1));
+  await hold(0, false); await hold(3, true); await sleep(150);
+  check("Retroid in Retro mode: Y lights Y, on the left", await lit(2));
+  await hold(3, false); await sleep(100);
   await press("Settings", `document.querySelector(".padcard")`);
   check("Retroid: its exact name in the dialog", await until(async () => (await dialogSays()) === "Retroid Pocket G2" && await page.eval(`!!${PDLG}.querySelector(".pv svg")`), 4000), await dialogSays());
   await press("Rumble", PDLG);
   check("Retroid: Rumble buzzes the handheld itself", await page.eval(`window.__buzz === 300`));
   await padIs("Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 02fd)");
+  await hold(1, true); await sleep(150);
+  check("Retroid in Xbox mode: A lights A", await page.eval(`${PDLG}.querySelector('g[data-b="1"]').classList.contains("on")`));
+  await hold(1, false);
   check("Retroid in Xbox mode: still its own name", await until(async () => (await dialogSays()) === "Retroid Pocket G2", 2000), await dialogSays());
   await page.eval(`(() => { const l = ${PDLG}.querySelector("#pad-look"); l.value = "xboxOne"; l.dispatchEvent(new Event("change", { bubbles: true })); })()`);
   check("a drawing picked by hand names it", await until(async () => /Xbox One/.test(await dialogSays()), 2000), await dialogSays());
@@ -459,6 +519,31 @@ try {
   await press("Done", PDLG);
   check("and on Drive", await until(async () => (await cardSays()) === "DualShock 4", 2000), await cardSays());
   check("with its own button names", (await keysSay()) === "✕ ○ □ △: Pause, Options: Resume", await keysSay());
+  // Settings from before 0.9.12: deadzones, the drive settings' expo, and a Retroid's buttons by letter
+  await page.eval(`(() => { const r = "Retroid Pocket Controller (STANDARD GAMEPAD Vendor: 2020 Product: 3001)";
+    window.__old = { ["sbr.padmap." + r]: JSON.stringify({ press: { pause: [{ b: 0 }], resume: [{ b: 9 }] }, axis: { stick: { move: { a: 1 }, turn: { a: 0 } } }, dz: [8, 12, 8, 8] }),
+      "sbr.driveFeel": JSON.stringify({ stick: { dz: 5, em: 40, et: 20, tr: 70, sa: 0 } }) }; })()`);
+  const old = await page.eval(`JSON.stringify(window.__old)`);
+  await page.init(`if (location.search === "?android&old") for (const [k, v] of Object.entries(${old})) localStorage.setItem(k, v);`);
+  await page.goto(`${base}/?android&old#drive`);
+  await page.eval(`__pad.id = "Retroid Pocket Controller (STANDARD GAMEPAD Vendor: 2020 Product: 3001)"; dispatchEvent(new Event("gamepadconnected"))`);
+  await sleep(600);
+  await press("Settings", `document.querySelector(".padcard")`);
+  await sleep(200);
+  check("old settings: Pause stays on the A button", await until(async () => (await bound("Pause")) === "A", 3000), await bound("Pause"));
+  await dialogTab("Axes");
+  check("old settings: deadzones and expo carried over", (await page.eval(`[...${PDLG}.querySelectorAll(".cs b")].map((e) => e.textContent).join()`)) === "8%,12%,20%,40%", await page.eval(`[...${PDLG}.querySelectorAll(".cs b")].map((e) => e.textContent).join()`));
+  await press("Done", PDLG);
+  await page.click('[aria-label="Drive settings"]');
+  await sleep(150);
+  check("old settings: turn rate carried over", await page.eval(`[...${DLG}.querySelectorAll(".dsl")].find((e) => e.querySelector("span").textContent === "Turn rate").querySelector("b").textContent === "70%"`));
+  await press("Done", DLG);
+
+  // ---- With a gamepad the cards fill the page, level at the bottom
+  await page.device("desktop");
+  await sleep(300);
+  check("gamepad on a PC: full width, level", await page.eval(`(() => { const c = document.querySelector(".padcard").getBoundingClientRect(), g = document.querySelector(".drive .gp").getBoundingClientRect();
+    return c.left <= 17 && g.right >= document.documentElement.clientWidth - 17 && Math.abs(c.bottom - g.bottom) <= 1 && Math.abs(c.width - g.width) <= 1; })()`));
   for (const dev of ["pixel6-land", "retroid", "pixel6"]) {
     await page.device(dev);
     await sleep(300);
