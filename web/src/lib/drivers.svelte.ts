@@ -198,7 +198,8 @@ export async function restartBoards(): Promise<void> {
 }
 export const revertBoards = () => job("Going back to the saved settings", (i) => command(i, REVERT));
 
-// ---- Measurements: the board turns the wheel by itself
+// ---- Measurements: the board turns the wheel by itself. asked: the Drivers
+// tab's dialog already had the robot lifted (its check box), so no second question.
 const MID_STEPS = ["starting", "resistance", "inductance", "pole pairs", "Kv"];
 const MID_WHY = ["", "the motor was started before: restart the board", "the motor stage didn't start, or the battery is low",
   "no current: is the motor connected?", "readings don't agree", "the sensor saw no movement: is the wheel blocked?",
@@ -206,9 +207,9 @@ const MID_WHY = ["", "the motor was started before: restart the board", "the mot
 const COG_WHY = ["", "the motor stopped", "a motor current arrived", "the wheel didn't follow: is it blocked?", "stopped",
   "some angles were missed", "there is no table to refine"];
 
-export async function identifyMotor(): Promise<void> {
+export async function identifyMotor(asked = false): Promise<void> {
   const lost = targets().some((i) => robot.drivers && (robot.drivers.drv[i].cfg ?? 0) & 8) ? " Changes that aren't saved are lost." : "";
-  if (!await ask("Identify the motor?", "The board restarts, then drives the motor for about 20 s with up to 1 A and 25 rad/s. Lift the robot so the wheel turns freely." + lost, "Identify")) return;
+  if (!asked && !await ask("Identify the motor?", "The board restarts, then drives the motor for about 20 s with up to 1 A and 25 rad/s. Lift the robot so the wheel turns freely." + lost, "Identify")) return;
   await job("Identify motor", async (i, show) => {
     await command(i, REBOOT); await back(i);
     await command(i, MID, 1);
@@ -225,8 +226,8 @@ export async function identifyMotor(): Promise<void> {
   });
 }
 
-export async function alignSensor(): Promise<void> {
-  if (!await ask("Align the sensor again?", "The stored alignment is cleared, the motor starts (the wheel turns a little) and the new one is saved. The board restarts twice. Lift the robot so the wheels turn freely.", "Align")) return;
+export async function alignSensor(asked = false): Promise<void> {
+  if (!asked && !await ask("Align the sensor again?", "The stored alignment is cleared, the motor starts (the wheel turns a little) and the new one is saved. The board restarts twice. Lift the robot so the wheels turn freely.", "Align")) return;
   await job("Align sensor", async (i, show) => {
     show("clearing", 10); await command(i, CAL, 2); await command(i, SAVE); await back(i, (d) => !((d.cfg ?? 0) & 2));
     show("aligning", 40); await running(i);
@@ -241,8 +242,8 @@ export async function clearAlignment(): Promise<void> {
   }
 }
 
-export async function measureCogging(refine: boolean): Promise<void> {
-  if (!await ask(refine ? "Refine the anti-cogging table?" : "Measure anti-cogging?",
+export async function measureCogging(refine: boolean, asked = false): Promise<void> {
+  if (!asked && !await ask(refine ? "Refine the anti-cogging table?" : "Measure anti-cogging?",
     "The wheel turns slowly, one turn each way: about a minute for each board. Lift the robot so the wheel turns freely, and don't touch it.", "Measure")) return;
   await job("Anti-cogging", async (i, show) => {
     show("starting the motor", 0); await running(i);
@@ -286,9 +287,9 @@ export function testRelease(): void {
 window.addEventListener("blur", testRelease);
 document.addEventListener("visibilitychange", () => { if (document.hidden) testRelease(); });
 
-export async function testBoth(amps: number): Promise<void> {
+export async function testBoth(amps: number, asked = false): Promise<void> {
   const a0 = Math.max(0, Math.min(0.5, amps));
-  if (!await ask("Check both wheels?", `Each wheel turns both ways with ${a0.toFixed(2)} A. Prop the robot upright with the wheels off the ground.`, "Run")) return;
+  if (!asked && !await ask("Check both wheels?", `Each wheel turns both ways with ${a0.toFixed(2)} A. Prop the robot upright with the wheels off the ground.`, "Run")) return;
   const found: string[] = [];
   await job("Motor check", async (i, show) => {
     await running(i);
@@ -322,14 +323,14 @@ export async function swapSides(): Promise<void> {
     await until((m) => m.drv[0].sn === sn[1] && m.drv[1].sn === sn[0], 12000, "the boards didn't come back swapped");
   }, [null]);
 }
-export async function reverseDirection(): Promise<void> {
-  const t = targets();
+export async function reverseDirection(side?: number): Promise<void> {
+  const t = side === undefined ? targets() : [side];
   if (t.length !== 1) { toast("Choose Left or Right under Apply to", false); return; }
   const inverted = !!((robot.drivers?.drv[t[0]].cfg ?? 0) & 1);
   if (!await ask(`Reverse the ${SIDES[t[0]].toLowerCase()} wheel?`, "If it was right before, the robot will drive itself over. Run Check both afterwards. The board restarts.", "Reverse", true)) return;
   await job("Reverse direction", async (i) => {
     await setParam(i, 2, inverted ? 0 : 1); await command(i, SAVE); await back(i, (d) => !!((d.cfg ?? 0) & 1) !== inverted);
-  });
+  }, t);
 }
 export const heardNodes = (m: DriversMsg): number[] => Array.from({ length: 15 }, (_, k) => k + 1).filter((n) => m.heard & (1 << n));
 export async function changeNode(from: number, to: number): Promise<void> {

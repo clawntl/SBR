@@ -37,49 +37,49 @@ const num = (n: number) => String(Number(n.toFixed(3)));
 
 const FIGS: Record<string, (look: Look) => Figure> = {
   kTilt: (l) => ({ svg: gnd + `<path class="ref" d="M50 58V12"/>` + side(50, 14) + arc(50, 58, 34, 0, 14, "dist", false)
-    + arrow(60, 58, 60 + 50 * l("kTilt").t, 58), cap: "leans → the wheels drive under it" }),
+    + arrow(60, 58, 60 + 50 * l("kTilt").t, 58), cap: "Leans → the wheels drive under it" }),
   kRate: (l) => ({ svg: gnd + side(46, 10) + arc(46, 58, 50, -4, 22, "dist") + arc(46, 58, 40, 22, 22 - 40 * l("kRate").t),
-    cap: "falling fast → pushes back harder" }),
+    cap: "Falling fast → pushes back harder" }),
   kSpeed: (l) => ({ svg: gnd + side(64) + arrow(76, 40, 104, 40, "dist") + arrow(52, 40, 52 - 44 * l("kSpeed").t, 40),
-    cap: "rolling away → slows it" }),
+    cap: "Rolling away → slows it" }),
   kPos: (l) => ({ svg: gnd + `<path class="ref" d="M30 70V8"/>` + side(30, 0, "ghost") + side(84) + arrow(72, 30, 72 - 40 * l("kPos").t, 30),
-    cap: "moved from the start → back to it" }),
+    cap: "Moved from the start → back to it" }),
   trim: (l) => {
     const v = l("trim").v, a = v * 3;
     return { svg: gnd + `<path class="ref" d="M60 58V8"/>` + side(60, a) + arc(60, 58, 36, 0, a, "fx", false)
-      + `<text class="v" x="${a >= 0 ? 66 : 8}" y="14">${v > 0 ? "+" : ""}${num(v)}°</text>`, cap: "stands still at this tilt (drawn ×3)" };
+      + `<text class="v" x="${a >= 0 ? 66 : 8}" y="14">${v > 0 ? "+" : ""}${num(v)}°</text>`, cap: "Stands still at this tilt" };
   },
   kYawRate: (l) => ({ svg: above(60, 38) + arc(60, 38, 25, -50, 30, "dist") + arc(60, 38, 31, 30, 30 - 80 * l("kYawRate").t),
-    cap: "spinning → resists it" }),
+    cap: "Spinning → resists it" }),
   kHeading: (l) => ({ svg: `<path class="ref" d="M60 38V4"/>` + above(60, 38, 35) + arc(60, 38, 30, 35, 35 - 33 * l("kHeading").t),
-    cap: "off course → turns back" }),
+    cap: "Off course → turns back" }),
   vMax: (l) => {
     const v = l("vMax").v;
     return { svg: gnd + side(22) + arrow(36, 36, 36 + 76 * Math.min(1, v / 1.5), 36) + `<text class="v" x="38" y="28">${num(v)} m/s</text>`,
-      cap: "speed at full stick" };
+      cap: "Speed at full stick" };
   },
   accel: (l) => {
     const T = 3, x0 = 12, w = 100, y0 = 58, h = 46, top = Math.min(1.5, Math.max(l("vMax").v, 0.05)), a = Math.max(l("accel").v, 0.01);
     const tr = top / a, xr = x0 + w * Math.min(tr, T) / T, yr = y0 - h * top / 1.5 * Math.min(1, T / tr);
     return { svg: `<path class="gnd" d="M${x0} 8V${y0}H${x0 + w + 4}"/><path class="ref" d="M${x0} ${f1(y0 - h * top / 1.5)}H${x0 + w}"/>`
       + `<path class="fx" d="M${x0} ${y0}L${f1(xr)} ${f1(yr)}${tr < T ? `H${x0 + w}` : ""}"/><text x="${x0 - 2}" y="69">0</text><text x="${x0 + w - 10}" y="69">3 s</text>`,
-      cap: tr <= 10 ? `top speed in ${tr.toFixed(1)} s` : "slowly to top speed" };
+      cap: tr <= 10 ? `Top speed in ${tr.toFixed(1)} s` : "Slowly to top speed" };
   },
   turnMax: (l) => {
     const v = l("turnMax").v, a = Math.min(v, 359);
     return { svg: above(60, 38, a, "ghost") + above(60, 38) + arc(60, 38, 30, 0, a) + `<text class="v" x="4" y="12">${num(v)}°</text>`,
-      cap: "turns this far in 1 s" };
+      cap: "Turns this far in 1 s" };
   },
   iMax: (l) => {
     const v = l("iMax").v, y = 64 - 52 * Math.min(1, v / 2);
     return { svg: `<path class="gnd" d="M8 64.5H112"/><rect class="bar" x="40" y="${f1(y)}" width="40" height="${f1(64 - y)}"/>`
       + `<rect x="40" y="12" width="40" height="52" class="ref"/><path class="fx" d="M30 ${f1(y)}H90"/>`
-      + `<text class="v" x="92" y="${f1(y + 3)}">${num(v)} A</text><text x="84" y="18">2 A</text>`, cap: "the most each wheel gets" };
+      + `<text class="v" x="92" y="${f1(y + 3)}">${num(v)} A</text><text x="84" y="18">2 A</text>`, cap: "The most each wheel gets" };
   },
   engage: (l) => {
     const v = l("engage").v, e = Math.min(v * 3, 80), r = 52, pt = (a: number) => `${f1(60 + r * Math.sin(a * R))} ${f1(58 - r * Math.cos(a * R))}`;
     return { svg: gnd + `<path class="zone" d="M60 58L${pt(-e)}A${r} ${r} 0 0 1 ${pt(e)}Z"/>` + side(60)
-      + `<text class="v" x="${f1(Math.min(96, 66 + r * Math.sin(e * R)))}" y="16">±${num(v)}°</text>`, cap: "takes over inside this (drawn ×3)" };
+      + `<text class="v" x="${f1(Math.min(96, 66 + r * Math.sin(e * R)))}" y="16">±${num(v)}°</text>`, cap: "Takes over inside this" };
   },
 };
 

@@ -253,11 +253,6 @@
     .fig text { fill: var(--muted); font: 600 9px system-ui, sans-serif; }
     .fig text.v { fill: var(--accent); }
   }
-  /* A phone on its side: the card is full width, so two columns */
-  @media (orientation: landscape) and (max-height: 600px) and (min-width: 760px) {
-    #params { display: grid; grid-template-columns: 1fr 1fr; column-gap: 22px; }
-    .param:nth-child(2) { border-top: 0; padding-top: 0; }
-  }
   .step { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); cursor: pointer; font-weight: 700; flex: none; }
   .savebar {
     position: fixed; left: 50%; bottom: calc(16px + var(--nav)); transform: translate(-50%, 140%); transition: transform .2s; z-index: 9;
@@ -324,6 +319,68 @@
   .job { display: none; position: sticky; top: calc(var(--bar) + 8px); z-index: 5; border-color: var(--accent); }
   .job.show { display: block; }
   .actionbar { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+  /* ---------- Proposal: (i) as a tooltip; gains as a dialog ---------- */
+  .tip { position: fixed; z-index: 40; background: var(--surface-2); border: 1px solid var(--line-2); border-radius: var(--r-sm);
+    padding: 10px 12px; font-size: 13px; line-height: 1.45; color: var(--text); box-shadow: 0 10px 30px var(--shadow); }
+  .tip::before { content: ""; position: absolute; top: -6px; left: calc(var(--ax) - 6px); width: 10px; height: 10px; background: var(--surface-2);
+    border-left: 1px solid var(--line-2); border-top: 1px solid var(--line-2); transform: rotate(45deg); }
+  .gfig { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px; margin-bottom: 10px; text-align: center; }
+  .gfig svg { width: 100%; max-width: 300px; height: auto; display: block; margin: 0 auto; }
+  .gfig .cap { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .dlg .gfig.fig { display: block; }
+  .dlg .gfig.fig svg { border: 0; background: none; width: 100%; max-width: 300px; height: auto; }
+  /* Pixel 6 upright: the chart's controls fit one line */
+  @media (orientation: portrait) and (max-width: 700px) {
+    #chartSeg button { padding: 6px 9px; }
+    .a-chart header .sel { width: 68px; padding: 0 6px; }
+    .a-chart header { gap: 6px; flex-wrap: nowrap; }
+  }
+  /* Developer mode (Settings): hidden or greyed out without it */
+  body:not(.dev) .devonly { display: none !important; }
+  body:not(.dev) .devlock { opacity: .5; pointer-events: none; }
+  body:not(.dev) .devlock .chev { display: none; }
+  body.dev .devtag { display: none; }
+  /* The stick kept on screen on every tab (phone or Retroid on its side) */
+  .dock, .pinbtn, .barpin { display: none; }
+  @media (orientation: landscape) and (max-height: 600px) {
+    /* The same size and place as on Drive, at the same ends. The stick's buttons sit in the
+       empty corners of its square; the sliders' pin sits beside a label. */
+    :root { --stickw: min(calc(100dvh - var(--bar) - 30px), 40vw, 320px); --slw: 92px; --turnw: min(30vw, 260px);
+      --edl: max(12px, env(safe-area-inset-left)); --edr: max(12px, env(safe-area-inset-right)); }
+    body.docked:not(.on-drive):not(:has(.drive.pad)) .dock { display: block; }
+    /* Move+Turn and Tank pinned: their pin in the top bar (the stick has its own, in its corner) */
+    body.docked:not([data-layout=stick]):not(.on-drive):not(:has(.drive.pad)) .barpin { display: inline-grid; }
+    .dock .end { position: fixed; top: var(--bar); bottom: 4px; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .dock .end.l { left: var(--edl); } .dock .end.r { right: var(--edr); }
+    .dock .end > * { display: none; }
+    body[data-layout=stick]:not(.dockleft) .dock .end.r > .dockbox, body[data-layout=stick].dockleft .dock .end.l > .dockbox { display: block; margin: 0 14px; }
+    body[data-layout=split] .dock .end > .sp, body[data-layout=tank] .dock .end > .tk { display: flex; }
+    .dock .end.l > .slider-wrap { margin-left: 18px; } .dock .end.r > .slider-wrap { margin-right: 18px; }
+    .dockbox { position: relative; }
+    .dock .stick { width: var(--stickw); }
+    .dockbox .iconbtn { position: absolute; bottom: 0; }
+    .dockbox .dsw { left: 0; } .dockbox .dpin { right: 0; }
+    body.docked[data-layout=stick]:not(.dockleft):not(.on-drive):not(:has(.drive.pad)) main { padding-right: calc(var(--stickw) + 14px + var(--edr) + 16px); }
+    body.docked[data-layout=stick].dockleft:not(.on-drive):not(:has(.drive.pad)) main { padding-left: calc(var(--stickw) + 14px + var(--edl) + 16px); }
+    body.docked[data-layout=split]:not(.on-drive):not(:has(.drive.pad)) main { padding-left: calc(var(--slw) + 18px + var(--edl) + 16px); padding-right: calc(var(--turnw) + 18px + var(--edr) + 16px); }
+    body.docked[data-layout=tank]:not(.on-drive):not(:has(.drive.pad)) main { padding-left: calc(var(--slw) + 18px + var(--edl) + 16px); padding-right: calc(var(--slw) + 18px + var(--edr) + 16px); }
+    .drive:not(.pad) .pinbtn { display: inline-grid; }
+  }
+  .devtag { flex: none; font-size: 11px; font-weight: 700; color: var(--muted); border: 1px solid var(--line-2); border-radius: 99px; padding: 2px 8px; white-space: nowrap; }
+
+  /* ---------- Settings ---------- */
+  .switch { appearance: none; -webkit-appearance: none; width: 44px; height: 26px; border-radius: 99px; background: var(--line-2); position: relative;
+    cursor: pointer; flex: none; margin: 0; transition: background .15s; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff;
+    transition: transform .15s; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
+  .switch:checked { background: var(--accent); } .switch:checked::after { transform: translateX(18px); }
+  label.li { cursor: pointer; }
+  .sdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 7px; vertical-align: 1px; }
+  .sdot.ok { background: var(--ok); }
+  .li .ts a { color: var(--accent); }
+  .cardfoot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  .joinnets { display: grid; gap: 4px; margin-top: 8px; }
 
   /* ---------- Updates ---------- */
   .ver { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
@@ -470,12 +527,12 @@
     .drive { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "l mid r"; gap: 16px;
       height: calc(100dvh - var(--bar) - 20px); align-items: center; }
     .drive .stage { display: contents; }
-    .drive .stick { grid-area: r; width: min(calc(100dvh - var(--bar) - 30px), 40vw, 320px); margin-right: 14px; }
+    .drive .stick { grid-area: r; width: var(--stickw); margin-right: 14px; }
     .drive.left .stick { grid-area: l; margin: 0 0 0 14px; }
     .drive .ls { grid-area: l; margin-left: 18px; }
     .drive .rs { grid-area: r; margin-right: 18px; }
-    .drive .slider { height: calc(100dvh - var(--bar) - 60px); max-height: 400px; }
-    .drive .slider.across { width: min(30vw, 260px); height: 92px; }
+    :is(.drive, .dock) .slider { height: calc(100dvh - var(--bar) - 60px); max-height: 400px; }
+    :is(.drive, .dock) .slider.across { width: min(30vw, 260px); height: 92px; }
     .drive .side { grid-area: mid; gap: 8px; }
     .drive .stats { grid-template-columns: repeat(3, 1fr); }
     .drive .stat { padding: 6px 10px; } .drive .stat .v { font-size: 17px; }
@@ -485,11 +542,287 @@
     .drive .pausebig .btn.big { height: 48px; }
     .drive.pad { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "mid r"; }
     .drive.pad .padcard { grid-area: r; }
-    /* Tune sideways: the live numbers and the chart side by side */
-    .tune { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); grid-template-areas: "live chart" "set set" "rec imu"; align-items: stretch; }
-    .tune .a-live .stats { grid-template-columns: repeat(2, 1fr); }
-    .tune .chart { height: 150px; }
-    .tune .a-set, .tune .a-rec, .tune .a-imu { align-self: start; }
+  }
+</style>
+<style>
+  .btn.sm { height: 32px; padding: 0 12px; font-size: 13px; }
+  .btn.sm svg.i { width: 16px; height: 16px; }
+  /* ===== Proposal 2026-12-17: Drivers tab, Record and IMU cards, cards ending level ===== */
+  /* Line drawings */
+  .dw { display: block; }
+  .dw .gnd { stroke: var(--line-2); stroke-width: 1.5; fill: none; }
+  .dw .bd { fill: var(--surface-2); stroke: var(--muted); stroke-width: 1.4; }
+  .dw .wh { fill: var(--surface); stroke: var(--text); stroke-width: 1.8; }
+  .dw .ln { stroke: var(--muted); stroke-width: 1.4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .dw .pcb { fill: var(--bg); stroke: var(--muted); stroke-width: 1.4; }
+  .dw .pcb.ok { stroke: var(--ok); fill: color-mix(in srgb, var(--ok) 12%, var(--bg)); }
+  .dw .pcb.bad { stroke: var(--bad); fill: color-mix(in srgb, var(--bad) 14%, var(--bg)); }
+  .dw .can { stroke: var(--accent); stroke-width: 1.6; fill: none; stroke-dasharray: 4 3; }
+  .dw .fx { stroke: var(--accent); stroke-width: 2.2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .dw .ok2 { stroke: var(--ok); stroke-width: 2.2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .dw .mu { stroke: var(--muted); stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .dw .dash { stroke: var(--muted); stroke-width: 1.2; fill: none; stroke-dasharray: 4 3; }
+  .dw .stand { fill: var(--surface-2); stroke: var(--line-2); stroke-width: 1.2; }
+  .dw .ring { fill: none; stroke: var(--muted); stroke-width: 1.4; }
+  .dw .recbar { fill: color-mix(in srgb, var(--bad) 25%, transparent); stroke: var(--bad); stroke-width: 1.2; }
+  .dw .mag-n { fill: color-mix(in srgb, var(--bad) 45%, var(--bg)); } .dw .mag-s { fill: color-mix(in srgb, var(--accent) 45%, var(--bg)); }
+  .dw text { fill: var(--muted); font: 600 9px system-ui, sans-serif; text-anchor: middle; }
+  .dw text.l { text-anchor: start; } .dw text.r { text-anchor: end; } .dw text.ac { fill: var(--accent); } .dw text.okt { fill: var(--ok); }
+  .dw text.big { font-size: 11px; }
+
+  /* ---------- Drivers ---------- */
+  .ov { display: grid; grid-template-columns: minmax(0, 1fr) 220px minmax(0, 1fr); gap: 14px; align-items: center; }
+  .ov .robot { text-align: center; }
+  .ov .robot svg { width: 220px; height: 150px; margin: 0 auto; }
+  .ov .robot .cap { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .brd { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 10px 12px; min-width: 0; }
+  .brd.bad { border-color: var(--bad); }
+  .brd .bh { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .brd .bh b { font-size: 15px; } .brd .bh .chip { margin-left: auto; height: 26px; }
+  .brd .nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(66px, 1fr)); gap: 6px 10px; margin: 8px 0 6px; }
+  .brd .nums .k { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+  .brd .nums .v { font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .brd .nums .v small { font-size: 12px; color: var(--muted); font-weight: 500; margin-left: 2px; }
+  .brd .ft { font-size: 12.5px; color: var(--muted); }
+  .brd .warnl { color: var(--bad); font-size: 12.5px; margin-top: 4px; }
+  .pausenote { display: flex; align-items: center; gap: 10px; background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--warn-text);
+    border-radius: var(--r-sm); padding: 8px 12px; font-size: 13px; margin-top: 12px; }
+  .drv2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 14px; align-items: stretch; }
+  .drv2 > .card { display: flex; flex-direction: column; }
+  .lst { display: flex; flex-direction: column; }
+  .li { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line);
+    padding: 10px 2px; color: var(--text); font: inherit; cursor: pointer; }
+  .li:first-child { border-top: 0; padding-top: 0; }
+  .li:hover .tt { color: var(--accent); }
+  .li .ic { width: 40px; height: 40px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); display: grid; place-items: center;
+    flex: none; color: var(--accent); }
+  .li .ic svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .li svg.th { width: 64px; height: 44px; flex: none; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+  .li .tx { flex: 1; min-width: 0; }
+  .li .tt { font-weight: 650; font-size: 14.5px; }
+  .li .ts { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  .li .ts .diff { color: var(--warn); }
+  .li .chev { width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); flex: none; margin-right: 6px; }
+  .savefoot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 12px; margin-top: auto; }
+  .savefoot .note { flex: 1 1 200px; font-size: 13px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+  .savefoot .note .tick { color: var(--ok); font-weight: 700; }
+  .savefoot.dirty .note { color: var(--warn-text); }
+  .savefoot.dirty .note .tick { display: none; }
+  .savefoot:not(.dirty) .ifdirty { display: none; }
+  .gap-auto { flex: 1; min-height: 10px; }
+  .jobbar { display: none; position: sticky; top: calc(var(--bar) + 8px); z-index: 6; background: var(--surface); border: 1px solid var(--accent);
+    border-radius: var(--r); padding: 12px 14px; margin-bottom: 14px; box-shadow: 0 8px 24px var(--shadow); }
+  .jobbar.show { display: block; }
+
+  /* Dialog contents */
+  .dlg .box.narrow { width: min(460px, 100%); }
+  .dlg .bigd { width: 100%; max-width: 380px; height: auto; display: block; margin: 2px auto 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+  .dlg .lead { font-size: 14px; margin: 0 0 6px; line-height: 1.45; }
+  .dlg .fine { font-size: 12.5px; color: var(--muted); margin: 6px 0 0; line-height: 1.4; }
+  .dlg .fgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-top: 10px; }
+  .dlg .fgrid label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+  .dlg input.num { height: 38px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; color: var(--text); font: inherit;
+    font-variant-numeric: tabular-nums; width: 100%; box-sizing: border-box; }
+  .dlg .check { display: flex; gap: 10px; align-items: flex-start; background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--warn-text);
+    border-radius: var(--r-sm); padding: 10px 12px; font-size: 13.5px; cursor: pointer; margin-top: 12px; }
+  .dlg .check input { accent-color: var(--warn); width: 18px; height: 18px; margin: 0; flex: none; }
+  .dlg .r2 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+  .dlg .r2 .lab { font-size: 13px; color: var(--muted); min-width: 70px; }
+  .dlg .holds { display: flex; gap: 10px; margin-top: 12px; }
+  .dlg .hold { flex: 1; height: 62px; font-size: 15px; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .dlg .hold.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .dlg .sl { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .dlg .sl input[type=range] { flex: 1; accent-color: var(--accent); }
+  .dlg .sl b { width: 56px; text-align: right; font-variant-numeric: tabular-nums; }
+  .dlg table.det { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .dlg table.det th, .dlg table.det td { padding: 6px 4px; border-top: 1px solid var(--line); vertical-align: top; }
+  .dlg table.det tr:first-child th, .dlg table.det tr:first-child td { border-top: 0; }
+  .dlg table.det th { text-align: left; color: var(--muted); font-weight: 500; white-space: nowrap; }
+  .dlg table.det td { text-align: right; font-variant-numeric: tabular-nums; }
+  .dlg table.det thead th { color: var(--text); font-weight: 700; text-align: right; }
+  .dlg .result { margin-top: 10px; font-size: 13.5px; }
+  .dlg .result .ok { color: var(--ok); font-weight: 700; }
+  .dlg .optrows .li { padding: 10px 0; }
+  .dlg .optrows .li .btn { flex: none; }
+  .opt2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+  .optc { border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); padding: 8px; text-align: left; cursor: pointer; color: var(--text); font: inherit; }
+  .optc.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .optc svg { width: 100%; height: auto; display: block; background: var(--bg); border-radius: 6px; margin-bottom: 6px; }
+  .optc b { display: block; font-size: 14px; } .optc span { font-size: 12px; color: var(--muted); }
+  .count { font-size: 44px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; margin: 6px 0; color: var(--accent); }
+
+  /* ---------- Tune: Record and IMU ---------- */
+  .recmain { display: flex; align-items: center; gap: 14px; }
+  .recbtn { width: 64px; height: 64px; border-radius: 50%; border: 3px solid var(--line-2); background: var(--surface-2); display: grid; place-items: center;
+    cursor: pointer; flex: none; position: relative; padding: 0; }
+  .recbtn:hover { border-color: var(--muted); }
+  .recbtn i { width: 26px; height: 26px; border-radius: 50%; background: var(--bad); transition: all .2s; }
+  .recbtn.busy i { border-radius: 5px; width: 20px; height: 20px; }
+  .recbtn svg { position: absolute; inset: -3px; width: calc(100% + 6px); height: calc(100% + 6px); transform: rotate(-90deg); }
+  .recbtn svg circle { fill: none; stroke: var(--bad); stroke-width: 3; stroke-dasharray: 0 100; transition: stroke-dasharray .1s linear; }
+  .rectext { flex: 1; min-width: 0; }
+  .rectext .st { font-size: 16px; font-weight: 650; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--line-2);
+    background: var(--surface-2); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; margin-top: 6px; max-width: 100%; }
+  .pill:hover { border-color: var(--accent); }
+  .pill svg.i { width: 15px; height: 15px; flex: none; }
+  .pill span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cardfoot { display: flex; align-items: center; gap: 10px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  .a-rec, .a-imu { display: flex; flex-direction: column; }
+  .a-rec .recmain, .a-imu .imu { margin-bottom: 12px; }
+  .imu { display: flex; gap: 12px; align-items: center; }
+  .imu svg.dw { width: 92px; height: 80px; flex: none; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+  .offs { flex: 1; display: grid; gap: 5px; min-width: 0; max-width: 240px; }
+  .off { display: grid; grid-template-columns: 16px 1fr auto; align-items: baseline; gap: 8px; font-size: 13.5px; }
+  .off .ax { font-weight: 700; color: var(--accent); } .off .nm { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .off b { font-variant-numeric: tabular-nums; font-weight: 650; white-space: nowrap; }
+  .off b small { color: var(--muted); font-weight: 500; font-size: 11.5px; }
+  .cardfoot .tick { color: var(--ok); font-weight: 700; }
+
+  /* Tune: Record and IMU side by side under the chart; the chart takes up
+     any height difference, so both columns end level. */
+  .tune { grid-template-columns: minmax(0, .625fr) minmax(0, .625fr) minmax(360px, 1fr); grid-template-areas: "live live set" "chart chart set" "rec imu set";
+    grid-template-rows: auto 1fr auto; align-items: stretch; }
+  .a-chart { display: flex; flex-direction: column; }
+  .a-chart .chart { flex: 1 1 auto; min-height: 220px; height: auto; }
+  .a-set { align-self: stretch; }
+
+  @media (max-width: 1000px) {
+    .tune { grid-template-columns: 1fr; grid-template-areas: "live" "chart" "set" "rec" "imu"; grid-template-rows: none; }
+    .a-chart .chart { flex: none; height: 220px; }
+  }
+  @media (orientation: portrait) and (max-width: 700px) {
+    .ov { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .ov .robot { grid-column: 1 / -1; order: -1; }
+    .ov .robot svg { width: 200px; height: 128px; }
+    .brd .bh .muted { display: none; }
+    .brd .nums { grid-template-columns: 1fr; gap: 2px; margin: 8px 0 4px; }
+    .brd .nums > div { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+    .brd .nums .v { font-size: 15px; }
+    .drv2 { grid-template-columns: 1fr; }
+    .a-chart .chart { height: 200px; }
+  }
+  @media (orientation: landscape) and (max-height: 600px) {
+    /* Tune sideways: as on a PC, the settings on the right; Record and IMU one above the other (side by side they're too narrow) */
+    .tune { grid-template-columns: minmax(0, 1fr) minmax(340px, 1fr); grid-template-areas: "live set" "chart set" "rec set" "imu set";
+      grid-template-rows: auto 1fr auto auto; }
+    .a-chart .chart { flex: 1 1 auto; height: auto; min-height: 150px; }
+    .tune .a-live .stats { grid-template-columns: repeat(4, 1fr); }
+    .ov { grid-template-columns: minmax(0, 1fr) 170px minmax(0, 1fr); }
+    .ov .robot svg { width: 170px; height: 116px; }
+    .dlg .bigd { max-width: 300px; }
+  }
+
+  /* Same as the page: two columns end level (app.css .grid2) */
+  .grid2 { align-items: stretch; }
+  .grid2 > div { display: flex; flex-direction: column; min-width: 0; }
+  .grid2 > div > .card:last-child { flex: 1 1 auto; }
+  /* Series: a dialog, as on the page; its button beside the legend */
+  .legrow { display: flex; align-items: flex-start; gap: 12px; margin-top: 8px; }
+  .legrow .legend { flex: 1; min-width: 0; margin-top: 0; min-height: 28px; }
+  .legrow .legend .s { min-height: 26px; }
+  .legrow > .more { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 99px;
+    border: 1px dashed var(--line-2); background: none; color: var(--muted); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .legrow > .more:hover, .legrow > .more.on { color: var(--text); border-color: var(--accent); border-style: solid; }
+  .legrow > .more svg.i { width: 15px; height: 15px; }
+  .dlg .picker { position: static; width: auto; max-height: none; box-shadow: none; border: 0; background: none; padding: 0; }
+  .dlg .picker input { width: 18px; height: 18px; }
+  /* Tune sliders as on the page: unit under the name; upright, a small drawing beside the name */
+  .param .name small { display: block; margin: 4px 0 0; font-size: 12px; line-height: 1.3; }
+  .fig .gnd { stroke: var(--line-2); stroke-width: 1; fill: none; }
+  .fig .ref { stroke: var(--muted); stroke-width: .8; stroke-dasharray: 3 3; fill: none; opacity: .7; }
+  .fig .body { fill: var(--surface-2); stroke: var(--muted); stroke-width: 1.2; }
+  .fig .wheel { fill: var(--surface); stroke: var(--text); stroke-width: 1.6; }
+  .fig .ghost { opacity: .35; }
+  .fig .fx { stroke: var(--accent); stroke-width: 2.4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .fig .dist { stroke: var(--c3); stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .fig .zone { fill: color-mix(in srgb, var(--accent) 22%, transparent); stroke: var(--accent); stroke-width: 1; }
+  .fig .bar { fill: color-mix(in srgb, var(--accent) 30%, transparent); }
+  .fig text { fill: var(--muted); font: 600 9px system-ui, sans-serif; }
+  .fig text.v { fill: var(--accent); }
+  @media (orientation: portrait) {
+    .param { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "fig top" "help help" "ctl ctl"; column-gap: 10px; }
+    .param .fig { display: block; grid-area: fig; align-self: center; }
+    .param .fig svg { display: block; width: 58px; height: 35px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+    .param .fig .cap { display: none; }
+    .param .fig .fx, .param .fig .dist { stroke-width: 3.6; } .param .fig .wheel { stroke-width: 2.4; }
+    .param .top { grid-area: top; } .param .help { grid-area: help; } .param .ctl { grid-area: ctl; }
+  }
+  /* Info: lights in two groups, as on the page */
+  .lights + h4, .lightsh { margin: 14px 0 6px; font-size: 13px; }
+  /* Info: Info and Status lights on the left, How to on the right, ending level */
+  .infog { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "info how" "lights how"; grid-template-rows: auto 1fr;
+    gap: 0 14px; align-items: stretch; max-width: 1300px; margin: 0 auto; }
+  .a-info { grid-area: info; } .a-how { grid-area: how; } .a-lights { grid-area: lights; }
+  @media (max-width: 900px) { .infog { grid-template-columns: minmax(0, 1fr); grid-template-areas: "info" "how" "lights"; grid-template-rows: none; } }
+  .howh { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 16px 0 6px; }
+  .a-how header + div > .howh:first-child { margin-top: 0; }
+  .hsteps { margin: 4px 0; padding-left: 20px; font-size: 14px; line-height: 1.45; } .hsteps li { margin: 3px 0; }
+  ul.hsteps { padding-left: 18px; }
+  .fixes { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px 12px; align-items: center; margin: 10px 0 4px; }
+  .fixes svg { width: 84px; height: 26px; display: block; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+  .fixes b { display: block; font-size: 13.5px; } .fixes span { font-size: 13px; color: var(--muted); }
+  .dw .zone { fill: color-mix(in srgb, var(--accent) 16%, transparent); stroke: var(--accent); stroke-width: 1; }
+  .dw .hblink { animation: hblink 1s steps(1) infinite; }
+  @keyframes hblink { 50% { opacity: .15; } }
+  @media (prefers-reduced-motion: reduce) { .dw .hblink { animation: none; } }
+  .lightsh span { color: var(--muted); font-weight: 500; margin-left: 6px; }
+
+  /* ---------- Updates ---------- */
+  .checks2 { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 6px; }
+  .checks2 li { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+  .checks2 .y, .checks2 .w { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; flex: none; }
+  .checks2 .y { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+  .checks2 .w { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+  .brdrows .li { cursor: default; }
+  .brdrows .li .chip { flex: none; }
+  .brdrows .prog { width: 100%; margin-top: 6px; }
+  .brdrows .prog .small { margin-top: 4px; }
+  .upfoot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: auto; padding-top: 12px; }
+  .card.flexcol { display: flex; flex-direction: column; }
+
+  /* ---------- Log ---------- */
+  .logg { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 0 14px; align-items: stretch;
+    height: calc(100dvh - var(--bar) - var(--nav) - 40px); min-height: 420px; max-width: 1400px; margin: 0 auto; }
+  .logg > .card { display: flex; flex-direction: column; min-height: 0; }
+  .nowbox { background: var(--surface-2); border: 1px solid var(--accent); border-radius: var(--r-sm); padding: 12px 14px; }
+  .nowbox .k { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; }
+  .nowbox .what { font-size: 17px; font-weight: 650; margin: 4px 0 10px; }
+  .nowbox .row { margin-top: 12px; }
+  .stepper { list-style: none; margin: 12px 0 0; padding: 0; overflow: auto; flex: 1 1 auto; min-height: 0; }
+  .stepper li { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; font-size: 13.5px; color: var(--muted); position: relative; }
+  .stepper li::before { content: attr(data-n); width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line-2); display: grid; place-items: center;
+    font-size: 11px; font-weight: 700; flex: none; color: var(--muted); }
+  .stepper li.ok::before { content: "✓"; background: color-mix(in srgb, var(--ok) 18%, transparent); border-color: transparent; color: var(--ok); }
+  .stepper li.now { color: var(--text); font-weight: 650; }
+  .stepper li.now::before { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+  .stepper li .res { font-weight: 400; color: var(--muted); }
+  .logc .log { flex: 1 1 auto; height: auto; min-height: 160px; }
+  .log > div { display: flex; gap: 8px; }
+  .log > div i { width: 6px; height: 6px; border-radius: 50%; background: var(--line-2); flex: none; margin-top: 7px; }
+  .log > div.pg i { background: var(--accent); } .log > div.w i { background: var(--warn); }
+  .logkey { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .logkey i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--line-2); margin-right: 5px; vertical-align: middle; }
+  .logkey i.pg { background: var(--accent); } .logkey i.w { background: var(--warn); }
+  /* The automated tests only in developer mode (Settings) */
+  body:not(.dev) .logg { grid-template-columns: minmax(0, 1fr); max-width: 1100px; }
+  body:not(.dev) .logg .tests { display: none; }
+  .logg > .card { margin-bottom: 0; }
+  @media (orientation: portrait) and (max-width: 700px) {
+    .logg > .card { margin-bottom: 10px; }
+    .logg { display: block; height: auto; }
+    .logc .log { height: 52vh; flex: none; }
+    .stepper { max-height: 240px; }
+  }
+  /* The stick kept on screen (phone or Retroid on its side): every tab in one column of cards */
+  @media (orientation: landscape) and (max-height: 600px) {
+    body.docked:not(:has(.drive.pad)) .tune { grid-template-columns: minmax(0, 1fr); grid-template-areas: "live" "chart" "set" "rec" "imu"; grid-template-rows: none; }
+    body.docked:not(:has(.drive.pad)) .a-chart .chart { flex: none; height: 200px; }
+    body.docked:not(:has(.drive.pad)) :is(.grid2, .drv2) { grid-template-columns: minmax(0, 1fr); }
+    body.docked:not(:has(.drive.pad)) .infog { grid-template-columns: minmax(0, 1fr); grid-template-areas: "info" "how" "lights"; grid-template-rows: none; }
+    body.docked:not(:has(.drive.pad)) .logg { display: block; height: auto; }
+    body.docked:not(:has(.drive.pad)) .logg > .card { margin-bottom: 10px; }
+    body.docked:not(:has(.drive.pad)) .logc .log { height: 60vh; flex: none; }
   }
 </style>
 </head>
@@ -505,6 +838,7 @@
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5"/></symbol>
   <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-3 4h10l-3-4V3M12 13v8"/></symbol>
   <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 7h13l-4-4M17 17H4l4 4"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></symbol>
@@ -526,6 +860,7 @@
     <span class="chip ok" id="stateChip"><span class="dot"></span><span>Balancing</span></span>
     <span class="chip batt"><svg class="i"><use href="#i-batt"/></svg><span class="bt"><b>58%</b><span class="volts"><span class="sep"> · </span>11.4 V</span></span></span>
   </div>
+  <button class="iconbtn on barpin" title="Put the driving controls away" onclick="setDock(false)"><svg class="i"><use href="#i-pin"/></svg></button>
   <button class="iconbtn fullbtn" title="Full screen"><svg class="i"><use href="#i-full"/></svg></button>
   <button class="stop" id="stopBtn"><svg class="i"><use href="#i-pause"/></svg><span>Pause</span></button>
 </header>
@@ -536,10 +871,10 @@
     <div class="drive" id="driveBox" data-layout="stick">
       <div class="stage">
         <div class="stick st"><div class="nub" style="left:56%;top:38%"></div></div>
-        <div class="slider-wrap sl sp ls"><div class="slider"><div class="nub" style="top:34%"></div></div>Move</div>
-        <div class="slider-wrap sl sp rs"><div class="slider across"><div class="nub"></div></div>Turn</div>
-        <div class="slider-wrap sl tk ls"><div class="slider"><div class="nub" style="top:30%"></div></div>Left wheel</div>
-        <div class="slider-wrap sl tk rs"><div class="slider"><div class="nub" style="top:44%"></div></div>Right wheel</div>
+        <div aria-label="Move" class="slider-wrap sl sp ls"><div class="slider"><div class="nub" style="top:34%"></div></div></div>
+        <div aria-label="Turn" class="slider-wrap sl sp rs"><div class="slider across"><div class="nub"></div></div></div>
+        <div aria-label="Left wheel" class="slider-wrap sl tk ls"><div class="slider"><div class="nub" style="top:30%"></div></div></div>
+        <div aria-label="Right wheel" class="slider-wrap sl tk rs"><div class="slider"><div class="nub" style="top:44%"></div></div></div>
         <div class="padcard">
           <div class="row" style="justify-content:space-between"><b>Retroid Pocket Controller</b><span class="chip ok"><span class="dot"></span>Driving</span></div>
           <div class="axes"><div class="axis"><i style="left:50%;top:30%"></i></div><div class="axis"><i style="left:62%;top:50%"></i></div>
@@ -560,12 +895,13 @@
             <button data-l="tank" title="One slider per wheel">Tank</button>
           </div>
           <div class="spacer"></div>
-          <button class="iconbtn sidebtn" title="Stick to the other end" onclick="driveBox.classList.toggle('left')"><svg class="i"><use href="#i-swap"/></svg></button>
+          <button class="iconbtn sidebtn" title="Stick to the other end" onclick="swapSide()"><svg class="i"><use href="#i-swap"/></svg></button>
+          <button class="iconbtn pinbtn" id="pinBtn" title="Keep the controls on every tab" onclick="setDock(!document.body.classList.contains('docked'))"><svg class="i"><use href="#i-pin"/></svg></button>
           <button class="iconbtn" title="Drive settings" onclick="openDrive()"><svg class="i"><use href="#i-gear"/></svg></button>
         </div>
         <div class="pausebig"><button class="btn big danger" id="pauseBig" onclick="toggleRun()">Pause</button></div>
         <div class="card gp">
-          <header><h3>Controller</h3><span class="sub">gamepad, USB or Bluetooth</span><button class="info" onclick="help(this)">i</button></header>
+          <header><h3>Controller</h3><button class="info" onclick="help(this)">i</button></header>
           <p class="help">Any face button pauses, Start resumes. A handheld's own controls count: press a button once to wake it. Needs Chrome or Edge.</p>
           <div class="row"><select class="sel" style="flex:1"><option>Touch only</option><option>0: Xbox Wireless Controller</option></select><button class="btn">Rescan</button></div>
         </div>
@@ -592,6 +928,7 @@
           <header>
             <div class="seg" id="chartSeg"><button class="on">Balance</button><button>IMU</button><button>Battery</button></div>
             <div class="spacer"></div>
+            <button class="iconbtn" id="seriesBtn" title="Series" onclick="togglePicker()"><svg class="i"><use href="#i-layers"/></svg></button>
             <select class="sel"><option>30 s</option><option>2 min</option><option>10 min</option><option>1 h</option></select>
             <button class="iconbtn" id="pauseChart" title="Pause chart" onclick="pinned ? unpin() : pin(curK ?? 120)"><svg class="i"><use href="#i-pause"/></svg></button>
           </header>
@@ -599,31 +936,35 @@
             <div class="cur" id="cur" hidden><span id="curT"></span></div><div id="curDots"></div>
             <button class="live" id="liveBtn" onclick="event.stopPropagation(); unpin()" onpointerdown="event.stopPropagation()" hidden><svg class="i"><use href="#i-play"/></svg>Live</button></div>
           <div class="legend" id="legend"></div>
-          <div class="picker" id="picker" hidden></div>
         </div>
         <div class="card a-rec">
-          <header><h3>Record</h3><span class="sub">every cycle, 960/s</span><button class="info" onclick="help(this)">i</button></header>
-          <p class="help">Tilt, rates, heading, wheels, set points, currents and timing. To catch a stand-up: lay it down, choose “When it balances”, press Record, stand it up.</p>
-          <div class="row">
-            <div class="seg"><button>5 s</button><button class="on">10 s</button><button>20 s</button><button>60 s</button></div>
-            <div class="seg"><button class="on">When it balances</button><button>Now</button></div>
+          <header><h3>Record</h3><button class="info" onclick="help(this)">i</button></header>
+          <p class="help">Tilt, rates, heading, wheels, set points, currents and timing, for the CSV file. Downloading needs a normal browser, not the Wi-Fi sign-in window.</p>
+          <div class="recmain">
+            <button class="recbtn" id="recBtn" title="Record" onclick="recToggle()"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16.5" pathLength="100" id="recRing"/></svg><i></i></button>
+            <div class="rectext">
+              <div class="st" id="recState">Ready</div>
+              <button class="pill" onclick="openDlg('rec')"><svg class="i"><use href="#i-gear"/></svg><span id="recOpts">10 s · when it balances</span></button>
+            </div>
           </div>
-          <div class="row" style="margin-top:12px">
-            <button class="btn primary"><svg class="i"><use href="#i-rec"/></svg>Record</button>
-            <button class="btn"><svg class="i"><use href="#i-down"/></svg>CSV</button>
-            <span class="muted small">Last: 10 s, 9600 rows</span>
-          </div>
+          <div class="cardfoot"><span id="recLast">Last: 10.0 s · 9,600 rows</span><div class="spacer"></div>
+            <a class="btn sm" id="recCsv"><svg class="i"><use href="#i-down"/></svg>CSV</a></div>
         </div>
         <div class="card a-imu">
-          <header><h3>IMU</h3><span class="sub">gyro offsets in use</span><div class="spacer"></div><button class="btn">Zero IMU</button></header>
-          <div class="kv"><dt>X</dt><dd>+0.102 °/s</dd><dt>Y</dt><dd>−0.198 °/s</dd><dt>Z</dt><dd>+0.251 °/s</dd><dt>Saved</dt><dd>yes, noise 0.05 °/s</dd></div>
+          <header><h3>IMU</h3><div class="spacer"></div><button class="btn sm" onclick="openDlg('zero')">Zero…</button></header>
+          <div class="imu">
+            <div data-draw="axes"></div>
+            <div class="offs">
+              <div class="off"><span class="ax">X</span><span class="nm">roll</span><b id="offX">+0.100 <small>°/s</small></b></div>
+              <div class="off"><span class="ax">Y</span><span class="nm">tilt</span><b id="offY">−0.200 <small>°/s</small></b></div>
+              <div class="off"><span class="ax">Z</span><span class="nm">turn</span><b id="offZ">+0.250 <small>°/s</small></b></div>
+            </div>
+          </div>
+          <div class="cardfoot"><span class="tick">✓</span><span id="zeroNote">Zeroed · noise 0.05 °/s</span></div>
         </div>
         <div class="card a-set">
-          <header><h3>Tuning</h3><span class="sub">apply at once</span><div class="spacer"></div>
-            <div class="menu" id="setMenu">
-              <button class="iconbtn" title="More" onclick="setMenu.classList.toggle('open')"><svg class="i"><use href="#i-more"/></svg></button>
-              <div class="list"><button>Export to file</button><button>Import from file…</button><button>Slider limits…</button><button>Revert to saved</button><button style="color:var(--bad)">Factory defaults</button></div>
-            </div>
+          <header><h3>Settings</h3><div class="spacer"></div>
+            <button class="iconbtn" title="More settings options" onclick="openDlg('setopts')"><svg class="i"><use href="#i-more"/></svg></button>
           </header>
           <div class="seg" style="display:flex" id="groupSeg"><button class="on">Balance</button><button>Heading</button><button>Driving</button><button>Limits</button></div>
           <div id="params" style="margin-top:12px"></div>
@@ -632,53 +973,80 @@
     <div class="savebar" id="savebar"><span><b id="dirtyN">1</b> unsaved change</span><button class="btn ghost" onclick="clean()">Revert</button><button class="btn primary" onclick="clean()">Save</button></div>
   </section>
 
-  <!-- ================= Drivers ================= -->
+  <!-- ================= Drivers (proposal 2026-12-17) =================
+       Both boards around a drawing of the robot; Settings and Set-up as
+       lists. Every row opens a dialog with a drawing of what it does. -->
   <section class="page" id="p-drivers">
-    <div class="card job" id="job">
-      <div class="row" style="justify-content:space-between"><b>Identify motor · left board</b><button class="btn danger" onclick="job.classList.remove('show')">Stop</button></div>
-      <div class="bar-track" style="margin-top:10px"><div class="bar-fill" style="width:42%"></div></div>
-      <div class="muted small" style="margin-top:6px">Measuring inductance… 8 s left</div>
+    <div class="jobbar" id="jobbar">
+      <div class="row" style="justify-content:space-between"><b id="jobTitle">Identify motor · left board</b>
+        <button class="btn danger sm" onclick="stopJob()">Stop</button></div>
+      <div class="bar-track" style="margin-top:10px"><div class="bar-fill" id="jobFill" style="width:0%"></div></div>
+      <div class="muted small" style="margin-top:6px" id="jobText">Starting…</div>
     </div>
-    <div class="boards">
-      <div class="card board"><header><h3>Left</h3><span class="sub">node 1</span><span class="chip ok"><span class="dot"></span>RUN</span></header>
-        <dl class="kv"><dt>Firmware</dt><dd>1.13.0 · protocol 12</dd><dt>Supply</dt><dd>11.39 V · 0.12 A</dd><dt>Battery</dt><dd>3S Li-Ion</dd><dt>Motor</dt><dd>11 pp · 2.8 Ω · 145 Kv</dd><dt>Errors</dt><dd>0</dd></dl></div>
-      <div class="card board"><header><h3>Right</h3><span class="sub">node 2</span><span class="chip ok"><span class="dot"></span>RUN</span></header>
-        <dl class="kv"><dt>Firmware</dt><dd>1.13.0 · protocol 12</dd><dt>Supply</dt><dd>11.38 V · 0.10 A</dd><dt>Battery</dt><dd>3S Li-Ion</dd><dt>Motor</dt><dd>11 pp · 2.8 Ω · 145 Kv</dd><dt>Errors</dt><dd>0</dd></dl></div>
-    </div>
-    <div class="apply"><span class="muted">Apply to</span><div class="seg"><button class="on">Both</button><button>Left</button><button>Right</button></div>
-      <div class="spacer"></div><span class="muted">Pause the robot for this tab</span></div>
-    <div class="grid2">
-      <div>
-        <div class="card fold open"><header><h3>Power</h3><span class="sub">3S Li-Ion · 2 A</span></header>
-          <div class="fields">
-            <div class="field"><label>Battery</label><select><option>Li-Ion</option><option>LiPo</option><option>LiHV</option><option>DC supply</option></select></div>
-            <div class="field"><label>Cells</label><select><option>3</option><option>2</option><option>4</option></select></div>
-            <div class="field"><label>Current limit (A)</label><input value="2"></div>
-            <button class="btn">Set</button>
-          </div></div>
-        <div class="card fold"><header><h3>Current loop</h3><span class="sub">P 3 · I 1500 · 0.5 ms</span></header>
-          <div class="fields"><div class="field"><label>P</label><input value="3"></div><div class="field"><label>I</label><input value="1500"></div>
-            <div class="field"><label>Filter (ms)</label><input value="0.5"></div><button class="btn">Set</button></div></div>
-        <div class="card fold"><header><h3>Motor</h3><span class="sub">11 pp · 2.8 Ω · 1.1 mH · 145 Kv</span></header>
-          <div class="fields"><div class="field"><label>Pole pairs</label><input value="11"></div><div class="field"><label>R (Ω)</label><input value="2.8"></div>
-            <div class="field"><label>L (mH)</label><input value="1.1"></div><div class="field"><label>Kv</label><input value="145"></div><button class="btn">Set</button></div></div>
-        <div class="card fold"><header><h3>Anti-cogging</h3><span class="sub">on · table 98%</span></header>
-          <div class="fields"><div class="field"><label>Mode</label><select><option>On</option><option>Off</option><option>Slots only</option></select></div><button class="btn">Set</button></div></div>
-        <div class="card"><div class="actionbar"><button class="btn ghost">Copy report</button><button class="btn ghost">Read again</button><button class="btn">Restart</button><button class="btn">Revert</button><button class="btn primary">Save &amp; restart</button></div></div>
+
+    <div class="card">
+      <header><h3>Motor drivers</h3><div class="spacer"></div>
+        <button class="btn sm devonly" onclick="openDlg('details')">Details</button></header>
+      <div class="ov">
+        <div class="brd" id="btL">
+          <div class="bh"><b>Left</b><span class="muted small">node 1</span><span class="chip ok"><span class="dot"></span>Running</span></div>
+          <div class="nums">
+            <div><div class="k">Supply</div><div class="v">10.84<small>V</small></div></div>
+            <div><div class="k">Motor</div><div class="v">0.21<small>A</small></div></div>
+            <div><div class="k">Speed</div><div class="v">1.8<small>rad/s</small></div></div>
+          </div>
+          <div class="ft">Node 1 · firmware 1.66.0 · no errors</div>
+        </div>
+        <div class="robot"><div data-draw="rear"></div></div>
+        <div class="brd" id="btR">
+          <div class="bh"><b>Right</b><span class="muted small">node 2</span><span class="chip ok"><span class="dot"></span>Running</span></div>
+          <div class="nums">
+            <div><div class="k">Supply</div><div class="v">10.83<small>V</small></div></div>
+            <div><div class="k">Motor</div><div class="v">0.19<small>A</small></div></div>
+            <div><div class="k">Speed</div><div class="v">1.8<small>rad/s</small></div></div>
+          </div>
+          <div class="ft">Node 2 · firmware 1.66.0 · no errors</div>
+        </div>
       </div>
-      <div>
-        <div class="card fold open"><header><h3>Calibrate</h3><span class="sub">the board turns the wheel</span></header>
-          <div class="callout"><b>⚠</b><span>Lift the robot so the wheels turn freely. Stop, Pause or BOOT ends it.</span></div>
-          <div class="row"><button class="btn" onclick="job.classList.add('show');scrollTo(0,0)">Identify motor</button><button class="btn">Align sensor</button></div>
-          <div class="row" style="margin-top:8px"><button class="btn">Measure anti-cogging</button><button class="btn ghost">Refine</button><button class="btn ghost">Clear</button></div></div>
-        <div class="card fold"><header><h3>Motor test</h3><span class="sub">hold to turn, max 0.5 A</span></header>
-          <div class="callout"><b>⚠</b><span>Prop it upright, wheels off the ground.</span></div>
-          <div class="row"><div class="field" style="width:110px"><label>Current (A)</label><input value="0.1"></div>
-            <button class="btn">Hold: back</button><button class="btn">Hold: forwards</button><button class="btn primary">Check both</button></div></div>
-        <div class="card fold"><header><h3>Wiring</h3><span class="sub">side, direction, node</span></header>
-          <div class="row"><button class="btn">Swap left and right</button><button class="btn">Reverse direction</button></div>
-          <div class="fields" style="margin-top:10px"><div class="field"><label>Board at node</label><select><option>1</option></select></div>
-            <div class="field"><label>becomes</label><select><option>3</option></select></div><button class="btn">Change</button></div></div>
+      <div class="pausenote"><b>⏸</b><span>Pause the robot to change settings or run the set-up.</span></div>
+    </div>
+
+    <div class="drv2">
+      <div class="card">
+        <header><h3>Settings</h3><div class="spacer"></div>
+          <button class="iconbtn" title="More" onclick="openDlg('boards')"><svg class="i"><use href="#i-more"/></svg></button></header>
+        <div class="lst">
+          <button class="li" onclick="openDlg('power')"><span class="ic"><svg viewBox="0 0 24 24"><rect x="2.5" y="7" width="17" height="10" rx="2"/><path d="M21.5 10.5v3M7 10v4M11 10v4M15 10v4"/></svg></span>
+            <span class="tx"><div class="tt">Power</div><div class="ts">3S Li-Ion · motor limit 2.5 A</div></span><span class="chev"></span></button>
+          <button class="li devlock" onclick="openDlg('motor')"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3"/></svg></span>
+            <span class="tx"><div class="tt">Motor</div><div class="ts">11 pole pairs · 2.80 Ω · 1.10 mH · 145 Kv</div></span><span class="chev"></span><span class="devtag">Developer mode</span></button>
+          <button class="li devlock" onclick="openDlg('loop')"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 18h4V7h14" stroke-dasharray="2.5 2.5"/><path d="M3 18h4c2 0 2-10 5-10.5S16 7 21 7"/></svg></span>
+            <span class="tx"><div class="tt">Current loop</div><div class="ts">P 3 · I 1500 · filter 0.5 ms</div></span><span class="chev"></span><span class="devtag">Developer mode</span></button>
+          <button class="li" onclick="openDlg('cogmode')"><span class="ic"><svg viewBox="0 0 24 24"><path d="M2.5 9q2-4 4 0t4 0 4 0 4 0 4 0"/><path d="M2.5 16.5h19"/></svg></span>
+            <span class="tx"><div class="tt">Anti-cogging</div><div class="ts"><span class="diff">left On, right Off</span></div></span><span class="chev"></span></button>
+        </div>
+        <div class="gap-auto"></div>
+        <div class="savefoot" id="savefoot">
+          <span class="note"><span class="tick">✓</span><span id="saveNote">Saved on both boards</span></span>
+          <button class="btn ifdirty" onclick="setDirty(false)">Revert</button>
+          <button class="btn primary ifdirty" onclick="setDirty(false)">Save &amp; restart</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <header><h3>Set-up</h3></header>
+        <div class="lst">
+          <button class="li" onclick="openDlg('identify')"><span data-draw="thIdentify"></span>
+            <span class="tx"><div class="tt">Identify motor</div></span><span class="chev"></span></button>
+          <button class="li" onclick="openDlg('align')"><span data-draw="thAlign"></span>
+            <span class="tx"><div class="tt">Align sensor</div><div class="ts">After moving the motor, magnet or sensor</div></span><span class="chev"></span></button>
+          <button class="li" onclick="openDlg('cog')"><span data-draw="thCog"></span>
+            <span class="tx"><div class="tt">Anti-cogging table</div><div class="ts">Left: bumps 48 mA · Right: none yet</div></span><span class="chev"></span></button>
+          <button class="li" onclick="openDlg('test')"><span data-draw="thTest"></span>
+            <span class="tx"><div class="tt">Motor test</div></span><span class="chev"></span></button>
+          <button class="li" onclick="openDlg('wiring')"><span data-draw="thWiring"></span>
+            <span class="tx"><div class="tt">Wiring</div><div class="ts">Sides, directions and node numbers</div></span><span class="chev"></span></button>
+        </div>
       </div>
     </div>
   </section>
@@ -686,170 +1054,224 @@
   <!-- ================= Updates ================= -->
   <section class="page" id="p-updates">
     <div class="grid2">
-      <div class="card ota" id="ota" data-s="idle">
-        <header><h3>Robot firmware</h3><span class="sub">controller (ESP32-S31)</span><button class="info" onclick="help(this)">i</button></header>
-        <p class="help">From the firmware build: .pio/build/s31zero/firmware.bin. Settings are kept. If the new firmware doesn't run for 10 seconds, the robot goes back to this one by itself.</p>
-        <div class="ver"><span class="big">0.9.2</span><span class="muted">running · build a3ee094 · 17 Dec</span></div>
+      <div class="card ota flexcol" id="ota" data-s="idle">
+        <header><h3>Robot firmware</h3><button class="info" onclick="help(this)">i</button></header>
+        <p class="help">From the firmware build: .pio/build/s31zero/firmware.bin (not firmware.factory.bin). Settings are kept. If the new firmware doesn't run for 10 seconds, the robot goes back to this one by itself.</p>
+        <div class="ver"><span class="big">0.9.4</span><span class="muted">running · build 1ac71ff · 17 Dec</span></div>
         <div class="s-idle">
           <div class="drop" onclick="otaFile()"><svg class="i"><use href="#i-updates"/></svg><div><b>Choose firmware.bin</b></div><div class="small">or drop it here</div></div>
         </div>
         <div class="s-file">
-          <div class="arrow"><span class="from">0.9.2</span><span>→</span><span class="to">0.9.3</span></div>
-          <div class="muted small">firmware.bin · 1.27 MB · built 18 Dec</div>
-          <ul class="checks">
-            <li><span class="y">✓</span>Firmware for this robot (SBR)</li>
+          <div class="arrow"><span class="from">0.9.4</span><span>→</span><span class="to">0.9.5</span></div>
+          <div class="muted small">firmware.bin · 1.31 MB · built 18 Dec</div>
+          <ul class="checks2">
+            <li><span class="y">✓</span>Firmware for this robot (SBR-1A2B)</li>
             <li><span class="y">✓</span>Motors paused</li>
-            <li><span class="y">✓</span>No driver update running</li>
-            <li><span class="y">✓</span>Battery 58%</li>
+            <li><span class="y">✓</span>No driver update or set-up running</li>
+            <li><span class="y">✓</span>Power: 58%</li>
           </ul>
-          <div class="row"><button class="btn primary" onclick="otaRun()">Install 0.9.3</button><button class="btn ghost" onclick="ota.dataset.s='idle'">Cancel</button></div>
+          <div class="row"><button class="btn primary" onclick="otaRun()"><svg class="i"><use href="#i-updates"/></svg>Install 0.9.5</button><button class="btn ghost" onclick="ota.dataset.s='idle'">Cancel</button></div>
         </div>
         <div class="s-run">
           <ol class="steps" id="otaSteps">
             <li data-k="up"><span class="n">1</span><div>Sending<div class="sub" id="upText">0%</div><div class="bar-track" style="margin-top:6px"><div class="bar-fill" id="upBar"></div></div></div></li>
-            <li data-k="rs"><span class="n">2</span><div>Restarting<div class="sub">the robot starts the new firmware</div></div></li>
-            <li data-k="rc"><span class="n">3</span><div>Reconnecting<div class="sub">rejoin SBR-1A2B if the phone left it</div></div></li>
-            <li data-k="ck"><span class="n">4</span><div>Checking<div class="sub">the robot reports its version</div></div></li>
+            <li data-k="rs"><span class="n">2</span><div>Restarting<div class="sub">The robot starts the new firmware</div></div></li>
+            <li data-k="rc"><span class="n">3</span><div>Reconnecting<div class="sub">Join SBR-1A2B again if the phone left it</div></div></li>
+            <li data-k="ck"><span class="n">4</span><div>Checking<div class="sub">The robot reports its version</div></div></li>
           </ol>
           <div class="done-card"><div class="tick"><svg class="i"><use href="#i-check"/></svg></div>
-            <div style="font-size:20px;font-weight:700">Updated to 0.9.3</div><div class="muted small">in 21 s · settings kept</div>
+            <div style="font-size:20px;font-weight:700">Updated to 0.9.5</div><div class="muted small">in 21 s · settings kept</div>
             <button class="btn" style="margin-top:12px" onclick="ota.dataset.s='idle'">Done</button></div>
         </div>
       </div>
-      <div class="card">
-        <header><h3>Motor driver firmware</h3><span class="sub">over CAN, one board after the other</span><button class="info" onclick="help(this)">i</button></header>
-        <p class="help">The update image from the BLDC-Driver build, like minifoc_mk2-1.13.0.bin (not the -full one). About 15 s per board. A board that stops halfway waits in its bootloader: update it again.</p>
-        <div class="drvrow"><div><b>Left</b> <span class="muted small">node 1 · MiniFOC Mk2 rev 2</span></div><span class="chip">1.13.0</span>
-          <div class="bar-track" style="grid-column:1/-1"><div class="bar-fill" style="width:100%;background:var(--ok)"></div></div><div class="muted small">Updated to 1.14.0 ✓</div></div>
-        <div class="drvrow"><div><b>Right</b> <span class="muted small">node 2 · MiniFOC Mk2 rev 2</span></div><span class="chip">1.13.0</span>
-          <div class="bar-track" style="grid-column:1/-1"><div class="bar-fill" style="width:38%"></div></div><div class="muted small">Writing… 38%</div></div>
-        <div class="drop" style="padding:14px"><b>Choose a driver image</b> <span class="small">minifoc_mk2-x.y.z.bin</span></div>
-        <div class="row" style="margin-top:12px"><div class="seg"><button class="on">Both</button><button>Left</button><button>Right</button></div><div class="spacer"></div>
-          <button class="btn primary">Update to 1.14.0</button></div>
+      <div class="card flexcol">
+        <header><h3>Motor driver firmware</h3><button class="info" onclick="help(this)">i</button></header>
+        <p class="help">The update image from the BLDC-Driver build, like minifoc_mk2-1.67.0.bin (not firmware.bin or the -full one). About 15 s per board. A board that stops halfway waits in its bootloader: update it again.</p>
+        <div class="lst brdrows">
+          <div class="li"><span class="ic"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 1.5v2.5M15 1.5v2.5M9 20v2.5M15 20v2.5M1.5 9h2.5M1.5 15h2.5M20 9h2.5M20 15h2.5"/></svg></span>
+            <span class="tx"><div class="tt">Left · node 1</div><div class="ts">MiniFOC Mk2 L rev 2</div>
+              <div class="prog" id="progL" hidden><div class="bar-track"><div class="bar-fill"></div></div><div class="small muted"></div></div></span>
+            <span class="chip">1.66.0</span></div>
+          <div class="li"><span class="ic"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 1.5v2.5M15 1.5v2.5M9 20v2.5M15 20v2.5M1.5 9h2.5M1.5 15h2.5M20 9h2.5M20 15h2.5"/></svg></span>
+            <span class="tx"><div class="tt">Right · node 2</div><div class="ts">MiniFOC Mk2 R rev 2</div>
+              <div class="prog" id="progR" hidden><div class="bar-track"><div class="bar-fill"></div></div><div class="small muted"></div></div></span>
+            <span class="chip">1.66.0</span></div>
+        </div>
+        <div class="drop" style="padding:14px;margin-top:10px" onclick="this.innerHTML='<b>minifoc_mk2-1.67.0.bin</b> <span class=small>version 1.67.0</span>'; drvUp.disabled = false; drvUp.textContent = 'Update to 1.67.0'">
+          <b>Choose a driver image</b> <span class="small">minifoc_mk2-x.y.z.bin</span></div>
+        <div class="upfoot"><div class="seg"><button class="on">Both</button><button>Left</button><button>Right</button></div><div class="spacer"></div>
+          <button class="btn primary" id="drvUp" disabled onclick="drvUpdate()">Update</button></div>
       </div>
     </div>
   </section>
 
   <!-- ================= Log ================= -->
   <section class="page" id="p-log">
-    <div class="card fold open"><header><h3>Automated tests</h3><span class="sub">stage8-driving.json · 9 steps · about 10 min</span></header>
-      <div class="test-now">Push it forwards gently and let go.</div>
-      <div class="bar-track"><div class="bar-fill" style="width:33%"></div></div>
-      <div class="row" style="margin-top:12px"><button class="btn primary">Continue</button><button class="btn danger">Stop test</button><div class="spacer"></div><button class="btn ghost">Load test file…</button></div>
-      <ol class="test-steps"><li class="ok">Wait until it balances</li><li class="ok">Top speed 0.5 m/s</li><li class="now">Push forwards (record 15 s)</li><li>Push backwards (record 15 s)</li><li>Drive forwards 2 s</li></ol>
-    </div>
-    <div class="card"><header><h3>Log</h3><div class="spacer"></div>
-      <div class="seg"><button class="on">All</button><button>Robot</button><button>This page</button></div>
-      <button class="iconbtn on" title="Follow">↧</button><button class="iconbtn" title="Export"><svg class="i"><use href="#i-down"/></svg></button></header>
-      <div class="log">
-        <div><span class="t">+    0.412</span>SBR 0.9.2 (git a3ee094)</div>
-        <div><span class="t">+    0.508</span>IMU: LSM6DSV16X ok, 960 Hz</div>
-        <div><span class="t">+    1.203</span>CAN: left 1.13.0, right 1.13.0</div>
-        <div><span class="t">+    3.911</span>Drivers: both RUN</div>
-        <div class="pg"><span class="t">14:02:11</span>Connected</div>
-        <div class="pg"><span class="t">14:02:15</span>Resume</div>
-        <div><span class="t">+   21.774</span>Balancing</div>
-        <div class="w"><span class="t">+   64.019</span>Tipped over (27°)</div>
-        <div class="pg"><span class="t">14:03:02</span>Saved</div>
+    <div class="logg">
+      <div class="card tests">
+        <header><h3>Automated tests</h3><span class="sub">stage8-driving.json</span><div class="spacer"></div><button class="btn sm ghost">Load…</button></header>
+        <div class="nowbox">
+          <div class="k">Step 3 of 9 · recording 15 s</div>
+          <div class="what">Push it forwards gently and let go.</div>
+          <div class="bar-track"><div class="bar-fill" style="width:33%"></div></div>
+          <div class="row"><button class="btn primary">Continue</button><button class="btn danger">Stop test</button></div>
+        </div>
+        <ol class="stepper">
+          <li class="ok" data-n="1"><span>Wait until it balances <span class="res">· ok</span></span></li>
+          <li class="ok" data-n="2"><span>Top speed 0.5 m/s <span class="res">· set</span></span></li>
+          <li class="now" data-n="3"><span>Push forwards (record 15 s)</span></li>
+          <li data-n="4"><span>Push backwards (record 15 s)</span></li>
+          <li data-n="5"><span>Drive forwards 2 s</span></li>
+          <li data-n="6"><span>Drive backwards 2 s</span></li>
+          <li data-n="7"><span>Turn on the spot, 90° each way</span></li>
+          <li data-n="8"><span>Stop and hold for 5 s</span></li>
+          <li data-n="9"><span>Put the settings back</span></li>
+        </ol>
+      </div>
+      <div class="card logc">
+        <header><h3>Log</h3><div class="spacer"></div>
+          <div class="seg"><button class="on">All</button><button>Robot</button><button>This page</button></div>
+          <button class="iconbtn on" title="Follow the newest">↧</button><button class="iconbtn" title="Save to a file"><svg class="i"><use href="#i-down"/></svg></button>
+          <button class="iconbtn" title="Clear"><svg class="i"><use href="#i-trash"/></svg></button></header>
+        <div class="log">
+          <div><i></i><span class="t">+    0.412</span>SBR 0.9.4 (git 1ac71ff)</div>
+          <div><i></i><span class="t">+    0.508</span>IMU: LSM6DSV16X ok, 960 Hz</div>
+          <div><i></i><span class="t">+    1.203</span>CAN: left 1.66.0, right 1.66.0</div>
+          <div><i></i><span class="t">+    3.911</span>Drivers: both RUN</div>
+          <div class="pg"><i></i><span class="t">14:02:11</span>Connected</div>
+          <div class="pg"><i></i><span class="t">14:02:15</span>Resume</div>
+          <div><i></i><span class="t">+   21.774</span>Balancing</div>
+          <div class="w"><i></i><span class="t">+   64.019</span>Tipped over (27°)</div>
+          <div class="pg"><i></i><span class="t">14:03:02</span>Saved</div>
+          <div class="pg"><i></i><span class="t">14:03:40</span>Test: stage8-driving.json started</div>
+          <div><i></i><span class="t">+  103.250</span>Recording 15 s (when it balances)</div>
+        </div>
+        <div class="logkey"><span><i></i>robot</span><span><i class="pg"></i>this page</span><span><i class="w"></i>warning</span></div>
       </div>
     </div>
   </section>
 
   <!-- ================= Info ================= -->
+  <!-- ================= Info (proposal 2026-12-18) =================
+       Info and Status lights on the left, How to on the right. Each How to
+       row gives the short answer; it opens a dialog with a drawing and the steps. -->
   <section class="page" id="p-info">
-    <div class="grid2">
-      <div>
-        <div class="card"><header><h3>This robot</h3></header>
-          <dl class="kv">
-            <dt>Wi-Fi</dt><dd>SBR-1A2B</dd>
-            <dt>Password</dt><dd>•••••••• <button class="info" title="Show">👁</button> <button class="info" title="Copy">⧉</button></dd>
-            <dt>Address</dt><dd>192.168.4.1 <button class="info" title="Copy">⧉</button></dd>
-            <dt>Firmware</dt><dd>0.9.2 · a3ee094</dd>
-            <dt>Drivers</dt><dd>1.13.0 · 1.13.0</dd>
-            <dt>Power</dt><dd>3S Li-Ion · 58% · 11.39 V</dd>
-            <dt>This screen</dt><dd id="screenSize">-</dd>
-          </dl>
-        </div>
-        <div class="card"><header><h3>Status light</h3></header>
-          <div class="lights">
-            <div><i class="wheel"></i>Motors not started (slow colour cycle)</div>
-            <div><i style="--c:#30d060"></i>Paused: motors on at 0 A</div>
-            <div><i style="--c:#f0d020"></i>Waiting to be held upright</div>
-            <div><i style="--c:#ffffff"></i>Balancing</div>
-            <div><i style="--c:#c02020"></i>Fell over, safety stop, or a driver fault</div>
-            <div><i class="bright flash" style="--c:#ff1a1a"></i>Bright flash: an IMU data fault (check its connection)</div>
-            <div><i class="bright" style="--c:#ff1a1a"></i>Bright, steady: the IMU hasn't answered since switching on</div>
-            <div><i style="--c:#e040e0"></i>Motor test from the serial console</div>
-          </div></div>
+    <div class="infog">
+      <div class="card a-info"><header><h3>Info</h3></header>
+        <dl class="kv">
+          <dt>Wi-Fi</dt><dd>SBR-1A2B</dd>
+          <dt>Password</dt><dd>•••••••• <button class="info" title="Show">👁</button> <button class="info" title="Copy">⧉</button></dd>
+          <dt>Address</dt><dd>192.168.4.1 <button class="info" title="Copy">⧉</button></dd>
+          <dt>Firmware</dt><dd>0.9.4 · 1ac71ff</dd>
+          <dt>Drivers</dt><dd>1.66.0 · 1.66.0</dd>
+          <dt>Power</dt><dd>3S Li-Ion · 58% · 11.39 V</dd>
+          <dt>This screen</dt><dd id="screenSize">-</dd>
+        </dl>
       </div>
-      <div class="card"><header><h3>How to</h3></header>
-        <details class="how"><summary>Start balancing</summary><p>Start the motors (Tune), wait for both RUN, press Resume, then hold it upright and still: it takes over.</p></details>
-        <details class="how"><summary>Stop</summary><p>Pause (top right), any face button on a gamepad, or BOOT on the board. Hold it first: it falls over.</p></details>
-        <details class="how"><summary>After a fall</summary><p>The motors cut out past 25° forwards or back, or 30° sideways. Resume and stand it up.</p></details>
-        <details class="how"><summary>Drive</summary><p>Let go and it stops and holds its place. It also stops if the page loses its connection.</p></details>
-        <details class="how"><summary>Use a gamepad</summary><p>Press a button once to wake it; touch controls hide. Face buttons pause, Start resumes.</p></details>
-        <details class="how"><summary>It turns by itself</summary><p>Lay it down still and press Zero IMU (Tune).</p></details>
-        <details class="how"><summary>It creeps or leans</summary><p>Adjust Balance angle (Tune), then Save.</p></details>
+      <div class="card a-how"><header><h3>How to</h3></header><div id="howList"></div></div>
+      <div class="card a-lights"><header><h3>Status lights</h3></header>
+        <h4 class="lightsh" style="margin-top:0">Controller board</h4>
+        <div class="lights">
+          <div><i class="wheel"></i>Motors not started (slow colour cycle)</div>
+          <div><i style="--c:#30d060"></i>Paused: motors on at 0 A</div>
+          <div><i style="--c:#f0d020"></i>Waiting to be held upright</div>
+          <div><i style="--c:#ffffff"></i>Balancing</div>
+          <div><i style="--c:#c02020"></i>Fell over, safety stop, or a driver fault</div>
+          <div><i class="bright flash" style="--c:#ff1a1a"></i>Bright flash: an IMU data fault (check its connection)</div>
+          <div><i class="bright" style="--c:#ff1a1a"></i>Bright, steady: the IMU hasn't answered since switching on</div>
+          <div><i style="--c:#e040e0"></i>Motor test from the serial console</div>
+          <div><i style="--c:#3050ff"></i>BOOT held over 1 s (keep holding for 5 s)</div>
+          <div><i class="flash" style="--c:#3050ff"></i>Flashing for 3 s: Wi-Fi back to its own network</div>
+        </div>
+        <h4 class="lightsh">Motor drivers</h4>
+        <div class="lights">
+          <div><i style="--c:#ff2020"></i>Driver chip fault (DRV8316)</div>
+          <div><i class="flash" style="--c:#ff2020"></i>Battery empty (CRITICAL)</div>
+          <div><i class="flash" style="--c:#ffa000"></i>Battery low: the motors won't start</div>
+          <div><i class="flash" style="--c:#ff20ff"></i>Battery above full: check the cell count and type</div>
+          <div><i style="--c:#ff20ff"></i>Anti-cogging calibration running</div>
+          <div><i style="--c:#20ff40"></i>Motors running, currents arriving</div>
+          <div><i style="--c:#ffa000"></i>Motors running, no currents arriving (0 A)</div>
+          <div><i style="--c:#20ff40"></i>Motors not started: waiting for Start motors</div>
+          <div><i class="flash" style="--c:#ff2020"></i>Motors failed to start (Start motors tries again)</div>
+          <div><i class="flash" style="--c:#2040ff"></i>No node ID set (Drivers tab)</div>
+        </div>
+        <p class="muted small" style="margin:12px 0 0">Driver firmware before 1.10 has one plain light instead: it blinks fast unset, blips each second waiting, stays on running.</p>
       </div>
     </div>
   </section>
 
-  <!-- ================= Settings (proposal) ================= -->
+  <!-- ================= Settings (as built 2026-12-17) =================
+       Rows like the Drivers tab; joining opens a dialog; Developer mode
+       shows the automated tests on the Log tab. -->
   <section class="page" id="p-settings">
-    <div class="grid2">
+    <div class="grid2" style="max-width:1100px;margin:0 auto">
       <div>
-        <div class="card"><header><h3>Wi-Fi</h3><span class="sub">proposal</span><button class="info" onclick="help(this)">i</button></header>
-          <p class="help">Joined to a network, the robot keeps its own network on too (unless you switch it off), so you can always reach it at 192.168.4.1. If it can't join within 30 s of switching on, it starts its own network by itself. To get back to its own network from anywhere: hold BOOT for 5 s while it's paused (the light flashes blue).</p>
-          <div class="wstat">
-            <div><span class="dot ok"></span><b>Joined HomeNet</b><span class="muted small"> · signal good (−58 dBm)</span></div>
-            <div class="muted small">192.168.1.47 · sbr-1a2b.local</div>
-            <div><span class="dot ok"></span><b>Own network SBR-1A2B</b><span class="muted small"> · on · 1 connected (you) · 192.168.4.1</span></div>
+        <div class="card flexcol"><header><h3>Wi-Fi</h3><button class="info" onclick="help(this)">i</button></header>
+          <p class="help">Joined to a network, the robot keeps its own network on too (unless you switch it off), so you can always reach it at 192.168.4.1. If it can't find the network it joined for 30 s, its own network comes on by itself. It only sees 2.4 GHz networks. Changes only while paused.</p>
+          <div class="lst">
+            <div class="li" style="cursor:default"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="17" r="1.6"/><path d="M8.5 13.5a5 5 0 0 1 7 0M5.5 10.5a9.2 9.2 0 0 1 13 0"/><path d="M12 19v3"/></svg></span>
+              <span class="tx"><div class="tt"><span class="sdot ok"></span>Own network SBR-1A2B</div><div class="ts">On · 1 connected · 192.168.4.1</div></span>
+              <button class="btn sm">Change…</button></div>
+            <div class="li" style="cursor:default"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="18" r="1.6"/><path d="M8.5 14.5a5 5 0 0 1 7 0M5.5 11.5a9.2 9.2 0 0 1 13 0M2.5 8.5a13.5 13.5 0 0 1 19 0"/></svg></span>
+              <span class="tx"><div class="tt"><span class="sdot ok"></span>Joined HomeNet</div><div class="ts">Signal good (−58 dBm) · <a href="#">sbr-1a2b.local</a> · <a href="#">192.168.1.47</a></div></span>
+              <button class="btn sm ghost" style="color:var(--bad)">Forget</button></div>
+            <label class="li"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></span>
+              <span class="tx"><div class="tt">Keep its own network on too</div><div class="ts">Recommended</div></span>
+              <input type="checkbox" class="switch" checked></label>
+            <button class="li" onclick="openDlg('join')"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="18" r="1.6"/><path d="M8.5 14.5a5 5 0 0 1 7 0M5.5 11.5a9.2 9.2 0 0 1 13 0M2.5 8.5a13.5 13.5 0 0 1 19 0"/></svg></span>
+              <span class="tx"><div class="tt">Join a network</div><div class="ts">(Instead of the two rows above when not joined.)</div></span><span class="chev"></span></button>
           </div>
-          <div class="seg" style="display:flex;margin:12px 0" id="wifiSeg"><button data-w="ap">Own network only</button><button class="on" data-w="sta">Join a network</button></div>
-          <div id="wifiJoin">
-            <div class="row"><b class="small">Networks</b><div class="spacer"></div><button class="btn sm"><svg class="i"><use href="#i-refresh"/></svg>Scan</button></div>
-            <div class="nets">
-              <button class="net on"><span class="bars b4"><i></i><i></i><i></i><i></i></span>HomeNet<span class="muted small">joined</span><svg class="i lock"><use href="#i-lock"/></svg></button>
-              <button class="net" onclick="this.parentElement.querySelectorAll('.net').forEach(n=>n.classList.toggle('pick', n===this))"><span class="bars b3"><i></i><i></i><i></i><i></i></span>Workshop<svg class="i lock"><use href="#i-lock"/></svg></button>
-              <button class="net"><span class="bars b2"><i></i><i></i><i></i><i></i></span>Neighbour-5G<span class="muted small">5 GHz: can't join</span></button>
-              <button class="net"><span class="bars b1"><i></i><i></i><i></i><i></i></span>Café guest<span class="muted small">open</span></button>
-            </div>
-            <div class="fields" style="margin-top:10px">
-              <div class="field"><label>Password for Workshop</label><input class="inp" type="password" value="hunter2hunter2"></div>
-              <button class="btn primary">Join</button>
-            </div>
-            <label class="check"><input type="checkbox" checked> Keep its own network on too <span class="muted small">(recommended)</span></label>
-            <div class="row" style="margin-top:10px"><button class="btn sm ghost">Other network…</button><div class="spacer"></div><button class="btn sm danger ghost">Forget HomeNet</button></div>
-          </div>
-          <div class="sep"></div>
-          <div class="row"><b class="small">Own network</b><div class="spacer"></div><span class="muted small">SBR-1A2B · ••••••••</span><button class="btn sm">Change…</button></div>
+          <div class="cardfoot">Lost it? Hold BOOT for 5 s while paused: it goes back to its own network.</div>
         </div>
       </div>
       <div>
-        <div class="card"><header><h3>This screen</h3><span class="sub">kept on this device</span></header>
+        <div class="card flexcol"><header><h3>This screen</h3></header>
           <div class="small muted" style="margin-bottom:6px">Theme</div>
-
           <div class="themes" id="themes">
             <button class="theme" data-th="dark"><div class="pic"><b></b><b></b><b class="a"></b></div><div class="lab">Dark<span class="tick">✓</span></div></button>
             <button class="theme" data-th="light"><div class="pic"><b></b><b></b><b class="a"></b></div><div class="lab">Light<span class="tick">✓</span></div></button>
             <button class="theme" data-th="oled"><div class="pic"><b></b><b></b><b class="a"></b></div><div class="lab">OLED<span class="tick">✓</span></div></button>
           </div>
-        
           <div class="small muted" style="margin:14px 0 6px">Colour</div>
           <div class="swatches" id="swatches"><button class="sw" data-ac="blue" title="Blue" style="--d:#4fa3ff;--l:#1f6fd1"><span></span></button><button class="sw" data-ac="teal" title="Teal" style="--d:#2dd4bf;--l:#0f8a7e"><span></span></button><button class="sw" data-ac="green" title="Green" style="--d:#4ade80;--l:#18914a"><span></span></button><button class="sw" data-ac="orange" title="Orange" style="--d:#ff9f43;--l:#c25e00"><span></span></button><button class="sw" data-ac="pink" title="Pink" style="--d:#f472b6;--l:#c2255c"><span></span></button><button class="sw" data-ac="purple" title="Purple" style="--d:#a78bfa;--l:#7048e8"><span></span></button></div>
-        </div>
+          <div class="lst" style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px">
+            <label class="li"><span class="ic"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg></span>
+              <span class="tx"><div class="tt">Developer mode</div></span>
+              <input type="checkbox" class="switch" onchange="document.body.classList.toggle('dev', this.checked)"></label>
+          </div>
+                  </div>
       </div>
     </div>
   </section>
 </main>
 
+<!-- The stick kept on screen on every tab: Drive's pin button turns it on -->
+<aside class="dock" aria-label="Driving controls">
+  <div class="end l">
+    <div class="dockbox"><div class="stick"><div class="nub" style="left:50%;top:50%"></div></div>
+      <button class="iconbtn dsw" title="Stick to the other end" onclick="swapSide()"><svg class="i"><use href="#i-swap"/></svg></button>
+      <button class="iconbtn on dpin" title="Keep the controls on every tab" onclick="setDock(false)"><svg class="i"><use href="#i-pin"/></svg></button></div>
+    <div aria-label="Move" class="slider-wrap sp"><div class="slider"><div class="nub" style="top:50%"></div></div></div>
+    <div aria-label="Left wheel" class="slider-wrap tk"><div class="slider"><div class="nub" style="top:50%"></div></div></div>
+  </div>
+  <div class="end r">
+    <div class="dockbox"><div class="stick"><div class="nub" style="left:50%;top:50%"></div></div>
+      <button class="iconbtn dsw" title="Stick to the other end" onclick="swapSide()"><svg class="i"><use href="#i-swap"/></svg></button>
+      <button class="iconbtn on dpin" title="Keep the controls on every tab" onclick="setDock(false)"><svg class="i"><use href="#i-pin"/></svg></button></div>
+    <div aria-label="Turn" class="slider-wrap sp"><div class="slider across"><div class="nub" style="left:50%"></div></div></div>
+    <div aria-label="Right wheel" class="slider-wrap tk"><div class="slider"><div class="nub" style="top:50%"></div></div></div>
+  </div>
+</aside>
+
 <nav class="bottomnav" id="bottomnav"></nav>
+<div class="tip" id="tip" hidden></div>
 
 <!-- Drive settings: a dialog, so it fits however the screen is held. Each
      scheme has its own feel; profiles keep a whole set under a name. -->
 <div class="dlg" id="driveDlg" hidden onclick="if (event.target === this) closeDrive()">
   <div class="box" role="dialog" aria-modal="true" aria-label="Drive settings">
-    <header><h3>Drive settings</h3><span class="muted small">kept on this device</span><div class="spacer"></div>
+    <header><h3>Drive settings</h3><div class="spacer"></div>
       <button class="btn primary sm" onclick="closeDrive()">Done</button></header>
     <div class="dgrid">
       <div>
@@ -871,7 +1293,6 @@
         </div>
         <h4>Gamepad</h4>
         <label class="dsl"><span>Deadzone</span><input type="range" min="0" max="30" data-g="dz"><b></b></label>
-        <p class="muted small" style="margin:4px 0 0">For stick drift; then the scheme's feel applies.</p>
       </div>
       <div>
         <h4>Scheme</h4>
@@ -881,9 +1302,28 @@
           <div class="feelrows"></div>
         </div>
         <div class="key" id="feelKey"></div>
-        <p class="muted small" style="margin:8px 0 0"><span id="feelNote"></span> Top speed and turn rate are the robot's own: <a href="#tune" onclick="closeDrive()">Tune</a>.</p>
+        <p class="muted small" style="margin:8px 0 0">Top speed and turn rate: <a href="#tune" onclick="closeDrive()">Tune</a>.</p>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- Series: a dialog, as on the page -->
+<div class="dlg" id="seriesDlg" hidden onclick="if (event.target === this) togglePicker()">
+  <div class="box narrow" role="dialog" aria-modal="true" aria-label="Series">
+    <header><h3>Series</h3><span class="muted small">Balance chart</span><div class="spacer"></div>
+      <button class="btn primary sm" onclick="togglePicker()">Done</button></header>
+    <div class="picker" id="picker" hidden></div>
+  </div>
+</div>
+
+<!-- Every other sub-menu: one dialog, filled in by openDlg() -->
+<div class="dlg" id="gdlg" hidden onclick="if (event.target === this) closeDlg()">
+  <div class="box narrow" id="gBox" role="dialog" aria-modal="true">
+    <header><h3 id="gTitle"></h3><span class="muted small" id="gSub"></span><div class="spacer"></div>
+      <button class="btn primary sm" id="gDone" onclick="closeDlg()">Done</button></header>
+    <div id="gBody"></div>
+    <footer id="gFoot"></footer>
   </div>
 </div>
 
@@ -926,7 +1366,12 @@
   document.querySelectorAll(".seg").forEach((g) => g.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
     g.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
   })));
-  layoutSeg.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => (driveBox.dataset.layout = b.dataset.l)));
+  function setLayout(l) { driveBox.dataset.layout = document.body.dataset.layout = l; layoutSeg.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.dataset.l === l)); }
+  document.body.dataset.layout = driveBox.dataset.layout;
+  layoutSeg.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setLayout(b.dataset.l)));
+  function swapSide() { const l = driveBox.classList.toggle("left"); document.body.classList.toggle("dockleft", l); }
+  function setDock(on) { document.body.classList.toggle("docked", on); pinBtn.classList.toggle("on", on); localStorage.setItem("mock.dock", on ? "1" : "0"); }
+  setDock(new URLSearchParams(location.search).has("dock") || localStorage.getItem("mock.dock") === "1");
   function togglePad() { const on = driveBox.classList.toggle("pad"); padPick.querySelectorAll(".pick").forEach((x) => x.classList.toggle("on", (x.dataset.p === "pad") === on)); }
   // Drive settings dialog. Curve: deadzone d, then |out| = u^(1 + 2·expo) with
   // u = (|in| − d) / (1 − d): expo 50 % is the old SBR's square.
@@ -961,7 +1406,6 @@
     document.querySelector("#feel svg").innerHTML = `<path class="ax" d="M6 50H94M50 6V94"/>${turn}<path class="mv" d="${path(g("em"))}"/>`;
     feelKey.innerHTML = scheme === "tank" ? `<span><i></i>each wheel</span><span>slider → what is sent</span>`
       : `<span><i></i>move</span><span><i class="t"></i>turn</span><span>${scheme === "stick" ? "stick" : "slider"} → what is sent</span>`;
-    feelNote.textContent = SCHEME[scheme].note;
     const gi = document.querySelector("[data-g=dz]"); gi.value = feel.gdz; gi.nextElementSibling.textContent = feel.gdz + "%";
     profSel.innerHTML = Object.keys(profiles).map((n) => `<option${n === profName ? " selected" : ""}>${n}</option>`).join("");
     const dirty = JSON.stringify(feel) !== JSON.stringify(profiles[profName]);
@@ -995,7 +1439,25 @@
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrive(); });
   let mph = false;
   function switchUnit(s) { mph = !mph; s.querySelector(".below").textContent = mph ? "0.7 mph" : "1.2 km/h"; }
-  function help(b) { b.classList.toggle("on"); b.closest(".card").querySelector(".help").classList.toggle("show"); }
+  // (i) on a card: a tooltip under it; a tap anywhere else closes it (proposal 2026-12-17)
+  let tipFor = null;
+  function help(b) {
+    if (tipFor === b) return hideTip();
+    hideTip();
+    tip.textContent = b.closest(".card").querySelector(".help").textContent;
+    tip.hidden = false; tipFor = b; b.classList.add("on");
+    const r = b.getBoundingClientRect(), w = Math.min(300, innerWidth - 24);
+    tip.style.width = w + "px";
+    const x = Math.max(12, Math.min(innerWidth - w - 12, r.left + r.width / 2 - w / 2));
+    tip.style.left = x + "px"; tip.style.top = r.bottom + 10 + "px";
+    tip.style.setProperty("--ax", r.left + r.width / 2 - x + "px");
+  }
+  function hideTip() { if (!tipFor) return; tip.hidden = true; tipFor.classList.remove("on"); tipFor = null; }
+  document.addEventListener("pointerdown", (e) => { if (tipFor && e.target !== tipFor && !tip.contains(e.target)) hideTip(); }, true);
+  addEventListener("scroll", hideTip, true);
+  // (i) on a tuning gain: a dialog with its drawing, what it does and its range
+  let gainKey = "kTilt";
+  function gainHelp(k) { gainKey = k; openDlg("gain"); }
   document.querySelectorAll(".card.fold > header").forEach((h) => (h.onclick = () => h.parentElement.classList.toggle("open")));
 
   // Run state: Pause in the app bar on every tab, big one on Drive
@@ -1057,36 +1519,36 @@
       <rect class="body" x="${x - 10}" y="${y - 7}" width="20" height="14" rx="3"/><path class="fx" d="M${x} ${y - 7}V${y - 15}" style="stroke-width:1.6"/></g>`;
   const norm = (k) => { const p = PARAMS.find((q) => q[0] === k); return (val[k] - p[4]) / (p[5] - p[4]); };
   const FIGS = {
-    kTilt: (t) => [gnd + `<path class="ref" d="M50 58V12"/>` + side(50, 14) + arc(50, 58, 34, 0, 14, "dist", false)
-      + arrow(60, 58, 60 + 50 * t, 58), "leans → the wheels drive under it"],
-    kRate: (t) => [gnd + side(46, 10) + arc(46, 58, 50, -4, 22, "dist") + arc(46, 58, 40, 22, 22 - 40 * t),
-      "falling fast → pushes back harder"],
-    kSpeed: (t) => [gnd + side(64) + arrow(76, 40, 104, 40, "dist") + arrow(52, 40, 52 - 44 * t, 40),
-      "rolling away → slows it"],
-    kPos: (t) => [gnd + `<path class="ref" d="M30 70V8"/>` + side(30, 0, "ghost") + side(84) + arrow(72, 30, 72 - 40 * t, 30),
-      "moved from the start → back to it"],
+    kTilt: (t) => [gnd + `<path class="ref" d="M50 58V12"/>` + side(50, 14) + arc(50, 58, 34, 0, 14, "Dist", false)
+      + arrow(60, 58, 60 + 50 * t, 58), "Leans → the wheels drive under it"],
+    kRate: (t) => [gnd + side(46, 10) + arc(46, 58, 50, -4, 22, "Dist") + arc(46, 58, 40, 22, 22 - 40 * t),
+      "Falling fast → pushes back harder"],
+    kSpeed: (t) => [gnd + side(64) + arrow(76, 40, 104, 40, "Dist") + arrow(52, 40, 52 - 44 * t, 40),
+      "Rolling away → slows it"],
+    kPos: (t) => [gnd + `<path class="ref" d="M30 70V8"/>` + side(30, 0, "Ghost") + side(84) + arrow(72, 30, 72 - 40 * t, 30),
+      "Moved from the start → back to it"],
     trim: () => { const a = val.trim * 3;
-      return [gnd + `<path class="ref" d="M60 58V8"/>` + side(60, a) + arc(60, 58, 36, 0, a, "fx", false)
-        + `<text class="v" x="${a >= 0 ? 66 : 8}" y="14">${val.trim > 0 ? "+" : ""}${val.trim}°</text>`, "stands still at this tilt (drawn ×3)"]; },
-    kYawRate: (t) => [topView(60, 38) + arc(60, 38, 25, -50, 30, "dist") + arc(60, 38, 31, 30, 30 - 80 * t), "spinning → resists it"],
+      return [gnd + `<path class="ref" d="M60 58V8"/>` + side(60, a) + arc(60, 58, 36, 0, a, "Fx", false)
+        + `<text class="v" x="${a >= 0 ? 66 : 8}" y="14">${val.trim > 0 ? "+" : ""}${val.trim}°</text>`, "Stands still at this tilt"]; },
+    kYawRate: (t) => [topView(60, 38) + arc(60, 38, 25, -50, 30, "Dist") + arc(60, 38, 31, 30, 30 - 80 * t), "Spinning → resists it"],
     kHeading: (t) => [`<path class="ref" d="M60 38V4"/>` + topView(60, 38, 35) + arc(60, 38, 30, 35, 35 - 33 * t),
-      "off course → turns back"],
-    vMax: () => [gnd + side(22) + arrow(36, 36, 36 + 76 * val.vMax / 1.5, 36) + `<text class="v" x="38" y="28">${val.vMax} m/s</text>`, "speed at full stick"],
+      "Off course → turns back"],
+    vMax: () => [gnd + side(22) + arrow(36, 36, 36 + 76 * val.vMax / 1.5, 36) + `<text class="v" x="38" y="28">${val.vMax} m/s</text>`, "Speed at full stick"],
     accel: () => { const T = 3, x0 = 12, w = 100, y0 = 58, h = 46, vt = Math.max(val.vMax, 0.05), tr = vt / val.accel;
       const xr = x0 + w * Math.min(tr, T) / T, yr = y0 - h * vt / 1.5 * Math.min(1, T / tr);
       return [`<path class="gnd" d="M${x0} 8V${y0}H${x0 + w + 4}"/><path class="ref" d="M${x0} ${f1(y0 - h * vt / 1.5)}H${x0 + w}"/>`
         + `<path class="fx" d="M${x0} ${y0}L${f1(xr)} ${f1(yr)}${tr < T ? `H${x0 + w}` : ""}"/><text x="${x0 - 2}" y="69">0</text><text x="${x0 + w - 10}" y="69">3 s</text>`,
-        `top speed in ${tr.toFixed(1)} s`]; },
+        `Top speed in ${tr.toFixed(1)} s`]; },
     turnMax: () => { const a = Math.min(val.turnMax, 359);
-      return [topView(60, 38, a, "ghost") + topView(60, 38) + arc(60, 38, 30, 0, a) + `<text class="v" x="4" y="12">${val.turnMax}°</text>`,
-        "turns this far in 1 s"]; },
+      return [topView(60, 38, a, "Ghost") + topView(60, 38) + arc(60, 38, 30, 0, a) + `<text class="v" x="4" y="12">${val.turnMax}°</text>`,
+        "Turns this far in 1 s"]; },
     iMax: () => { const y = 64 - 52 * val.iMax / 2;
       return [`<path class="gnd" d="M8 64.5H112"/><rect class="bar" x="40" y="${f1(y)}" width="40" height="${f1(64 - y)}"/>`
         + `<rect x="40" y="12" width="40" height="52" class="ref"/><path class="fx" d="M30 ${f1(y)}H90"/>`
-        + `<text class="v" x="92" y="${f1(y + 3)}">${val.iMax} A</text><text x="84" y="18">2 A</text>`, "the most each wheel gets"]; },
+        + `<text class="v" x="92" y="${f1(y + 3)}">${val.iMax} A</text><text x="84" y="18">2 A</text>`, "The most each wheel gets"]; },
     engage: () => { const e = val.engage * 3, r = 52, pt = (a) => `${f1(60 + r * Math.sin(a * R))} ${f1(58 - r * Math.cos(a * R))}`;
       return [gnd + `<path class="zone" d="M60 58L${pt(-e)}A${r} ${r} 0 0 1 ${pt(e)}Z"/>` + side(60)
-        + `<text class="v" x="${f1(66 + r * Math.sin(e * R))}" y="16">±${val.engage}°</text>`, "takes over inside this (drawn ×3)"]; },
+        + `<text class="v" x="${f1(66 + r * Math.sin(e * R))}" y="16">±${val.engage}°</text>`, "Takes over inside this"]; },
   };
   const figHtml = (k) => { const [svg, cap] = FIGS[k](norm(k));
     return `<svg viewBox="0 0 120 72" aria-hidden="true">${svg}</svg><div class="cap">${cap}</div>`; };
@@ -1098,7 +1560,7 @@
     params.innerHTML = PARAMS.map(([k, g, n, u, lo, hi, st, v, h], i) => g !== group ? "" : `
     <div class="param">
       <div class="fig" id="f-${k}"></div>
-      <div class="top"><div class="name">${n}<small>${u}</small></div><button class="info" onclick="this.closest('.param').querySelector('.help').classList.toggle('show');this.classList.toggle('on')">i</button>
+      <div class="top"><div class="name">${n}<small>${u.replace(/°/g, "deg")}</small></div><button class="info" onclick="gainHelp('${k}')">i</button>
         <input class="val${dirty.has(String(i)) ? " changed" : ""}" id="v${i}" value="${val[k]}"></div>
       <p class="help">${h}</p>
       <div class="ctl"><button class="step" data-i="${i}" data-d="-1">−</button>
@@ -1158,8 +1620,8 @@
   function drawLegend() {
     const k = curK ?? N;
     legend.innerHTML = SERIES.filter((x) => x.on).map((x) =>
-      `<div class="s"><i style="background:var(${x.c})"></i><span class="n" title="${x.n}">${x.sn ?? x.n}</span><span class="v">${fmtV(x.f(k), x.d)} ${x.u}</span></div>`).join("") +
-      `<button class="more ${picker.hidden ? "" : "on"}" onclick="togglePicker()"><svg class="i"><use href="#i-layers"/></svg>Series ${SERIES.filter((x) => x.on).length}/${SERIES.length}</button>`;
+      `<div class="s"><i style="background:var(${x.c})"></i><span class="n" title="${x.n}">${x.sn ?? x.n}</span><span class="v">${fmtV(x.f(k), x.d)} ${x.u}</span></div>`).join("");
+    seriesBtn.classList.toggle("on", !picker.hidden);
     const box = chartBox.getBoundingClientRect();
     cur.hidden = curK === null;
     curDots.innerHTML = "";
@@ -1173,13 +1635,13 @@
   }
   function togglePicker() {
     picker.hidden = !picker.hidden;
+    seriesDlg.hidden = picker.hidden;
     if (!picker.hidden) {
       const groups = [...new Set(SERIES.map((x) => x.g))];
       picker.innerHTML = groups.map((g) => `<h4>${g}</h4>` + SERIES.map((x, i) => x.g !== g ? "" :
         `<label><input type="checkbox" data-i="${i}" ${x.on ? "checked" : ""}><i style="width:12px;height:3px;border-radius:2px;background:var(${x.c})"></i>${x.n}<small>${x.u}</small></label>`).join("")).join("") +
         `<h4>Marks</h4><label><input type="checkbox" id="shadeBox" ${shade ? "checked" : ""}><i style="width:12px;height:10px;border-radius:2px;background:var(--run-shade);border:1px solid var(--bad)"></i>Recording<small>shaded</small></label>` +
-        `<div class="foot"><button class="btn sm" onclick="SERIES.forEach((x)=>x.on=x.g==='Balance');reopen()">Balance only</button><button class="btn sm ghost" onclick="togglePicker()">Done</button></div>`;
-      picker.style.top = (legend.offsetTop + legend.offsetHeight + 6) + "px";
+        `<div class="foot"><button class="btn sm" onclick="SERIES.forEach((x)=>x.on=x.g==='Balance');reopen()">Balance only</button></div>`;
       picker.querySelectorAll("input[data-i]").forEach((c) => (c.onchange = () => { SERIES[c.dataset.i].on = c.checked; drawChart(); }));
       shadeBox.onchange = () => { shade = shadeBox.checked; drawChart(); };
     }
@@ -1220,6 +1682,440 @@
   screenSize.textContent = `${innerWidth} × ${innerHeight} · ${devicePixelRatio}×`;
   addEventListener("resize", () => (screenSize.textContent = `${innerWidth} × ${innerHeight} · ${devicePixelRatio}×`));
   document.addEventListener("click", (e) => { document.querySelectorAll(".menu.open").forEach((m) => { if (!m.contains(e.target)) m.classList.remove("open"); }); });
+
+  // ===== Proposal 2026-12-17: Drivers dialogs, Record and IMU cards =====
+  const wave = (x0, x1, y, a, step) => { let d = `M${x0} ${y}`, i = 0; for (let x = x0; x < x1; x += step, i++) d += ` q${step / 2} ${i % 2 ? a : -a} ${step} 0`; return d; };
+  const arrowUp = (x, y0, y1, cls = "fx") => `<path class="${cls}" d="M${x} ${y0}V${y1}M${x - 4} ${y1 + 5}l4-5 4 5"/>`;
+  const D = {
+    // The robot from behind: the controller and the two driver boards on CAN
+    rear: (st = ["ok", "ok"]) => `<svg class="dw" viewBox="0 0 220 150">
+      <line class="gnd" x1="14" y1="140" x2="206" y2="140"/>
+      <rect class="wh" x="34" y="78" width="20" height="62" rx="8"/><rect class="wh" x="166" y="78" width="20" height="62" rx="8"/>
+      <path class="ln" d="M54 109h12M154 109h12"/>
+      <rect class="bd" x="66" y="12" width="88" height="116" rx="14"/>
+      <rect class="pcb" x="92" y="24" width="36" height="22" rx="3"/><text x="110" y="38">ESP32</text>
+      <path class="can" d="M110 46v24H84v26M110 70h26v26"/><text class="l ac" x="114" y="64">CAN</text>
+      <rect class="pcb ${st[0]}" x="72" y="96" width="24" height="26" rx="3"/><text x="84" y="112">1</text>
+      <rect class="pcb ${st[1]}" x="124" y="96" width="24" height="26" rx="3"/><text x="136" y="112">2</text>
+      <text class="big" x="44" y="70">L</text><text class="big" x="176" y="70">R</text></svg>`,
+    // Lifted on a box, wheels off the ground
+    lifted: () => `<svg class="dw bigd" viewBox="0 0 240 126">
+      <line class="gnd" x1="16" y1="120" x2="224" y2="120"/>
+      <rect class="stand" x="86" y="92" width="68" height="28" rx="3"/><text x="120" y="110">box</text>
+      <rect class="wh" x="52" y="46" width="20" height="56" rx="8"/><rect class="wh" x="168" y="46" width="20" height="56" rx="8"/>
+      <path class="ln" d="M72 74h10M158 74h10"/>
+      <rect class="bd" x="82" y="8" width="76" height="84" rx="12"/>
+      <path class="fx" d="M38 56v36M34 61l4-5 4 5M34 87l4 5 4-5"/><path class="fx" d="M202 56v36M198 61l4-5 4 5M198 87l4 5 4-5"/>
+      <path class="ok2" d="M62 106v10M178 106v10" stroke-dasharray="2 3"/>
+      <text class="okt" x="40" y="114">free</text><text class="okt" x="200" y="114">free</text></svg>`,
+    // Resting on the ring's flat and the tyre at 25° (spec §7.1, to scale): it can't rock there
+    lay: () => {
+      const k = 0.72, r = 29 * k, sn = Math.sin(25 * Math.PI / 180), cs = Math.cos(25 * Math.PI / 180);
+      const ax = 104, ay = 134 - r, cy = -48 * k, ex = 70.2 * k, ey = 78 * k, y1 = (r - 300 * sn) / cs, R = 44;
+      const ell = `<ellipse cx="0" cy="${cy}" rx="${ex}" ry="${ey}"/>`;
+      return `<svg class="dw bigd" viewBox="0 0 240 144"><defs>
+          <clipPath id="zFlats"><path d="M-300 -300H300V${y1}L0 ${r / cs}L-300 ${y1}Z"/></clipPath>
+          <clipPath id="zEll">${ell}</clipPath></defs>
+        <line class="gnd" x1="16" y1="134" x2="224" y2="134"/>
+        <path class="dash" d="M${ax} ${ay}V${ay - 100}"/>
+        <path class="fx" d="M${ax} ${ay - R}A${R} ${R} 0 0 1 ${ax + R * sn} ${ay - R * cs}" style="stroke-width:1.6"/>
+        <text class="ac r big" x="${ax - 5}" y="${ay - R + 2}">25°</text>
+        <g transform="translate(${ax} ${ay}) rotate(25)">
+          <g clip-path="url(#zFlats)"><ellipse class="ring" cx="0" cy="${cy}" rx="${ex}" ry="${ey}" style="stroke-width:3"/></g>
+          <path class="ring" clip-path="url(#zEll)" d="M-300 ${y1}L0 ${r / cs}L300 ${y1}" style="stroke-width:3"/>
+          <rect class="bd" x="${-9 * k}" y="${-112 * k}" width="${18 * k}" height="${112 * k}" rx="4"/>
+          <path class="dash" d="M0 0V${-132 * k}"/>
+          <circle class="wh" cx="0" cy="0" r="${r}"/><circle class="ln" cx="0" cy="0" r="2.5"/>
+        </g>
+        <circle class="mu" cx="200" cy="38" r="15"/><path class="fx" d="M200 29v9l6 4"/>
+        <text class="ac big" x="200" y="68">3 s still</text></svg>`;
+    },
+    // Top view: sides, node numbers and which way is forwards
+    top: (swap = false) => `<svg class="dw bigd" viewBox="0 0 240 130">
+      <rect class="bd" x="96" y="32" width="48" height="62" rx="10"/>
+      <rect class="wh" x="72" y="36" width="18" height="54" rx="7"/><rect class="wh" x="150" y="36" width="18" height="54" rx="7"/>
+      <path class="ln" d="M90 63h6M144 63h6"/>
+      ${arrowUp(120, 26, 8)}<text class="l ac" x="128" y="16">front</text>
+      ${arrowUp(60, 80, 48, "ok2")}${arrowUp(180, 80, 48, "ok2")}
+      <text class="big" x="81" y="110">Left</text><text x="81" y="122">node ${swap ? 2 : 1}</text>
+      <text class="big" x="159" y="110">Right</text><text x="159" y="122">node ${swap ? 1 : 2}</text></svg>`,
+    batt: (type, cells) => {
+      if (type === "DC supply") return `<svg class="dw bigd" viewBox="0 0 240 80"><rect class="bd" x="70" y="16" width="100" height="40" rx="6"/>
+        <text class="big" x="120" y="40">bench supply</text><path class="ln" d="M170 36h30"/><text x="120" y="72">no battery checks</text></svg>`;
+      const V = { "Li-Ion": 3.6, LiPo: 3.7, LiHV: 3.8 }[type], w = (140 - (cells - 1) * 6) / cells;
+      let s = "";
+      for (let i = 0; i < cells; i++) s += `<rect x="${56 + i * (w + 6)}" y="22" width="${w}" height="30" rx="3" style="fill:color-mix(in srgb,var(--accent) 25%,transparent);stroke:var(--accent)"/>
+        <text x="${56 + i * (w + 6) + w / 2}" y="41">${V} V</text>`;
+      return `<svg class="dw bigd" viewBox="0 0 240 80"><rect class="bd" x="48" y="14" width="156" height="46" rx="8"/><rect class="pcb" x="204" y="28" width="8" height="18" rx="2"/>
+        ${s}<text class="big" x="126" y="74">${cells}S ${type} · ${(V * cells).toFixed(1)} V</text></svg>`;
+    },
+    motor: () => `<svg class="dw bigd" viewBox="0 0 240 84">
+      <text class="big" x="120" y="16">11 pole pairs · 145 Kv</text>
+      <path class="ln" d="M16 46h28l5-10 10 20 10-20 10 20 10-20 5 10h14"/>
+      <path class="fx" d="M108 46h8a8 8 0 0 1 16 0a8 8 0 0 1 16 0a8 8 0 0 1 16 0a8 8 0 0 1 16 0h44"/>
+      <text x="70" y="74">R 2.80 Ω</text><text x="156" y="74">L 1.10 mH</text></svg>`,
+    loop: () => `<svg class="dw bigd" viewBox="0 0 240 84">
+      <path class="gnd" d="M20 70h204"/>
+      <path class="dash" d="M20 70h44V22h160"/><path class="fx" d="M20 70h44C74 70 76 20 92 20S116 23 224 22"/>
+      <text class="l" x="150" y="16">asked</text><text class="l ac" x="150" y="36">current</text><text class="l" x="70" y="82">0.5 ms filter</text></svg>`,
+    cog: () => `<svg class="dw bigd" viewBox="0 0 240 80">
+      <path class="mu" d="${wave(20, 220, 26, 9, 12.5)}"/><path class="fx" d="M20 58h200"/>
+      <text class="l" x="20" y="12">without: bumps</text><text class="l ac" x="20" y="74">with the table: smooth</text></svg>`,
+    recBal: (s) => `<svg class="dw" viewBox="0 0 200 64"><line class="gnd" x1="6" y1="52" x2="194" y2="52"/>
+      <rect class="bd" x="14" y="43" width="28" height="7" rx="3"/><circle class="wh" cx="16" cy="45" r="6"/>
+      <path class="ln" d="M48 40h14M58 36l4 4-4 4"/>
+      <rect class="bd" x="72" y="12" width="8" height="30" rx="3"/><circle class="wh" cx="76" cy="44" r="7"/>
+      <path class="dash" d="M90 6v52"/><rect class="recbar" x="90" y="22" width="100" height="14" rx="3"/><text x="140" y="32">${s} s</text></svg>`,
+    recNow: (s) => `<svg class="dw" viewBox="0 0 200 64"><line class="gnd" x1="6" y1="52" x2="194" y2="52"/>
+      <path class="dash" d="M14 6v52"/><text class="l" x="18" y="14">press</text>
+      <rect class="recbar" x="14" y="22" width="100" height="14" rx="3"/><text x="64" y="32">${s} s</text>
+      <rect class="bd" x="150" y="12" width="8" height="30" rx="3"/><circle class="wh" cx="154" cy="44" r="7"/></svg>`,
+    // The robot's axes, seen from its right side: X forwards, Y along the axle (into the page), Z up
+    axes: () => `<svg class="dw" viewBox="0 0 92 80">
+      <line class="gnd" x1="40" y1="74" x2="88" y2="74"/>
+      <rect class="bd" x="58" y="8" width="14" height="48" rx="5"/><circle class="wh" cx="65" cy="60" r="13"/>
+      <rect class="pcb" x="60" y="22" width="10" height="8" rx="1.5"/>
+      <path class="fx" d="M14 62h24M33 57l5 5-5 5"/><text class="ac big" x="44" y="58">X</text>
+      <path class="fx" d="M14 62V36M9 41l5-5 5 5"/><text class="ac big" x="14" y="30">Z</text>
+      <circle class="fx" cx="14" cy="62" r="5" style="stroke-width:1.6"/><path class="fx" d="M10.5 58.5l7 7M17.5 58.5l-7 7" style="stroke-width:1.6"/>
+      <text class="ac big" x="5" y="78">Y</text></svg>`,
+    thIdentify: () => `<svg class="dw th" viewBox="0 0 64 44"><circle class="wh" cx="22" cy="23" r="13"/><circle class="ln" cx="22" cy="23" r="3"/>
+      <path class="fx" d="M10 9a17 17 0 0 1 26 2M36 11l-5 0M36 11l0-5"/><text class="ac" x="49" y="34" style="font-size:15px">Ω</text></svg>`,
+    thAlign: () => `<svg class="dw th" viewBox="0 0 64 44"><rect class="mag-n" x="12" y="7" width="20" height="11" rx="2"/><rect class="mag-s" x="32" y="7" width="20" height="11" rx="2"/>
+      <text x="22" y="15.5">N</text><text x="42" y="15.5">S</text><path class="fx" d="M32 21v6M29 24l3 3 3-3"/><rect class="pcb" x="20" y="30" width="24" height="8" rx="2"/></svg>`,
+    thCog: () => `<svg class="dw th" viewBox="0 0 64 44"><path class="mu" d="${wave(8, 56, 15, 6, 6)}"/><path class="fx" d="M8 31h48"/></svg>`,
+    thTest: () => `<svg class="dw th" viewBox="0 0 64 44"><line class="gnd" x1="4" y1="41" x2="60" y2="41"/><rect class="stand" x="25" y="31" width="14" height="10"/>
+      <rect class="wh" x="12" y="11" width="8" height="23" rx="3.5"/><rect class="wh" x="44" y="11" width="8" height="23" rx="3.5"/><rect class="bd" x="20" y="3" width="24" height="28" rx="5"/>
+      <path class="fx" d="M6 14v16M3.5 17.5 6 14l2.5 3.5"/><path class="fx" d="M58 14v16M55.5 17.5 58 14l2.5 3.5"/></svg>`,
+    thWiring: () => `<svg class="dw th" viewBox="0 0 64 44"><rect class="bd" x="23" y="8" width="18" height="24" rx="4"/>
+      <rect class="wh" x="13" y="10" width="7" height="20" rx="3"/><rect class="wh" x="44" y="10" width="7" height="20" rx="3"/>
+      <path class="fx" d="M16 36q16 9 32 0M44 34l4 2-2.5 4"/><text x="16" y="7">1</text><text x="48" y="7">2</text></svg>`,
+  };
+  document.querySelectorAll("[data-draw]").forEach((e) => (e.outerHTML = D[e.dataset.draw]()));
+
+  // ---- One dialog for every sub-menu
+  const APPLY = (label = "Apply to") => `<div class="r2"><span class="lab">${label}</span><div class="seg"><button class="on">Both</button><button>Left</button><button>Right</button></div></div>`;
+  const CHECK = (text) => `<label class="check"><input type="checkbox" onchange="document.querySelectorAll('#gFoot .needs').forEach(b => b.disabled = !this.checked)">${text}</label>`;
+  const CANCEL = `<button class="btn ghost" onclick="closeDlg()">Cancel</button>`;
+  const SETFOOT = `<span style="flex:1"></span>${CANCEL}<button class="btn primary" onclick="setDirty(true); closeDlg()">Set</button>`;
+  const num = (label, v) => `<label>${label}<input class="num" inputmode="decimal" value="${v}"></label>`;
+  let recSecs = 10, recTrig = "balance";
+  const DLG = {
+    power: () => ({ title: "Power", body: `<div id="battD">${D.batt("Li-Ion", 3)}</div>
+      <div class="r2"><span class="lab">Battery</span><div class="seg" id="bType"><button class="on">Li-Ion</button><button>LiPo</button><button>LiHV</button><button>DC supply</button></div></div>
+      <div class="r2" id="cellsRow"><span class="lab">Cells</span><div class="seg" id="bCells"><button>2</button><button class="on">3</button><button>4</button><button>5</button></div></div>
+      <div class="r2"><span class="lab">Motor limit</span><div class="sl" style="flex:1;margin:0"><input type="range" min="0.5" max="8" step="0.1" value="2.5"
+        oninput="this.nextElementSibling.textContent = (+this.value).toFixed(1) + ' A'"><b>2.5 A</b></div></div>
+      ${APPLY()}
+      <p class="fine">Motor limit: the board never drives its motor harder than this. Balancing uses the lower of this and Tune's current limit per wheel.</p>
+      <p class="fine">On a bench supply, choose DC supply. A low battery stops the motors starting, never running.</p>`,
+      foot: SETFOOT, after: () => {
+        const redraw = () => { const t = bType.querySelector(".on").textContent, c = +bCells.querySelector(".on").textContent;
+          cellsRow.style.display = t === "DC supply" ? "none" : ""; battD.innerHTML = D.batt(t, c); };
+        bType.addEventListener("pick", redraw); bCells.addEventListener("pick", redraw);
+      } }),
+    motor: () => ({ title: "Motor", body: D.motor() + `<div class="fgrid">${num("Pole pairs", 11)}${num("R (Ω)", "2.80")}${num("L (mH)", "1.10")}${num("Kv (rpm/V)", 145)}</div>
+      ${APPLY()}<p class="fine">Changing the pole pairs clears the alignment and the anti-cogging table.</p>`, foot: SETFOOT }),
+    loop: () => ({ title: "Current loop", body: D.loop() + `<div class="fgrid">${num("P", 3)}${num("I", 1500)}${num("Filter (ms)", "0.5")}</div>
+      ${APPLY()}<p class="fine">Too much P makes the motors whine.</p>`, foot: SETFOOT }),
+    cogmode: () => ({ title: "Anti-cogging", body: D.cog() + `<div class="r2"><span class="lab">Mode</span><div class="seg"><button>Off</button><button class="on">On</button><button>Slots only</button></div></div>
+      ${APPLY()}<p class="fine">Needs a table first (Set-up, Anti-cogging table).</p>`, foot: SETFOOT }),
+    identify: () => ({ title: "Identify motor", body: D.lifted() + `<p class="lead">Measures each motor and sets the current loop to suit. Up to 1 A and 25 rad/s, about 20 s a board.</p>
+      ${APPLY("Boards")}${CHECK("The robot is lifted and both wheels turn freely")}`,
+      foot: `${CANCEL}<button class="btn primary needs" disabled onclick="startJob('Identify motor')">Start</button>` }),
+    align: () => ({ title: "Align sensor", body: D.lifted() + `<p class="lead">The wheel turns a little and the board restarts twice.</p>
+      ${APPLY("Boards")}${CHECK("The robot is lifted and both wheels turn freely")}
+      <details style="margin-top:10px"><summary class="muted small" style="cursor:pointer;font-weight:600">Alignment by hand</summary>
+        <div class="r2 devlock"><button class="btn sm">Store this start's alignment</button><button class="btn sm ghost">Clear the stored one</button><span class="devtag">Developer mode</span></div></details>`,
+      foot: `${CANCEL}<button class="btn primary needs" disabled onclick="startJob('Align sensor')">Start</button>` }),
+    cog: () => ({ title: "Anti-cogging table", body: D.cog() + `
+      <table class="det"><tr><th>Left</th><td>table · bumps 48 mA</td></tr><tr><th>Right</th><td>no table yet</td></tr></table>
+      <p class="lead" style="margin-top:8px">Turns each wheel slowly once each way, about a minute a board. Refine adds another pass.</p>
+      ${APPLY("Boards")}${CHECK("The robot is lifted and both wheels turn freely")}`,
+      foot: `<button class="btn ghost danger needs" disabled>Clear table</button><div class="spacer"></div><button class="btn needs" disabled onclick="startJob('Refine anti-cogging')">Refine</button>
+        <button class="btn primary needs" disabled onclick="startJob('Measure anti-cogging')">Measure</button>` }),
+    test: () => ({ title: "Motor test", done: true, body: D.lifted() + `
+      ${CHECK("The robot is propped upright with the wheels off the ground")}
+      <div class="r2"><span class="lab">Wheel</span><div class="seg"><button class="on">Both</button><button>Left</button><button>Right</button></div></div>
+      <div class="r2"><span class="lab">Current</span><div class="sl" style="flex:1;margin:0"><input type="range" min="0.03" max="0.5" step="0.01" value="0.1"
+        oninput="this.nextElementSibling.textContent = (+this.value).toFixed(2) + ' A'"><b>0.10 A</b></div></div>
+      <div class="holds"><button class="btn hold needs" disabled>◀ Hold: back</button><button class="btn hold needs" disabled>Hold: forwards ▶</button></div>
+      <div class="result" id="testRes"></div>`,
+      foot: `<span style="flex:1"></span>
+        <button class="btn primary needs" disabled onclick="testRes.innerHTML = '<span class=ok>✓</span> Left turns the right way · <span class=ok>✓</span> Right turns the right way'">Check both</button>`,
+      after: () => gBody.querySelectorAll(".hold").forEach((b) => {
+        b.onpointerdown = () => b.classList.add("on"); b.onpointerup = b.onpointerleave = b.onpointercancel = () => b.classList.remove("on"); }) }),
+    wiring: () => ({ title: "Wiring", done: true, body: `<div id="topD">${D.top()}</div>
+      <p class="fine" style="margin:0 0 6px;text-align:center">Seen from above. Green: forwards.</p>
+      <div class="r2"><span class="lab">Sides</span><button class="btn sm" onclick="topD.innerHTML = D.top(swapped = !swapped)"><svg class="i"><use href="#i-swap"/></svg>Swap left and right</button></div>
+      <div class="r2"><span class="lab">Direction</span><button class="btn sm">Reverse left</button><button class="btn sm">Reverse right</button></div>
+      <div class="r2 devlock"><span class="devtag" style="order:9">Developer mode</span><span class="lab">Node</span><span class="small">board at</span><select class="sel"><option>1</option><option>2</option></select>
+        <span class="small">becomes</span><select class="sel"><option>3</option><option>4</option><option>5</option></select><button class="btn sm">Change</button></div>
+      <p class="fine">A reversed wheel drives the robot over: run Check both (Motor test) before balancing.</p>` }),
+    details: () => ({ title: "Details", done: true, wide: true, body: `<table class="det"><thead><tr><th></th><th>Left</th><th>Right</th></tr></thead><tbody>
+      ${[["State", "Running", "Running"], ["Firmware", "1.66.0 · protocol 12 · bootloader 3", "1.66.0 · protocol 12 · bootloader 3"],
+         ["Supply", "10.84 V · 0.12 A", "10.83 V · 0.10 A"], ["Battery", "3S Li-Ion", "3S Li-Ion"], ["Motor", "11 pp · 2.80 Ω · 1.10 mH · 145 Kv", "11 pp · 2.79 Ω · 1.12 mH · 146 Kv"],
+         ["Motor now", "0.21 A · 1.8 rad/s", "0.19 A · 1.8 rad/s"], ["Current limit", "2.50 A", "2.50 A"], ["Current loop", "P 3 · I 1500 · 0.5 ms · 20.0 kHz", "P 3 · I 1500 · 0.5 ms · 20.0 kHz"],
+         ["Anti-cogging", "on · table, bumps 48 mA", "off · no table"], ["Alignment", "stored", "stored"], ["Last error", "None", "None"],
+         ["Board", "MiniFOC Mk2 L rev 2", "MiniFOC Mk2 R rev 2"], ["Serial", "3C84 27A1", "3C84 27B6"]].map(([k, a, b]) => `<tr><th>${k}</th><td>${a}</td><td>${b}</td></tr>`).join("")}
+      </tbody></table>`, foot: `<button class="btn devonly"><svg class="i"><use href="#i-copy"/></svg>Copy report</button>` }),
+    boards: () => ({ title: "Boards", sub: "", done: true, body: `<div class="lst optrows">
+      <div class="li"><span class="tx"><div class="tt">Read again</div></span><button class="btn sm"><svg class="i"><use href="#i-refresh"/></svg>Read</button></div>
+      <div class="li"><span class="tx"><div class="tt">Restart</div><div class="ts">Unsaved changes are lost.</div></span><button class="btn sm">Restart</button></div>
+      <div class="li devonly"><span class="tx"><div class="tt">Copy report</div></span><button class="btn sm"><svg class="i"><use href="#i-copy"/></svg>Copy</button></div></div>` }),
+    setopts: () => ({ title: "Settings", done: true, body: `<div class="lst optrows">
+      <div class="li"><span class="tx"><div class="tt">Save to a file</div><div class="ts">Every setting and slider limit, as a .json file.</div></span><button class="btn sm">Export</button></div>
+      <div class="li"><span class="tx"><div class="tt">Load from a file</div><div class="ts">Shows what changes first.</div></span><button class="btn sm">Import…</button></div>
+      <div class="li devonly"><span class="tx"><div class="tt">Slider limits</div><div class="ts">How far each slider goes.</div></span><button class="btn sm">Change…</button></div>
+      <div class="li"><span class="tx"><div class="tt">Revert to saved</div><div class="ts">Puts back what the robot has saved.</div></span><button class="btn sm">Revert</button></div>
+      <div class="li"><span class="tx"><div class="tt">Factory defaults</div><div class="ts">Every setting and limit back to the firmware's own. Not kept until you save.</div></span><button class="btn sm danger">Restore…</button></div></div>` }),
+    rec: () => ({ title: "Recording", done: true, body: `
+      <h4>Length</h4><div class="seg" id="recLen">${[5, 10, 20, 30, 60].map((s) => `<button${s === recSecs ? ' class="on"' : ""}>${s} s</button>`).join("")}</div>
+      <h4>Start</h4><div class="opt2" id="recTrigs">
+        <button class="optc${recTrig === "balance" ? " on" : ""}" data-t="balance">${D.recBal(recSecs)}<b>When it balances</b><span>Catches the stand-up.</span></button>
+        <button class="optc${recTrig === "now" ? " on" : ""}" data-t="now">${D.recNow(recSecs)}<b>Now</b></button></div>`,
+      after: () => {
+        recLen.addEventListener("pick", (e) => { recSecs = parseInt(e.detail); openDlg("rec"); recOptsText(); });
+        recTrigs.querySelectorAll(".optc").forEach((b) => (b.onclick = () => { recTrig = b.dataset.t; openDlg("rec"); recOptsText(); }));
+      } }),
+    gain: () => { const [k, , n, u, lo, hi, st, def, h] = PARAMS.find((q) => q[0] === gainKey);
+      return { title: n, sub: u, done: true, body: `<div class="gfig fig">${figHtml(k)}</div><p class="lead">${h}</p>
+        <p class="fine">Default ${def}, slider ${lo} to ${hi}.</p>`,
+        foot: `<button class="btn ghost" onclick="closeDlg()">Use the default</button>` }; },
+    join: () => ({ title: "Join a network", sub: "2.4 GHz only", body: `<div class="row"><b class="small">Networks</b><div class="spacer"></div>
+        <button class="btn sm"><svg class="i"><use href="#i-refresh"/></svg>Scan</button></div>
+      <div class="nets joinnets">
+        <button class="net"><span class="bars b3"><i></i><i></i><i></i><i></i></span>Workshop<svg class="i lock"><use href="#i-lock"/></svg></button>
+        <button class="net pick"><span class="bars b2"><i></i><i></i><i></i><i></i></span>HomeNet<svg class="i lock"><use href="#i-lock"/></svg></button>
+        <button class="net"><span class="bars b1"><i></i><i></i><i></i><i></i></span>Café guest<span class="muted small">open</span></button>
+        <button class="net" style="color:var(--muted)">Other network…</button></div>
+      <div class="fgrid" style="grid-template-columns:1fr"><label>Password for HomeNet<input class="num" type="password" value="hunter2hunter2"></label></div>
+      `,
+      foot: `${CANCEL}<button class="btn primary" onclick="closeDlg()">Join</button>` }),
+    zero: () => ({ title: "Zero the IMU", body: D.lay() + `<ol class="lead" style="padding-left:20px;margin:4px 0">
+      <li>Motors paused <span style="color:var(--ok)">✓</span></li><li>Let it rest on its ring, leaning over</li><li>Don't touch it for 3 seconds</li></ol>
+      <p class="fine">Refused if it moves. Lying on its back works too.</p>`,
+      foot: `${CANCEL}<button class="btn primary" onclick="zeroRun()">Zero IMU</button>` }),
+  };
+  let swapped = false;
+
+  // ---- Info: How to. Drawings 240 × 110; the robot from the side: wheel and body.
+  const RD = Math.PI / 180, n1 = (v) => +v.toFixed(1);
+  const robS = (x, gy, a = 0) => { const cy = gy - 10;
+    return `<g transform="rotate(${a} ${x} ${cy})"><rect class="bd" x="${x - 6}" y="${cy - 54}" width="12" height="52" rx="5"/></g><circle class="wh" cx="${x}" cy="${cy}" r="10"/>`; };
+  const pt = (cx, cy, r, a) => `${n1(cx + r * Math.sin(a * RD))} ${n1(cy - r * Math.cos(a * RD))}`;
+  const wedge = (cx, cy, r, a1, a2) => `<path class="zone" d="M${cx} ${cy}L${pt(cx, cy, r, a1)}A${r} ${r} 0 0 1 ${pt(cx, cy, r, a2)}Z"/>`;
+  const trace = (f) => `<svg class="dw" viewBox="0 0 84 26"><path class="dash" d="M2 13h80"/><path class="fx" style="stroke-width:1.6" d="M${
+    Array.from({ length: 81 }, (_, i) => `${n1(2 + i)} ${n1(Math.max(2, Math.min(24, 13 - f(i / 80))))}`).join("L")}"/></svg>`;
+  const SVG = (h, inner) => `<svg class="dw bigd" viewBox="0 0 240 ${h}">${inner}</svg>`;
+  const HD = {
+    start: () => SVG(110, `<text class="ac big" x="40" y="14">1</text><text class="ac big" x="123" y="14">2</text><text class="ac big" x="206" y="14">3</text>
+      <rect class="pcb ok" x="14" y="28" width="52" height="20" rx="10"/><circle cx="25" cy="38" r="3" fill="var(--ok)"/><text class="okt" x="45" y="41.5">RUN</text>
+      <rect class="pcb ok" x="14" y="54" width="52" height="20" rx="10"/><circle cx="25" cy="64" r="3" fill="var(--ok)"/><text class="okt" x="45" y="67.5">RUN</text>
+      <path class="ln" d="M74 51h14M84 47l4 4-4 4"/>
+      <rect x="94" y="40" width="58" height="22" rx="11" fill="var(--accent)"/><text x="123" y="54.5" style="fill:var(--on-accent)">Resume</text>
+      <path class="ln" d="M158 51h14M168 47l4 4-4 4"/>
+      <line class="gnd" x1="178" y1="100" x2="234" y2="100"/>${wedge(206, 90, 54, -5, 5)}${robS(206, 100)}`),
+    stop: () => SVG(96, `<rect x="10" y="34" width="60" height="24" rx="12" fill="var(--bad)"/><text x="40" y="49.5" style="fill:var(--on-bad)">Pause</text><text x="40" y="80">Top right</text>
+      <text x="86" y="50">or</text>
+      ${[[122, 34], [122, 58], [110, 46], [134, 46]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6" fill="var(--bg)" stroke="var(--accent)" stroke-width="1.6"/>`).join("")}<text x="122" y="80">A, B, X or Y</text>
+      <text x="158" y="50">or</text>
+      <rect class="pcb" x="176" y="24" width="54" height="44" rx="4"/><rect x="184" y="48" width="16" height="12" rx="2.5" fill="var(--surface-2)" stroke="var(--accent)" stroke-width="1.8"/>
+      <circle cx="218" cy="36" r="3.5" fill="var(--muted)"/><text x="203" y="80">BOOT</text>`),
+    fall: () => SVG(110, `<text x="60" y="12">From the side</text><text x="182" y="12">From behind</text>
+      <line class="gnd" x1="10" y1="100" x2="110" y2="100"/>${wedge(60, 90, 60, -25, 25)}${robS(60, 100)}
+      <text class="ac" x="${n1(60 - 70 * Math.sin(25 * RD))}" y="${n1(90 - 70 * Math.cos(25 * RD) + 4)}">25°</text><text class="ac" x="${n1(60 + 70 * Math.sin(25 * RD))}" y="${n1(90 - 70 * Math.cos(25 * RD) + 4)}">25°</text>
+      <line class="gnd" x1="132" y1="100" x2="232" y2="100"/>${wedge(182, 86, 56, -30, 30)}
+      <rect class="bd" x="170" y="36" width="24" height="46" rx="6"/><rect class="wh" x="156" y="70" width="10" height="30" rx="4"/><rect class="wh" x="198" y="70" width="10" height="30" rx="4"/>
+      <text class="ac" x="${n1(182 - 66 * Math.sin(30 * RD))}" y="${n1(86 - 66 * Math.cos(30 * RD) + 4)}">30°</text><text class="ac" x="${n1(182 + 66 * Math.sin(30 * RD))}" y="${n1(86 - 66 * Math.cos(30 * RD) + 4)}">30°</text>`),
+    drive: () => SVG(110, `<circle cx="66" cy="57" r="40" fill="var(--pad-2)" stroke="var(--line-2)"/><circle cx="66" cy="57" r="12" fill="var(--accent)"/>
+      <path class="fx" d="M66 40V24M61 29l5-5 5 5M66 74v16M61 85l5 5 5-5M49 57H33M38 52l-5 5 5 5M83 57h16M94 52l5 5-5 5"/>
+      <text x="66" y="12">Forwards</text><text x="66" y="107">Back</text><text class="r" x="22" y="60">Turn</text><text class="l" x="110" y="60">Turn</text>
+      <line class="gnd" x1="150" y1="96" x2="232" y2="96"/>${robS(191, 96)}<path class="ok2" d="M179 102h24"/><text x="191" y="14">Let go: it stops</text>`),
+    pad: () => SVG(110, `<path class="bd" d="M72 36h96c18 0 27 14 31 34s-5 34-18 34c-10 0-14-10-24-16H83c-10 6-14 16-24 16-13 0-22-14-18-34s13-34 31-34z"/>
+      <circle class="wh" cx="88" cy="62" r="11"/><circle class="wh" cx="146" cy="82" r="9"/>
+      ${[[170, 50], [170, 72], [159, 61], [181, 61]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5" fill="var(--bg)" stroke="var(--accent)" stroke-width="1.6"/>`).join("")}
+      <rect x="122" y="52" width="14" height="7" rx="3.5" fill="var(--accent)"/>
+      <path class="ln" d="M64 22l18 30M136 22l-6 28M196 22l-18 30"/><text x="60" y="16">Drive</text><text x="138" y="16">Start: resume</text><text x="200" y="16">Pause</text>`),
+    creep: () => SVG(110, `<line class="gnd" x1="20" y1="96" x2="220" y2="96"/><path class="dash" d="M100 14V86"/>${robS(100, 96, 10)}
+      <path class="fx" d="M100 20A66 66 0 0 1 ${pt(100, 86, 66, 10)}"/><text class="ac l" x="${n1(100 + 66 * Math.sin(10 * RD)) + 8}" y="24">Balance angle</text>
+      <path class="fx" d="M130 104h44M169 100l5 4-5 4"/><text class="l" x="180" y="107">Creeps</text>`),
+    nostart: () => SVG(100, `<rect class="pcb" x="20" y="22" width="84" height="50" rx="5"/><circle class="hblink" cx="44" cy="38" r="5" fill="#ffa000"/><circle class="hblink" cx="62" cy="38" r="5" fill="#ffa000"/>
+      <text x="62" y="90">Motor driver</text>
+      <rect class="bd" x="140" y="30" width="72" height="32" rx="5"/><rect class="pcb" x="212" y="39" width="6" height="14" rx="2"/><rect x="146" y="36" width="10" height="20" rx="2" fill="var(--bad)"/>
+      <text x="179" y="90">Low battery</text>`),
+    join: () => SVG(110, `<rect class="bd" x="14" y="30" width="30" height="54" rx="5"/><rect class="pcb" x="18" y="36" width="22" height="40" rx="2"/><text x="29" y="100">Phone</text>
+      <path class="can" d="M48 56H96"/><text class="ac" x="72" y="50">SBR-1A2B</text><text x="72" y="70">192.168.4.1</text>
+      <rect class="bd" x="108" y="30" width="24" height="44" rx="6"/><rect class="wh" x="98" y="56" width="8" height="28" rx="3"/><rect class="wh" x="134" y="56" width="8" height="28" rx="3"/><text x="120" y="100">Robot</text>
+      <path class="can" d="M146 66H186"/><text class="ac" x="166" y="60">HomeNet</text>
+      <rect class="bd" x="190" y="58" width="40" height="18" rx="4"/><path class="ln" d="M198 58V42M222 58V42"/><circle cx="200" cy="67" r="1.8" fill="var(--ok)"/><circle cx="207" cy="67" r="1.8" fill="var(--ok)"/>
+      <text x="210" y="92">Router</text><text x="210" y="104">sbr-1a2b.local</text>`),
+    boot: () => SVG(104, `<rect class="pcb" x="60" y="14" width="120" height="74" rx="6"/><rect class="bd" x="104" y="26" width="34" height="24" rx="2"/><text x="121" y="41">ESP32</text>
+      <rect x="76" y="62" width="18" height="14" rx="3" fill="var(--surface-2)" stroke="var(--accent)" stroke-width="1.8"/><text class="ac" x="85" y="100">BOOT</text>
+      <path class="fx" d="M85 34v20M81 50l4 4 4-4"/><text class="ac big l" x="30" y="40">5 s</text>
+      <circle class="hblink" cx="160" cy="68" r="6" fill="#3050ff"/><text x="160" y="100">Flashes blue</text>`),
+    upd: () => SVG(110, `<path class="bd" d="M14 30h24l8 8v38H14z"/><path class="ln" d="M38 30v8h8"/><text x="30" y="92">.bin</text>
+      <path class="can" d="M52 54H86"/><text class="ac" x="69" y="48">Wi-Fi</text>
+      <rect class="pcb" x="90" y="38" width="46" height="32" rx="3"/><text x="113" y="57">ESP32</text><text x="113" y="92">Robot</text>
+      <path class="can" d="M136 54H158M158 54V36h22M158 54v18h22"/><text class="ac" x="147" y="48">CAN</text>
+      <rect class="pcb" x="180" y="26" width="26" height="20" rx="3"/><text x="193" y="39.5">1</text><rect class="pcb" x="180" y="62" width="26" height="20" rx="3"/><text x="193" y="75.5">2</text>
+      <text x="193" y="100">Drivers</text>`),
+  };
+  const HIC = {
+    play: '<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>',
+    stop: '<svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>',
+    fall: '<svg viewBox="0 0 24 24"><path d="M3 20h18M8 17l9-11"/><circle cx="8" cy="17" r="2.6"/></svg>',
+    stick: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg>',
+    pad: '<svg viewBox="0 0 24 24"><path d="M7 7h10a4 4 0 0 1 4 4l1 5a2.5 2.5 0 0 1-4.5 1.5L16 16H8l-1.5 1.5A2.5 2.5 0 0 1 2 16l1-5a4 4 0 0 1 4-4z"/><path d="M7 10v4M5 12h4M16 11h.01M18 13h.01"/></svg>',
+    wave: '<svg viewBox="0 0 24 24"><path d="M2 12c2-7 4 7 6 0s4 7 6 0 4 7 6 0"/></svg>',
+    creep: '<svg viewBox="0 0 24 24"><path d="M3 20h18M9 5v11M14 13h6M17 10l3 3-3 3"/></svg>',
+    turn: '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>',
+    warn: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>',
+    batt: '<svg viewBox="0 0 24 24"><rect x="3" y="7" width="16" height="10" rx="2"/><path d="M22 11v2M6 10v4M9 10v4M12 10v4"/></svg>',
+    wifi: '<svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5v.5"/></svg>',
+    home: '<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M5 10v10h14V10M10 20v-5h4v5"/></svg>',
+    up: '<svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>',
+  };
+  const ol = (...li) => `<ol class="hsteps">${li.map((x) => `<li>${x}</li>`).join("")}</ol>`;
+  const ul = (...li) => `<ul class="hsteps">${li.map((x) => `<li>${x}</li>`).join("")}</ul>`;
+  const fine = (t) => `<p class="fine">${t}</p>`;
+  const FIXES = [
+    [(t) => 3 * Math.sin(t * 60), "Fast shaking", "Lower Tilt gain."],
+    [(t) => 1.2 * Math.sin(t * 160), "Buzzing", "Lower Tilt rate gain."],
+    [(t) => (1 + 10 * t) * Math.sin(t * 16), "Rocks, the swings growing", "Raise Tilt rate gain."],
+    [(t) => -14 * t * t, "Falls over slowly", "Raise Tilt gain."],
+    [(t) => 10 * t, "Drifts off", "Raise Wheel speed gain."],
+    [(t) => 8 * Math.sin(t * 7), "Slow rocking", "Lower Wheel speed gain."],
+  ];
+  const HOW = [
+    ["Driving", [
+      ["start", "play", "Start balancing", "Resume, then hold it upright", () => HD.start() + ol(
+        "Switch it on. After about 3 s, both drivers show RUN (Tune).", "Press Resume (top right).", "Hold it upright and still: it takes over.")
+        + fine("It takes over within 5° of upright (Start window, Tune, Limits). If the top right button says Start motors, press that first.")],
+      ["stop", "stop", "Stop", "Pause, a gamepad button or BOOT", () => HD.stop()
+        + `<p class="lead">Press Pause (top right), any face button on a gamepad, or BOOT on the controller board.</p>` + fine("Hold it first: it falls over when the motors stop.")],
+      ["fall", "fall", "After a fall", "Resume, then stand it up", () => HD.fall()
+        + `<p class="lead">The motors stop when it tips past 25° forwards or back, or 30° sideways.</p>` + ol("Press Resume.", "Stand it up and hold it still: it takes over.")],
+      ["drive", "stick", "Drive", "Let go and it stops where it is", () => HD.drive() + ul(
+        "Push up to go forwards, down to go back, sideways to turn.", "Let go: it stops and holds its place.", "It stops by itself if the page loses its connection.",
+        "Phone on its side: the pin on Drive keeps the controls on every tab.") + fine("Top speed and turn rate: Tune, Driving.")],
+      ["pad", "pad", "Use a gamepad", "Press a button once to wake it", () => HD.pad() + ul(
+        "Press any button once to wake it: the touch controls hide.", "The left stick drives. Move+Turn: the right stick turns. Tank: one stick per wheel.",
+        "A, B, X or Y pauses; Start resumes.", "It drives on every tab.") + fine("Not in the Wi-Fi sign-in window: open the address in Chrome or Edge.")],
+    ]],
+    ["Problems", [
+      ["wobble", "wave", "It wobbles or falls over", "Which gain to change", () => `<p class="lead">Change one gain at a time, in small steps (Tune, Balance).</p>
+        <div class="fixes">${FIXES.map(([f, s, t]) => `${trace(f)}<div><b>${s}</b><span>${t}</span></div>`).join("")}</div>` + fine("Save when it's right.")],
+      ["creep", "creep", "It creeps or leans", "Balance angle (Tune)", () => HD.creep() + ul("Creeps forwards: lower Balance angle.", "Creeps backwards: raise it.")
+        + fine("Tune, Balance. Save when it stands still.")],
+      ["turn", "turn", "It turns by itself", "Zero the IMU (Tune)", () => D.lay() + ol("Pause it.", "Let it rest on its ring, leaning over.", "Tune, IMU: Zero..., then don't touch it for 3 s.")
+        + fine("Heading gain holds its heading with the gyro, so a gyro offset turns it slowly. Zeroing removes the offset.")],
+      ["nostart", "warn", "The motors won't start", "Battery, or Start motors", () => HD.nostart() + ul(
+        "Driver lights blinking orange: the battery is low. Red: it's empty. Charge it.", "Blinking magenta: the battery type or cell count is wrong (Drivers, Power).",
+        "If the top right button says Start motors, press it.")],
+    ]],
+    ["Set-up", [
+      ["batt", "batt", "Battery type", "Drivers, Power", () => D.batt("Li-Ion", 3) + ol(
+        "Drivers, Power: choose the type and the number of cells. On a bench supply, choose DC supply.", "Set, then Save & restart.")
+        + fine("A wrong type shows the wrong charge, and the low-battery stop comes at the wrong voltage.")],
+      ["join", "wifi", "Join another Wi-Fi network", "Settings, Wi-Fi", () => HD.join() + ol("Settings, Wi-Fi: Join a network.", "Pick it and enter its password.")
+        + fine("Its own network stays on too, so 192.168.4.1 still works. On the other network it's at its name with .local: Settings shows it.")],
+      ["own", "home", "Back to its own Wi-Fi", "Hold BOOT for 5 s", () => HD.boot() + ol("Pause it.", "Hold BOOT on the controller board for 5 s: the light flashes blue.")
+        + `<p class="lead">It forgets the joined network, and its own network has its first name and password again.</p>` + fine("It also comes back by itself after 30 s without the joined network.")],
+      ["upd", "up", "Update the firmware", "Updates", () => HD.upd() + ol("Updates, Robot firmware: choose firmware.bin.", "Motor driver firmware: choose the driver image, pause, then Update.")
+        + fine("Settings are kept. Keep the power on and this page open.")],
+    ]],
+  ];
+  howList.innerHTML = HOW.map(([g, rows]) => `<h4 class="howh">${g}</h4><div class="lst">${rows.map(([k, ic, t, sub]) =>
+    `<button class="li" onclick="openDlg('how_${k}')"><span class="ic">${HIC[ic]}</span><div class="tx"><div class="tt">${t}</div><div class="ts">${sub}</div></div><span class="chev"></span></button>`).join("")}</div>`).join("");
+  HOW.forEach(([, rows]) => rows.forEach(([k, , t, , body]) => (DLG["how_" + k] = () => ({ title: t, done: true, body: body() }))));
+  function openDlg(key) {
+    const d = DLG[key]();
+    gTitle.textContent = d.title; gSub.textContent = d.sub || "";
+    gDone.hidden = !d.done;
+    gBox.classList.toggle("narrow", !d.wide);
+    gBody.innerHTML = d.body;
+    gFoot.innerHTML = d.foot || ""; gFoot.hidden = !d.foot;
+    gdlg.hidden = false;
+    d.after?.();
+  }
+  function closeDlg() { gdlg.hidden = true; }
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDlg(); });
+  gBody.addEventListener("click", (e) => {
+    const b = e.target.closest(".seg button");
+    if (!b) return;
+    b.parentElement.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+    b.parentElement.dispatchEvent(new CustomEvent("pick", { detail: b.textContent }));
+  });
+
+  // ---- Drivers: saved or not, a procedure running
+  function setDirty(on) {
+    savefoot.classList.toggle("dirty", on);
+    saveNote.textContent = on ? "Not saved: lost when the boards restart" : "Saved on both boards";
+  }
+  let jobTimer = 0;
+  function startJob(title) {
+    closeDlg();
+    jobTitle.textContent = `${title} · left board`;
+    jobbar.classList.add("show"); scrollTo(0, 0);
+    let p = 0; clearInterval(jobTimer);
+    jobTimer = setInterval(() => {
+      p += 2; jobFill.style.width = p + "%";
+      if (p === 50) jobTitle.textContent = `${title} · right board`;
+      jobText.textContent = p < 100 ? `Measuring… ${Math.ceil((100 - p) / 10)} s left` : "Done: both boards measured";
+      if (p >= 100) { clearInterval(jobTimer); setTimeout(() => jobbar.classList.remove("show"), 1500); }
+    }, 120);
+  }
+  function drvUpdate() {
+    drvUp.disabled = true;
+    const rows = [progL, progR];
+    let i = 0, p = 0;
+    rows.forEach((r) => { r.hidden = false; r.querySelector(".bar-fill").style.width = "0%"; r.querySelector(".small").textContent = "Waiting"; });
+    const t = setInterval(() => {
+      p += 4;
+      const r = rows[i];
+      r.querySelector(".bar-fill").style.width = Math.min(p, 100) + "%";
+      r.querySelector(".small").textContent = p < 100 ? `Writing… ${p}%` : "Updated to 1.67.0 ✓";
+      if (p >= 100) { r.querySelector(".bar-fill").style.background = "var(--ok)"; i++; p = 0; if (i === 2) clearInterval(t); }
+    }, 120);
+  }
+  function stopJob() { clearInterval(jobTimer); jobbar.classList.remove("show"); }
+
+  // ---- Record
+  function recOptsText() { recOpts.textContent = `${recSecs} s · ${recTrig === "balance" ? "when it balances" : "now"}`; }
+  let recTimer = 0;
+  function recToggle() {
+    clearInterval(recTimer); clearTimeout(recTimer);
+    if (recBtn.classList.contains("busy")) { recBtn.classList.remove("busy"); recRing.style.strokeDasharray = "0 100"; recState.textContent = "Cancelled"; return; }
+    recBtn.classList.add("busy");
+    const go = () => {
+      let t = 0;
+      recTimer = setInterval(() => {
+        t += recSecs / 40; recRing.style.strokeDasharray = `${(100 * t) / recSecs} 100`;
+        recState.textContent = `Recording ${t.toFixed(1)} of ${recSecs} s`;
+        if (t >= recSecs - 1e-6) {
+          clearInterval(recTimer); recBtn.classList.remove("busy"); recRing.style.strokeDasharray = "0 100";
+          recState.textContent = "Done"; recLast.textContent = `Last: ${recSecs.toFixed(1)} s · ${(recSecs * 960).toLocaleString("en")} rows`;
+        }
+      }, 75);
+    };
+    if (recTrig === "balance") { recState.textContent = "Waiting for it to balance…"; recTimer = setTimeout(go, 1800); } else go();
+  }
+
+  // ---- Gyro zero
+  function zeroRun() {
+    gFoot.hidden = true;
+    let n = 3;
+    gBody.innerHTML = D.lay() + `<div class="count" id="zc">3</div><p class="lead" style="text-align:center">Keep it still…</p>`;
+    const t = setInterval(() => {
+      n--; if (n > 0) { zc.textContent = n; return; }
+      clearInterval(t);
+      gBody.innerHTML = D.lay() + `<p class="lead" style="text-align:center"><b style="color:var(--ok)">✓ Zeroed</b> · noise 0.04 °/s</p>`;
+      offX.innerHTML = "+0.094 <small>°/s</small>"; offY.innerHTML = "−0.207 <small>°/s</small>"; offZ.innerHTML = "+0.244 <small>°/s</small>";
+      zeroNote.textContent = "Zeroed just now · noise 0.04 °/s";
+      setTimeout(closeDlg, 1200);
+    }, 1000);
+  }
 </script>
 </body>
 </html>

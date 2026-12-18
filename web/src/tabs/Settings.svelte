@@ -1,15 +1,16 @@
 <!-- Settings tab: Wi-Fi (its own network, joining another; changes only while
-     paused: the firmware refuses them otherwise), and this screen's theme and colour. -->
+     paused: the firmware refuses them otherwise), and this screen: theme,
+     colour and developer mode. Rows that open a dialog, as on the Drivers tab. -->
 <script lang="ts">
   import { robot, send } from "../lib/robot.svelte";
   import { log } from "../lib/log.svelte";
   import { ask } from "../lib/ask.svelte";
   import type { WifiNet } from "../lib/types";
   import Card from "../lib/ui/Card.svelte";
-  import Seg from "../lib/ui/Seg.svelte";
   import Modal from "../lib/ui/Modal.svelte";
   import Icon from "../lib/ui/Icon.svelte";
   import { look, THEMES, ACCENTS, setTheme, setAccent } from "../lib/theme.svelte";
+  import { dev, setDev } from "../lib/dev.svelte";
 
   const w = $derived(robot.wifi);
   const t = $derived(robot.telemetry);
@@ -18,19 +19,12 @@
   // This page came over the robot's own network (not a joined one).
   const onOwn = location.hostname === "192.168.4.1";
 
-  type Mode = "ap" | "sta";
-  const MODES: { value: Mode; label: string }[] = [{ value: "ap", label: "Own network only" }, { value: "sta", label: "Join a network" }];
-  let wantJoin = $state(false);
-  const mode = $derived<Mode>(w && (w.sta.state !== "off" || wantJoin) ? "sta" : "ap");
-
-  async function pickMode(m: Mode) {
-    if (m === "sta") {
-      wantJoin = true;
-      if (w && !w.scan.nets.length && !w.scan.busy) scan();
-      return;
-    }
-    wantJoin = false;
-    if (w && w.sta.state !== "off") await forget();
+  // Joining a network: a dialog with the scan
+  let joining = $state(false);
+  function openJoin() {
+    joining = true;
+    pick = null; other = false; pass = "";
+    if (w && !w.scan.nets.length && !w.scan.busy) scan();
   }
 
   function scan() {
@@ -62,6 +56,7 @@
     pass = "";
   }
   function join() {
+    joining = false;
     send({ cmd: "wifiJoin", ssid: joinSsid, pass: needPass ? pass : "" });
     log(`Wi-Fi: join ${joinSsid}`);
     pick = null;
@@ -117,100 +112,51 @@
 </script>
 
 <div class="settings">
-  <Card title="Wi-Fi" help={HELP}>
+  <Card title="Wi-Fi" help={HELP} class="flexcol">
     {#if !w}
       <p class="muted">{robot.connected ? "This firmware has no Wi-Fi settings: update it (Updates)." : "Not connected."}</p>
     {:else}
-      <div class="wstat">
+      <div class="lst">
+        <div class="li">
+          <span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="17" r="1.6" /><path d="M8.5 13.5a5 5 0 0 1 7 0M5.5 10.5a9.2 9.2 0 0 1 13 0" /><path d="M12 19v3" /></svg></span>
+          <span class="tx"><div class="tt"><span class="dot" class:ok={w.ap.on}></span>Own network {w.ap.name}</div>
+            <div class="ts">{w.ap.on ? `On · ${w.ap.clients} connected · 192.168.4.1` : "Off while joined"}</div></span>
+          <button type="button" class="btn sm" disabled={!can} onclick={editAp}>Change…</button>
+        </div>
         {#if w.sta.state !== "off"}
-          <div>
-            <span class="dot" class:ok={w.sta.state === "joined"} class:warn={w.sta.state !== "joined"}></span>
-            {#if w.sta.state === "joined"}
-              <b>Joined {w.sta.ssid}</b><span class="muted small"> · signal {signal(w.sta.rssi)} ({w.sta.rssi} dBm)</span>
-            {:else if w.sta.state === "joining"}
-              <b>Joining {w.sta.ssid}…</b>
-            {:else}
-              <b>Looking for {w.sta.ssid}…</b>
+          <div class="li">
+            <span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="18" r="1.6" /><path d="M8.5 14.5a5 5 0 0 1 7 0M5.5 11.5a9.2 9.2 0 0 1 13 0M2.5 8.5a13.5 13.5 0 0 1 19 0" /></svg></span>
+            <span class="tx">
+              <div class="tt"><span class="dot" class:ok={w.sta.state === "joined"} class:warn={w.sta.state !== "joined"}></span>
+                {#if w.sta.state === "joined"}Joined {w.sta.ssid}{:else if w.sta.state === "joining"}Joining {w.sta.ssid}…{:else}Looking for {w.sta.ssid}…{/if}</div>
+              {#if w.sta.state === "joined"}
+                <div class="ts">Signal {signal(w.sta.rssi)} ({w.sta.rssi} dBm) · <a href="http://{w.host}/">{w.host}</a> · <a href="http://{w.sta.ip}/">{w.sta.ip}</a></div>
+              {/if}
+            </span>
+            {#if w.sta.state !== "joining"}
+              <button type="button" class="btn sm ghost danger-t" disabled={!can} onclick={forget}>Forget</button>
             {/if}
           </div>
-          {#if w.sta.state === "joined"}
-            <div class="muted small addr">On {w.sta.ssid}: <a href="http://{w.host}/">{w.host}</a> · <a href="http://{w.sta.ip}/">{w.sta.ip}</a></div>
-          {/if}
+          <label class="li check">
+            <span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6z" /><path d="M9 12l2 2 4-4" /></svg></span>
+            <span class="tx"><div class="tt">Keep its own network on too</div><div class="ts">Recommended</div></span>
+            <input id="keep-ap" type="checkbox" role="switch" class="switch" checked={w.keepAp} disabled={!can || (w.keepAp && w.sta.state !== "joined")}
+                   onchange={(e) => { const box = e.currentTarget; const on = box.checked; box.checked = w.keepAp; keepAp(on); }} />
+          </label>
+        {:else}
+          <button type="button" class="li" disabled={!can} onclick={openJoin}>
+            <span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="18" r="1.6" /><path d="M8.5 14.5a5 5 0 0 1 7 0M5.5 11.5a9.2 9.2 0 0 1 13 0M2.5 8.5a13.5 13.5 0 0 1 19 0" /></svg></span>
+            <span class="tx"><div class="tt">Join a network</div></span>
+            <span class="chev"></span>
+          </button>
         {/if}
-        <div>
-          <span class="dot" class:ok={w.ap.on}></span><b>Own network {w.ap.name}</b>
-          <span class="muted small">· {w.ap.on ? `on · ${w.ap.clients} connected · 192.168.4.1` : "off while joined"}</span>
-        </div>
       </div>
       {#if w.fail}<p class="callout bad">{w.fail}</p>{/if}
       {#if running}<p class="callout info">Pause first to change Wi-Fi.</p>{/if}
-
-      <Seg class="modes" label="Wi-Fi" options={MODES} value={mode} disabled={!can} onchange={(v) => pickMode(v as Mode)} />
-
-      {#if mode === "sta"}
-        <div class="row">
-          <b class="small">Networks</b><span class="spacer"></span>
-          <button type="button" class="btn sm" disabled={!can || w.scan.busy} onclick={scan}>
-            <Icon name="refresh" />{w.scan.busy ? "Scanning…" : "Scan"}</button>
-        </div>
-        <div class="nets">
-          {#each w.scan.nets as n (n.ssid)}
-            {@const here = w.sta.ssid === n.ssid && w.sta.state === "joined"}
-            <button type="button" class="net" class:on={here} class:pick={pick === n.ssid} disabled={!can}
-                    aria-pressed={pick === n.ssid} onclick={() => choose(n)}>
-              <span class="bars b{bars(n.rssi)}" title="{n.rssi} dBm, channel {n.ch}"><i></i><i></i><i></i><i></i></span>
-              <span class="ssid">{n.ssid}</span>
-              {#if here}<span class="muted small">joined</span>{:else if !n.secure}<span class="muted small">open</span>{/if}
-              {#if n.secure}<span class="lock"><Icon name="lock" /></span>{/if}
-            </button>
-          {:else}
-            <p class="muted small">{w.scan.busy ? "Looking…" : "None found yet: Scan."}</p>
-          {/each}
-        </div>
-        {#if pick || other}
-          <div class="fields joinf">
-            {#if other}
-              <div class="field"><label for="w-ssid">Network name</label>
-                <input id="w-ssid" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="32" bind:value={otherSsid} /></div>
-            {/if}
-            {#if needPass}
-              <div class="field"><label for="w-pass">Password{other ? " (none if open)" : ` for ${pick}`}</label>
-                <div class="passrow">
-                  <input id="w-pass" type={showPass ? "text" : "password"} autocomplete="off" autocapitalize="off" spellcheck="false"
-                         maxlength="64" bind:value={pass} />
-                  <button type="button" class="iconbtn" class:on={showPass} title={showPass ? "Hide" : "Show"} aria-label="Show password"
-                          onclick={() => (showPass = !showPass)}><Icon name="eye" /></button>
-                </div></div>
-            {/if}
-            <button type="button" class="btn primary" disabled={!joinOk} onclick={join}>Join</button>
-          </div>
-        {/if}
-        <div class="row more">
-          <button type="button" class="btn sm ghost" class:on={other} disabled={!can} onclick={chooseOther}>Other network…</button>
-          <span class="spacer"></span>
-          {#if w.sta.state !== "off" && w.sta.state !== "joining"}
-            <button type="button" class="btn sm ghost danger-t" disabled={!can} onclick={forget}>Forget {w.sta.ssid}</button>
-          {/if}
-        </div>
-        {#if w.sta.state !== "off"}
-          <label class="check">
-            <input type="checkbox" checked={w.keepAp} disabled={!can || (w.keepAp && w.sta.state !== "joined")}
-                   onchange={(e) => { const box = e.currentTarget; const on = box.checked; box.checked = w.keepAp; keepAp(on); }} />
-            Keep its own network on too <span class="muted small">(recommended)</span>
-          </label>
-        {/if}
-      {/if}
-
-      <div class="sep"></div>
-      <div class="row">
-        <b class="small">Own network</b><span class="spacer"></span>
-        <span class="muted small">{w.ap.name} · ••••••••</span>
-        <button type="button" class="btn sm" disabled={!can} onclick={editAp}>Change…</button>
-      </div>
     {/if}
   </Card>
 
-  <Card title="This screen" sub="kept on this device">
+  <Card title="This screen" class="flexcol">
     <div class="small muted lab1">Theme</div>
     <div class="themes" role="radiogroup" aria-label="Theme">
       {#each THEMES as th (th.value)}
@@ -228,9 +174,62 @@
                 title={a.label} aria-label={a.label} style="--d:{a.dark};--l:{a.light}" onclick={() => setAccent(a.value)}><span></span></button>
       {/each}
     </div>
-    <p class="muted small note">OLED: true black, so an OLED phone screen uses less battery. Only this phone or computer changes.</p>
+    <div class="lst devrow">
+      <label class="li">
+        <span class="ic"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16" /></svg></span>
+        <span class="tx"><div class="tt">Developer mode</div></span>
+        <input id="dev-mode" type="checkbox" role="switch" class="switch" checked={dev.on} onchange={(e) => setDev(e.currentTarget.checked)} />
+      </label>
+    </div>
   </Card>
 </div>
+
+{#if joining && w}
+  <Modal title="Join a network" sub="2.4 GHz only" onclose={() => (joining = false)}>
+    <div class="row">
+      <b class="small">Networks</b><span class="spacer"></span>
+      <button type="button" class="btn sm" disabled={!can || w.scan.busy} onclick={scan}>
+        <Icon name="refresh" />{w.scan.busy ? "Scanning…" : "Scan"}</button>
+    </div>
+    <div class="nets">
+      {#each w.scan.nets as n (n.ssid)}
+        {@const here = w.sta.ssid === n.ssid && w.sta.state === "joined"}
+        <button type="button" class="net" class:on={here} class:pick={pick === n.ssid} disabled={!can}
+                aria-pressed={pick === n.ssid} onclick={() => choose(n)}>
+          <span class="bars b{bars(n.rssi)}" title="{n.rssi} dBm, channel {n.ch}"><i></i><i></i><i></i><i></i></span>
+          <span class="ssid">{n.ssid}</span>
+          {#if here}<span class="muted small">joined</span>{:else if !n.secure}<span class="muted small">open</span>{/if}
+          {#if n.secure}<span class="lock"><Icon name="lock" /></span>{/if}
+        </button>
+      {:else}
+        <p class="muted small">{w.scan.busy ? "Looking…" : "None found yet: Scan."}</p>
+      {/each}
+      <button type="button" class="net othern" class:pick={other} disabled={!can} onclick={chooseOther}>
+        <span class="bars"><i></i><i></i><i></i><i></i></span><span class="ssid">Other network…</span></button>
+    </div>
+    {#if pick || other}
+      <div class="joinf">
+        {#if other}
+          <div class="field"><label for="w-ssid">Network name</label>
+            <input id="w-ssid" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="32" bind:value={otherSsid} /></div>
+        {/if}
+        {#if needPass}
+          <div class="field"><label for="w-pass">Password{other ? " (none if open)" : ` for ${pick}`}</label>
+            <div class="passrow">
+              <input id="w-pass" type={showPass ? "text" : "password"} autocomplete="off" autocapitalize="off" spellcheck="false"
+                     maxlength="64" bind:value={pass} />
+              <button type="button" class="iconbtn" class:on={showPass} title={showPass ? "Hide" : "Show"} aria-label="Show password"
+                      onclick={() => (showPass = !showPass)}><Icon name="eye" /></button>
+            </div></div>
+        {/if}
+      </div>
+    {/if}
+    {#snippet actions()}
+      <button type="button" class="btn ghost" onclick={() => (joining = false)}>Cancel</button>
+      <button type="button" class="btn primary" disabled={!joinOk} onclick={join}>Join</button>
+    {/snippet}
+  </Modal>
+{/if}
 
 {#if editing && w}
   <Modal title="Its own network" onclose={() => (editing = false)}>
@@ -254,9 +253,12 @@
 {/if}
 
 <style>
-  .settings { max-width: 640px; margin: 0 auto; display: grid; gap: 0 14px; align-items: start; }
-  @media (min-width: 1000px) { .settings { max-width: 1100px; grid-template-columns: 1.3fr 1fr; } }
-  .lab1 { margin-bottom: 6px; } .lab2 { margin: 14px 0 6px; } .note { margin: 12px 0 0; }
+  /* Side by side whenever both fit (as .grid2), ending level */
+  .settings {
+    max-width: 1100px; margin: 0 auto; display: grid; gap: 0 14px; align-items: stretch;
+    grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+  }
+  .lab1 { margin-bottom: 6px; } .lab2 { margin: 14px 0 6px; }
   .themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .theme { border: 2px solid var(--line); border-radius: var(--r-sm); padding: 0; background: none; cursor: pointer; overflow: hidden;
     text-align: left; color: var(--text); display: block; }
@@ -277,12 +279,23 @@
   .sw span { display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--d); }
   :global(:root[data-theme="light"]) .sw span { background: var(--l); }
   .sw.on { border-color: var(--text); }
-  .wstat { display: grid; gap: 4px; font-size: 14px; }
+  .devrow { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
+  label.li { cursor: pointer; }
   .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 7px; vertical-align: 1px; }
   .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); }
-  .addr a { color: var(--accent); }
-  .settings :global(.modes) { display: flex; margin: 12px 0; }
-  .settings :global(.modes button) { flex: 1; }
+  .ts a { color: var(--accent); }
+  /* On/off switch */
+  .switch {
+    appearance: none; -webkit-appearance: none; width: 44px; height: 26px; border-radius: 99px; background: var(--line-2); position: relative;
+    cursor: pointer; flex: none; margin: 0; transition: background .15s;
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff;
+    transition: transform .15s; box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
+  }
+  .switch:checked { background: var(--accent); }
+  .switch:checked::after { transform: translateX(18px); }
+  .switch:disabled { opacity: .45; cursor: default; }
   .callout { margin: 10px 0 0; }
   .nets { display: grid; gap: 4px; margin-top: 8px; }
   .net { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm);
@@ -293,18 +306,16 @@
   .net .lock { margin-left: auto; color: var(--muted); display: inline-flex; }
   .net .lock :global(svg.i) { width: 15px; height: 15px; }
   .net.on { border-color: var(--ok); } .net.pick { border-color: var(--accent); }
+  .othern { color: var(--muted); }
+  .othern .bars { display: none; }
   .bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; flex: none; }
   .bars i { width: 3px; background: var(--line-2); border-radius: 1px; }
   .bars i:nth-child(1) { height: 4px; } .bars i:nth-child(2) { height: 7px; }
   .bars i:nth-child(3) { height: 10px; } .bars i:nth-child(4) { height: 14px; }
   .bars.b1 i:nth-child(-n+1), .bars.b2 i:nth-child(-n+2), .bars.b3 i:nth-child(-n+3), .bars.b4 i { background: var(--text); }
-  .joinf { margin-top: 10px; }
+  .joinf { margin-top: 12px; display: grid; gap: 10px; }
   .passrow { display: flex; gap: 6px; }
   .passrow input { flex: 1; min-width: 0; }
-  .more { margin-top: 10px; }
   .btn :global(svg.i) { width: 16px; height: 16px; }
   .danger-t { color: var(--bad); }
-  .check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; }
-  .check input { accent-color: var(--accent); width: 16px; height: 16px; }
-  .sep { border-top: 1px solid var(--line); margin: 14px 0 12px; }
 </style>

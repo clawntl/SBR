@@ -10,7 +10,7 @@
   import {
     drive, type Layout, type TrackName,
     stickSet, stickRelease, trackSet, trackRelease, trackHeld, releaseAll,
-    setLayout, setSide, refreshPads, choosePad,
+    setLayout, setSide, setDock, refreshPads, choosePad, stickAt, trackAt,
   } from "../lib/drive.svelte";
   import Card from "../lib/ui/Card.svelte";
   import Seg from "../lib/ui/Seg.svelte";
@@ -46,14 +46,7 @@
 
   // ---- Touch stick
   let pad: HTMLDivElement | undefined = $state();
-  function stickPos(e: PointerEvent) {
-    const r = pad!.getBoundingClientRect();
-    let x = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
-    let y = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
-    const mag = Math.hypot(x, y);
-    if (mag > 1) { x /= mag; y /= mag; }
-    return { x, y: -y };  // up = forward = +1
-  }
+  const stickPos = (e: PointerEvent) => stickAt(pad!, e);
   function stickDown(e: PointerEvent) {
     if (!robot.connected) return;
     pad!.setPointerCapture(e.pointerId);
@@ -68,11 +61,7 @@
   const clamp1 = (v: number) => Math.max(-1, Math.min(1, v));
 
   // ---- Spring-back sliders
-  function trackValue(e: PointerEvent, across: boolean) {
-    const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    return across ? (e.clientX - b.left - b.width / 2) / (b.width * 0.35)
-                  : (b.top + b.height / 2 - e.clientY) / (b.height * 0.37);
-  }
+  const trackValue = (e: PointerEvent, across: boolean) => trackAt(e.currentTarget as HTMLElement, e, across);
   function trackDown(e: PointerEvent, name: TrackName, across: boolean) {
     if (!robot.connected) return;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -99,7 +88,6 @@
          onlostpointercapture={() => trackRelease(name)}>
       <div class="nub" style:left={across ? `${50 + v * 35}%` : null} style:top={across ? null : `${50 - v * 37}%`}></div>
     </div>
-    {label}
   </div>
 {/snippet}
 
@@ -145,6 +133,8 @@
       <span class="spacer"></span>
       <button type="button" class="iconbtn sidebtn" title="Stick to the other end" aria-label="Stick to the other end"
               onclick={() => setSide(drive.side === "left" ? "right" : "left")}><Icon name="swap" /></button>
+      <button type="button" class="iconbtn pinbtn" class:on={drive.docked} title="Keep the controls on every tab"
+              aria-label="Keep the controls on every tab" aria-pressed={drive.docked} onclick={() => setDock(!drive.docked)}><Icon name="pin" /></button>
       <button type="button" class="iconbtn" title="Drive settings" aria-label="Drive settings"
               onclick={() => (settingsOpen = true)}><Icon name="gear" /></button>
     </div>
@@ -154,7 +144,7 @@
         <Icon name={gaveUp ? "power" : t?.paused ?? true ? "play" : "pause"} />
         {gaveUp ? "Start motors" : t?.paused ?? true ? "Resume" : "Pause"}</button>
     </div>
-    <Card class="gp" title="Controller" sub="gamepad, USB or Bluetooth"
+    <Card class="gp" title="Controller"
           help="Drives with the layout chosen above, on every tab. Any face button (A, B, X, Y) pauses, Start resumes. A handheld's own controls count: press a button once to wake them. Not in the Wi-Fi sign-in window: open the address in your browser.">
       <div class="row">
         <select class="sel grow" aria-label="Controller" value={drive.padIndex} onchange={(e) => choosePad(Number(e.currentTarget.value))}>
@@ -178,7 +168,7 @@
   .below { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
   .stage { display: flex; justify-content: center; gap: 28px; align-items: center; padding: 8px 0; min-width: 0; }
   .controls { display: flex; gap: 8px; align-items: center; }
-  .sidebtn { display: none; }
+  .sidebtn, .pinbtn { display: none; }
   .grow { flex: 1; }
   .note { margin: 8px 0 0; }
 
@@ -237,15 +227,15 @@
       height: calc(100dvh - var(--bar) - 18px); align-items: center;
     }
     .stage { display: contents; }
-    .stick { grid-area: r; width: min(calc(100dvh - var(--bar) - 30px), 40vw, 320px); margin-right: 14px; }
+    .stick { grid-area: r; width: var(--stickw); margin-right: 14px; }
     .left .stick { grid-area: l; margin: 0 0 0 14px; }
-    .ls { grid-area: l; margin-left: 20px; }  /* clear of Android's back swipe */
-    .rs { grid-area: r; margin-right: 20px; }
-    .slider { height: calc(100dvh - var(--bar) - 60px); max-height: 400px; }
-    .slider.across { width: min(30vw, 260px); }
+    .ls { grid-area: l; margin-left: var(--slm); }  /* clear of Android's back swipe */
+    .rs { grid-area: r; margin-right: var(--slm); }
+    .slider { height: var(--slh); max-height: 400px; }
+    .slider.across { width: var(--turnw); height: 92px; }
     .side { grid-area: mid; gap: 8px; }
     .drive :global(.gp) { display: none; }
-    .one:not(.pad) .sidebtn { display: inline-grid; }
+    .one:not(.pad) .sidebtn, .drive:not(.pad) .pinbtn { display: inline-grid; }
     .pausebig .btn.big { height: 48px; }
     .drive.pad { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "mid r"; }
     .padcard { grid-area: r; }

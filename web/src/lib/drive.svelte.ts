@@ -33,6 +33,7 @@ export const DEFAULT_PROFILE = "Default";
 
 const LAYOUT_KEY = "sbr.driveLayout";
 const SIDE_KEY = "sbr.stickSide";
+const DOCK_KEY = "sbr.dock";
 const GAMEPAD_ID_KEY = "sbr.gamepadId";
 const FEEL_KEY = "sbr.driveFeel", PROFILE_KEY = "sbr.driveProfile", PROFILES_KEY = "sbr.driveProfiles";
 const KEEPALIVE_MS = 100;
@@ -120,6 +121,8 @@ export function shapeAxis(v: number, d: number, expo: number): number {
 export const drive = $state({
   layout: (savedLayout === "split" || savedLayout === "tank" ? savedLayout : "stick") as Layout,
   side: (storageGet(SIDE_KEY) === "left" ? "left" : "right") as Side,
+  /** Pinned: a phone or handheld on its side keeps the touch controls on every tab. */
+  docked: storageGet(DOCK_KEY) === "1",
   /** The stick (or a gamepad's), as held: before the feel. */
   x: 0,
   y: 0,
@@ -256,6 +259,30 @@ export function setLayout(layout: Layout): void {
   releaseAll();  // never change layout with the robot moving
   drive.layout = layout in LAYOUT_HELP ? layout : "stick";
   storageSet(LAYOUT_KEY, drive.layout);
+}
+
+/** Pinned or not: the touch controls on every tab (on its side). */
+export function setDock(on: boolean): void {
+  releaseAll();
+  drive.docked = on;
+  storageSet(DOCK_KEY, on ? "1" : "0");
+}
+
+// ---- Where a finger is on a control, for Drive and the pinned controls alike
+/** The stick: x right, y forwards, each -1 to 1, inside the circle. */
+export function stickAt(el: HTMLElement, e: PointerEvent): { x: number; y: number } {
+  const r = el.getBoundingClientRect();
+  let x = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
+  let y = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
+  const mag = Math.hypot(x, y);
+  if (mag > 1) { x /= mag; y /= mag; }
+  return { x, y: -y };  // up = forward = +1
+}
+/** A spring-back slider: full travel a little before its ends. */
+export function trackAt(el: HTMLElement, e: PointerEvent, across: boolean): number {
+  const b = el.getBoundingClientRect();
+  return across ? (e.clientX - b.left - b.width / 2) / (b.width * 0.35)
+                : (b.top + b.height / 2 - e.clientY) / (b.height * 0.37);
 }
 
 /** Held sideways, the single stick goes under the thumb of choice. */

@@ -128,7 +128,11 @@ input.inp:focus, select.sel:focus { outline: none; border-color: var(--accent); 
 .small { font-size: 13px; }
 .num { font-variant-numeric: tabular-nums; }
 .ok-t { color: var(--ok); } .warn-t { color: var(--warn); } .bad-t { color: var(--bad); }
-.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 0 14px; align-items: start; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 0 14px; align-items: stretch; }
+/* Cards side by side end level (user, 2026-12-17): both columns are as tall
+   as the taller one and the last card in each grows to fill it. */
+.grid2 > div { display: flex; flex-direction: column; min-width: 0; }
+.grid2 > div > .card:last-child { flex: 1 1 auto; }
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 14px; margin: 0; }
 .kv dt { color: var(--muted); } .kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; min-width: 0; overflow-wrap: anywhere; }
 .bar-track { height: 8px; border-radius: 99px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
@@ -148,4 +152,124 @@ input.inp:focus, select.sel:focus { outline: none; border-color: var(--accent); 
 @media (orientation: landscape) and (max-height: 600px) {
   :root { --bar: 46px; }
   html:has(body.on-drive) { overflow: hidden; }
+}
+
+/* Line drawings (lib/drawings.ts): follow the theme */
+.dw { display: block; }
+.dw .gnd { stroke: var(--line-2); stroke-width: 1.5; fill: none; }
+.dw .bd { fill: var(--surface-2); stroke: var(--muted); stroke-width: 1.4; }
+.dw .wh { fill: var(--surface); stroke: var(--text); stroke-width: 1.8; }
+.dw .ln { stroke: var(--muted); stroke-width: 1.4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.dw .pcb { fill: var(--bg); stroke: var(--muted); stroke-width: 1.4; }
+.dw .pcb.ok { stroke: var(--ok); fill: color-mix(in srgb, var(--ok) 12%, var(--bg)); }
+.dw .pcb.warn { stroke: var(--warn); fill: color-mix(in srgb, var(--warn) 12%, var(--bg)); }
+.dw .pcb.bad { stroke: var(--bad); fill: color-mix(in srgb, var(--bad) 14%, var(--bg)); }
+.dw .cell { fill: color-mix(in srgb, var(--ok) 14%, var(--bg)); stroke: var(--ok); stroke-width: 1.2; }
+.dw .can { stroke: var(--accent); stroke-width: 1.6; fill: none; stroke-dasharray: 4 3; }
+.dw .fx { stroke: var(--accent); stroke-width: 2.2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.dw .fx.thin { stroke-width: 1.4; }
+.dw .ok2 { stroke: var(--ok); stroke-width: 2.2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.dw .mu { stroke: var(--muted); stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.dw .dash { stroke: var(--muted); stroke-width: 1.2; fill: none; stroke-dasharray: 4 3; }
+.dw .stand { fill: var(--surface-2); stroke: var(--line-2); stroke-width: 1.2; }
+.dw .ring { fill: none; stroke: var(--muted); stroke-width: 3; }
+.dw .recbar { fill: color-mix(in srgb, var(--bad) 25%, transparent); stroke: var(--bad); stroke-width: 1.2; }
+.dw .mag-n { fill: color-mix(in srgb, var(--bad) 45%, var(--bg)); } .dw .mag-s { fill: color-mix(in srgb, var(--accent) 45%, var(--bg)); }
+.dw text { fill: var(--muted); font: 600 9px system-ui, sans-serif; text-anchor: middle; }
+.dw text.l { text-anchor: start; } .dw text.r { text-anchor: end; } .dw text.ac { fill: var(--accent); } .dw text.okt { fill: var(--ok); }
+.dw text.big { font-size: 11px; }
+svg.dw.bigd { width: 100%; max-width: 380px; height: auto; margin: 2px auto 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+@media (orientation: landscape) and (max-height: 600px) { svg.dw.bigd { max-width: 300px; } }
+
+/* Lists of rows that open a dialog (Drivers, Updates, Settings) */
+.lst { display: flex; flex-direction: column; }
+.li {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: none; border: 0;
+  border-top: 1px solid var(--line); padding: 10px 2px; color: var(--text); font: inherit; cursor: pointer;
+}
+.li:first-child { border-top: 0; padding-top: 0; }
+div.li { cursor: default; }
+button.li:not(:disabled):hover .tt { color: var(--accent); }
+button.li:disabled { cursor: default; opacity: .5; }
+.li .ic {
+  width: 40px; height: 40px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); display: grid;
+  place-items: center; flex: none; color: var(--accent);
+}
+.li .ic svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.li svg.th { width: 64px; height: 44px; flex: none; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+.li .tx { flex: 1; min-width: 0; }
+.li .tt { font-weight: 650; font-size: 14.5px; }
+.li .ts { color: var(--muted); font-size: 12.5px; margin-top: 2px; overflow-wrap: anywhere; }
+.li .ts .diff { color: var(--warn); }
+.li .chev { width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); flex: none; margin-right: 6px; }
+.li > .btn, .li > .chip { flex: none; }
+/* A card whose footer sits at the bottom (cards side by side end level) */
+.card.flexcol { display: flex; flex-direction: column; }
+.cardfoot {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line);
+  font-size: 13px; color: var(--muted);
+}
+.cardfoot .tick { color: var(--ok); font-weight: 700; }
+.ticks { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 6px; }
+.ticks li { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.ticks .y, .ticks .w {
+  width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; flex: none;
+}
+.ticks .y { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+.ticks .w { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+
+/* Inside dialogs */
+.lead { font-size: 14px; margin: 0 0 6px; line-height: 1.45; }
+.fine { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; line-height: 1.4; }
+.r2 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.r2 .lab { font-size: 13px; color: var(--muted); min-width: 76px; }
+.r2 .grow { flex: 1; min-width: 0; }
+.sl { display: flex; align-items: center; gap: 10px; }
+.sl input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); }
+.sl b { width: 58px; text-align: right; font-variant-numeric: tabular-nums; }
+.confirm {
+  display: flex; gap: 10px; align-items: flex-start; background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--warn-text);
+  border-radius: var(--r-sm); padding: 10px 12px; font-size: 13.5px; cursor: pointer; margin-top: 12px;
+}
+.confirm input { accent-color: var(--warn); width: 18px; height: 18px; margin: 0; flex: none; }
+table.det { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.det th, table.det td { padding: 6px 4px; border-top: 1px solid var(--line); vertical-align: top; }
+table.det tr:first-child th, table.det tr:first-child td { border-top: 0; }
+table.det th { text-align: left; color: var(--muted); font-weight: 500; white-space: nowrap; }
+table.det td { text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+table.det thead th { color: var(--text); font-weight: 700; text-align: right; }
+.dlgjob { margin-top: 12px; font-size: 13px; }
+.dlgjob .bar-track { margin-top: 6px; }
+/* "Developer mode": what a greyed-out control needs (Settings, This screen) */
+.devtag {
+  flex: none; font-size: 11px; font-weight: 700; color: var(--muted); border: 1px solid var(--line-2); border-radius: 99px;
+  padding: 2px 8px; white-space: nowrap;
+}
+
+/* How to (Info): a shaded range, and a light that blinks */
+.dw .zone { fill: color-mix(in srgb, var(--accent) 16%, transparent); stroke: var(--accent); stroke-width: 1; }
+.dw .hblink { animation: hblink 1s steps(1) infinite; }
+@keyframes hblink { 50% { opacity: .15; } }
+@media (prefers-reduced-motion: reduce) { .dw .hblink { animation: none; } }
+
+/* On its side (phone, handheld): the driving controls' sizes, the same on
+   Drive and pinned on the other tabs (Drive.svelte, drive/Dock.svelte). */
+@media (orientation: landscape) and (max-height: 600px) {
+  :root {
+    --stickw: min(calc(100dvh - var(--bar) - 30px), 40vw, 320px);
+    --slw: 92px; --slh: calc(100dvh - var(--bar) - 60px); --turnw: min(30vw, 260px); --slm: 20px;
+    --edl: max(12px, env(safe-area-inset-left)); --edr: max(12px, env(safe-area-inset-right));
+  }
+  /* Pinned (App sets the classes): room for them, and every tab in one column of cards */
+  body.docked.dock-stick:not(.dockleft) main { padding-right: calc(var(--stickw) + 14px + var(--edr) + 16px); }
+  body.docked.dock-stick.dockleft main { padding-left: calc(var(--stickw) + 14px + var(--edl) + 16px); }
+  body.docked.dock-split main { padding-left: calc(var(--slw) + var(--slm) + var(--edl) + 16px); padding-right: calc(var(--turnw) + var(--slm) + var(--edr) + 16px); }
+  body.docked.dock-tank main { padding-left: calc(var(--slw) + var(--slm) + var(--edl) + 16px); padding-right: calc(var(--slw) + var(--slm) + var(--edr) + 16px); }
+  body.docked :is(.grid2, .drv2, .settings) { grid-template-columns: minmax(0, 1fr); }
+  body.docked .tune { grid-template-columns: minmax(0, 1fr); grid-template-areas: "live" "chart" "set" "rec" "imu"; grid-template-rows: none; }
+  body.docked .tune .a-chart .chart { flex: none; height: 200px; }
+  body.docked .infog { grid-template-columns: minmax(0, 1fr); grid-template-areas: "info" "how" "lights"; grid-template-rows: none; }
+  body.docked .logg { display: block; height: auto; }
+  body.docked .logg > .card { margin-bottom: 10px; }
+  body.docked .logg .log { height: 60vh; flex: none; }
 }

@@ -1,5 +1,6 @@
 <!-- Updates tab: this robot's firmware (over Wi-Fi) and the motor drivers'
-     (over CAN, through the robot). -->
+     (over CAN, through the robot). Laid out like the Drivers tab: boards as
+     rows, checks with ticks, the buttons at the foot of each card. -->
 <script lang="ts">
   import { robot } from "../lib/robot.svelte";
   import { toast } from "../lib/log.svelte";
@@ -60,7 +61,7 @@
 </script>
 
 <div class="grid2 updates">
-  <Card title="Robot firmware" sub="controller (ESP32-S31)"
+  <Card title="Robot firmware" class="flexcol"
         help="Choose .pio/build/s31zero/firmware.bin from the firmware build (not firmware.factory.bin). Settings are kept. If the new firmware doesn't run for 10 seconds, the robot goes back to this one by itself.">
     <div class="ver">
       <span class="big">{info?.fw ?? (ota.phase === "run" ? ota.from : "-")}</span>
@@ -75,7 +76,7 @@
           {#if cmp === 0}<span class="chip warn">same version</span>{:else if cmp < 0}<span class="chip warn">older</span>{/if}</div>
         <div class="muted small">{ota.image.file.name} · {mb(ota.image.size)} MB{ota.image.built ? ` · built ${ota.image.built}` : ""}</div>
       {/if}
-      <ul class="checks">
+      <ul class="ticks">
         {#each list as c (c.text)}
           <li><span class={c.ok ? "y" : c.hard ? "n" : "w"}>{c.ok ? "✓" : c.hard ? "✕" : "!"}</span>{c.text}</li>
         {/each}
@@ -108,7 +109,7 @@
       <div class="done">
         <div class="tick"><Icon name="check" /></div>
         <div class="title">Updated to {info?.fw}</div>
-        <div class="muted small">in {ota.took} s · settings kept</div>
+        <div class="muted small">Took {ota.took} s. Settings kept.</div>
         <div class="row center">
           <button type="button" class="btn primary" onclick={() => location.reload()}><Icon name="refresh" />Load its new page</button>
           <button type="button" class="btn ghost" onclick={cancelFirmware}>Done</button>
@@ -120,27 +121,33 @@
     {/if}
   </Card>
 
-  <Card title="Motor driver firmware" sub="over CAN, one board after the other"
+  <Card title="Motor driver firmware" class="flexcol"
         help="The update image from the BLDC-Driver build, like minifoc_mk2-1.13.0.bin (not firmware.bin or the -full one). About 15 s per board. A board that stops halfway waits in its bootloader: update it again.">
     {#if robot.drivers}
-      {#each robot.drivers.drv as d, i (i)}
-        {@const r = fw.rows[i]}
-        <div class="drvrow">
-          <div><b>{SIDES[i]}</b> <span class="muted small">node {d.node}{d.name ? ` · ${d.name}` : ""}{d.rev ? ` rev ${d.rev}` : ""}</span></div>
-          <span class="chip {d.inbl ? 'warn' : ''}">{d.inbl ? "bootloader" : d.proto ? d.fw : "-"}</span>
-          {#if r.state}
-            <div class="bar-track wide"><div class="bar-fill {r.state === 'ok' ? 'ok' : r.state === 'fail' ? 'bad' : ''}" style:width="{r.pct}%"></div></div>
-            <div class="small wide {r.state === 'fail' ? 'bad-t' : r.state === 'ok' ? 'ok-t' : 'muted'}">{r.state === "wait" ? "Waiting" : r.text}{r.state === "ok" ? " ✓" : ""}</div>
-          {/if}
-        </div>
-      {/each}
+      <div class="lst">
+        {#each robot.drivers.drv as d, i (i)}
+          {@const r = fw.rows[i]}
+          <div class="li">
+            <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M9 1.5v2.5M15 1.5v2.5M9 20v2.5M15 20v2.5M1.5 9h2.5M1.5 15h2.5M20 9h2.5M20 15h2.5" /></svg></span>
+            <span class="tx"><div class="tt">{SIDES[i]} · node {d.node}</div>
+              {#if d.name}<div class="ts">{d.name}{d.rev ? ` rev ${d.rev}` : ""}</div>{/if}
+              {#if r.state}
+                <div class="bar-track prog"><div class="bar-fill {r.state === 'ok' ? 'ok' : r.state === 'fail' ? 'bad' : ''}" style:width="{r.pct}%"></div></div>
+                <div class="small {r.state === 'fail' ? 'bad-t' : r.state === 'ok' ? 'ok-t' : 'muted'}">{r.state === "wait" ? "Waiting" : r.text}{r.state === "ok" ? " ✓" : ""}</div>
+              {/if}
+            </span>
+            <span class="chip {d.inbl ? 'warn' : ''}">{d.inbl ? "bootloader" : d.proto ? d.fw : "-"}</span>
+          </div>
+        {/each}
+      </div>
     {:else}
       <p class="muted small">Waiting for the boards' details...</p>
     {/if}
+    <div class="gap"></div>
     <Drop compact label={image ? `${image.file.name}` : "Choose a driver image"} hint={image ? `version ${image.version}` : "minifoc_mk2-x.y.z.bin"}
           accept=".bin" onfile={chooseImage} disabled={!!drv.busy} />
     {#if problems.length}<div class="callout bad gap">{problems.join(". ")}.</div>{/if}
-    <div class="row gap">
+    <div class="cardfoot foot">
       <Seg label="Boards" value={fwTarget} onchange={(v) => (fwTarget = v)} disabled={!!drv.busy} options={TARGETS} />
       <span class="spacer"></span>
       <button type="button" class="btn primary" disabled={!image || !!problems.length || !!drv.busy || balancing || !robot.connected}
@@ -161,10 +168,10 @@
   .arrow { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 700; margin: 14px 0 2px; flex-wrap: wrap; }
   .arrow .from { color: var(--muted); } .arrow .to { color: var(--accent); }
   .arrow .chip { font-size: 12px; }
-  .checks { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 6px; font-size: 14px; }
-  .checks li { display: flex; gap: 8px; align-items: center; }
-  .y { color: var(--ok); font-weight: 800; } .n { color: var(--bad); font-weight: 800; } .w { color: var(--warn); font-weight: 800; }
-  .y, .n, .w { width: 14px; text-align: center; }
+  .ticks .n {
+    width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; flex: none;
+    background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad);
+  }
   .steps { list-style: none; margin: 16px 0 10px; padding: 0; display: grid; gap: 12px; }
   .steps li { display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: center; color: var(--muted); }
   .steps .n {
@@ -183,9 +190,9 @@
   .tick :global(svg.i) { width: 34px; height: 34px; stroke-width: 3; }
   .title { font-size: 20px; font-weight: 700; }
   .center { justify-content: center; margin-top: 14px; }
-  .drvrow { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
-  .drvrow:first-of-type { border-top: 0; padding-top: 0; }
-  .wide { grid-column: 1 / -1; }
+  .prog { margin: 6px 0 4px; }
+  /* The buttons at the foot, level with the other card's */
+  .foot { border-top: 0; font-size: 15px; color: var(--text); }
   .gap { margin-top: 12px; }
   .grow { flex: 1; }
 </style>

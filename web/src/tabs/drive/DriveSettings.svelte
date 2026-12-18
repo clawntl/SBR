@@ -3,7 +3,7 @@
      deadzone, and each scheme's own feel with a curve of what is sent. -->
 <script lang="ts">
   import {
-    drive, feel, DEFAULT_PROFILE, LAYOUT_HELP, type Layout, type SchemeFeel,
+    drive, feel, DEFAULT_PROFILE, type Layout, type SchemeFeel,
     setFeel, pickProfile, saveProfile, deleteProfile, feelChanged, shapeAxis, choosePad, refreshPads,
   } from "../../lib/drive.svelte";
   import { ask } from "../../lib/ask.svelte";
@@ -21,11 +21,6 @@
     stick: [["dz", "Deadzone", 0, 30], ["em", "Move expo", 0, 100], ["et", "Turn expo", 0, 100], ["tr", "Turn rate", 20, 100]],
     split: [["dz", "Centre band", 0, 30], ["em", "Move expo", 0, 100], ["et", "Turn expo", 0, 100], ["tr", "Turn rate", 20, 100]],
     tank: [["dz", "Centre band", 0, 30], ["em", "Expo", 0, 100], ["sa", "Straight assist", 0, 20]],
-  };
-  const NOTES: Record<Layout, string> = {
-    stick: "Turn rate takes the edge off turning while you also drive.",
-    split: "",
-    tank: "Straight assist: sliders this close together drive dead straight.",
   };
 
   const f = $derived(feel.value[scheme]);
@@ -63,7 +58,7 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="back" onclick={(e) => { if (e.target === e.currentTarget) onclose(); }}>
   <div class="box" role="dialog" aria-modal="true" aria-label="Drive settings">
-    <header><h3>Drive settings</h3><span class="muted small">kept on this device</span><span class="spacer"></span>
+    <header><h3>Drive settings</h3><span class="spacer"></span>
       <button type="button" class="btn primary sm" onclick={onclose}>Done</button></header>
     <div class="grid">
       <div>
@@ -104,7 +99,6 @@
         <label class="dsl"><span>Deadzone</span>
           <input type="range" min="0" max="30" value={feel.value.gdz} oninput={(e) => setFeel("pad", "gdz", Number(e.currentTarget.value))} />
           <b>{feel.value.gdz}%</b></label>
-        <p class="muted small note">For stick drift; then the scheme's feel applies.</p>
       </div>
       <div>
         <h4>Scheme</h4>
@@ -124,11 +118,10 @@
           </div>
         </div>
         <div class="key">
-          {#if scheme === "tank"}<span><i></i>each wheel</span><span>slider → what is sent</span>
-          {:else}<span><i></i>move</span><span><i class="t"></i>turn</span><span>{scheme === "stick" ? "stick" : "slider"} → what is sent</span>{/if}
+          {#if scheme === "tank"}<span><i></i>Each wheel</span><span>Slider → what is sent</span>
+          {:else}<span><i></i>Move</span><span><i class="t"></i>Turn</span><span>{scheme === "stick" ? "Stick" : "Slider"} → what is sent</span>{/if}
         </div>
-        <p class="muted small note">{LAYOUT_HELP[scheme]} {NOTES[scheme]} Expo 50 % is the old SBR's gentle centre.
-          Top speed and turn rate are the robot's own: <a href="#tune" onclick={onclose}>Tune</a>.</p>
+        <p class="muted small note">Top speed and turn rate: <a href="#tune" onclick={onclose}>Tune</a>.</p>
       </div>
     </div>
   </div>

@@ -7,13 +7,16 @@
   let { title, sub = "", onclose, children, actions, wide = false, done = false }: {
     title: string; sub?: string; onclose: () => void; children: Snippet; actions?: Snippet; wide?: boolean; done?: boolean;
   } = $props();
+  let box: HTMLElement;
+  // Escape closes the top dialog only (a question can open over a dialog).
+  const top = () => [...document.querySelectorAll('[aria-modal="true"]')].pop() === box;
 </script>
 
-<svelte:window onkeydown={(e) => { if (e.key === "Escape") onclose(); }} />
+<svelte:window onkeydown={(e) => { if (e.key === "Escape" && top()) onclose(); }} />
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="back" onclick={(e) => { if (e.target === e.currentTarget) onclose(); }}>
-  <div class="box" class:wide role="dialog" aria-modal="true" aria-label={title}>
+  <div class="box" class:wide bind:this={box} role="dialog" aria-modal="true" aria-label={title}>
     <header>
       <h2>{title}</h2>
       {#if sub}<span class="sub">{sub}</span>{/if}

@@ -15,6 +15,8 @@
   import Log from "./tabs/Log.svelte";
   import Info from "./tabs/Info.svelte";
   import Settings from "./tabs/Settings.svelte";
+  import Dock from "./tabs/drive/Dock.svelte";
+  import { drive, setDock } from "./lib/drive.svelte";
 
   const TABS = [
     { id: "drive", label: "Drive" }, { id: "tune", label: "Tune" }, { id: "drivers", label: "Drivers" },
@@ -29,6 +31,16 @@
     return h === "control" ? "drive" : isTab(h) ? h : "drive";  // #control: the old page's name
   };
   let tab = $state<TabId>(fromHash());
+
+  // The touch controls pinned on the other tabs (on its side: see app.css). A
+  // gamepad drives on every tab anyway.
+  const docked = $derived(drive.docked && tab !== "drive" && !drive.padActive);
+  $effect(() => {
+    const b = document.body.classList;
+    b.toggle("docked", docked);
+    for (const l of ["stick", "split", "tank"]) b.toggle("dock-" + l, docked && drive.layout === l);
+    b.toggle("dockleft", drive.side === "left");
+  });
 
   // No element has a tab's name as its id: the browser would scroll to it.
   $effect(() => {
@@ -80,6 +92,11 @@
   {#if t?.battKnown}
     <span class="chip batt {batteryClass(t)}" title={batterySource(t)}><Icon name={t.battType === 3 ? "plug" : "batt"} /><span class="bt">{#if t.battPct >= 0}<b>{t.battPct}%</b><span class="sep">·</span>{/if}<span class="volts">{t.batt.toFixed(1)} V</span></span></span>
   {/if}
+  {#if docked && drive.layout !== "stick"}
+    <!-- The sliders' pin (the stick has its own, in its corner) -->
+    <button type="button" class="iconbtn on barpin" title="Put the controls away" aria-label="Put the controls away"
+            onclick={() => setDock(false)}><Icon name="pin" /></button>
+  {/if}
   {#if canFull}
     <button type="button" class="iconbtn fullbtn" class:on={full} title="Full screen" aria-label="Full screen" onclick={toggleFull}><Icon name="full" /></button>
   {/if}
@@ -99,6 +116,8 @@
   {:else if tab === "settings"}<Settings />
   {:else}<Info />{/if}
 </main>
+
+{#if docked}<Dock />{/if}
 
 <nav class="bottomnav" aria-label="Tabs">
   {#each TABS as x (x.id)}
@@ -138,6 +157,7 @@
   .pill:disabled { opacity: .45; cursor: default; }
   :global(body.on-drive) .pill { display: none; }  /* Drive has its own big one */
   .bottomnav { display: none; }
+  .barpin { display: none; flex: none; }
   main {
     padding: 16px max(16px, env(safe-area-inset-right)) calc(24px + var(--nav)) max(16px, env(safe-area-inset-left));
     max-width: 2000px; margin: 0 auto;
@@ -175,6 +195,7 @@
   }
   /* On its side: one line, only the open tab named */
   @media (orientation: landscape) and (max-height: 600px) {
+    .barpin { display: inline-grid; }
     .name { display: none; }
     .tab span { display: none; }
     .tab.on span { display: inline; }

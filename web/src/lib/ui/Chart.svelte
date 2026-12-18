@@ -197,5 +197,7 @@
 <canvas bind:this={canvas}></canvas>
 
 <style>
-  canvas { width: 100%; height: 100%; display: block; }
+  /* Fills its box (which must be position: relative) without sizing it: a
+     canvas in the flow would push a box of flexible height taller each redraw. */
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 </style>

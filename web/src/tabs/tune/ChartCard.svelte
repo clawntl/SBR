@@ -1,12 +1,13 @@
 <!-- Charts: balance, IMU or battery, one at a time, over a chosen span. The
      legend lists only the lines shown, with their values (at the cursor, or
-     now); "Series" picks them. A touch or click on the chart holds it and
+     now); the Series button (header) picks them, in a dialog. A touch or click on the chart holds it and
      puts a cursor there (drag to move it); Live goes on. With a mouse, the
      cursor follows it. -->
 <script lang="ts">
   import Card from "../../lib/ui/Card.svelte";
   import Seg from "../../lib/ui/Seg.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
+  import Modal from "../../lib/ui/Modal.svelte";
   import Chart, { type Series } from "../../lib/ui/Chart.svelte";
   import { storageGet, storageSet } from "../../lib/storage";
   import type { Key } from "../../lib/history";
@@ -108,11 +109,13 @@
   function leave() { if (!held) cursor = null; }
 </script>
 
-<Card class="a-chart">
+<Card class="a-chart flexcol">
   {#snippet head()}
     <Seg label="Chart" value={which} onchange={(v) => pickChart(v as Which)}
          options={[{ value: "chart", label: "Balance" }, { value: "imuChart", label: "IMU" }, { value: "battChart", label: "Battery" }]} />
     <span class="spacer"></span>
+    <button type="button" class="iconbtn" class:on={picking} title="Series: {shown.length} of {list.length} shown" aria-label="Series"
+            onclick={() => (picking = true)}><Icon name="layers" /></button>
     <select class="sel" aria-label="Time span" value={spanMs}
             onchange={(e) => { spanMs = Number(e.currentTarget.value); storageSet("chartSpan", String(spanMs)); }}>
       {#each SPANS as [ms, label] (ms)}<option value={ms}>{label}</option>{/each}
@@ -136,10 +139,9 @@
       <div class="s" title={s.label}><i style:background="var({s.colour})"></i><span class="n">{s.short ?? s.label}</span>
         <span class="v">{fmt(s)} {s.unit ?? ""}</span></div>
     {/each}
-    <button type="button" class="more" class:on={picking} aria-expanded={picking} onclick={() => (picking = !picking)}>
-      <Icon name="layers" />Series {shown.length}/{list.length}</button>
   </div>
   {#if picking}
+    <Modal title="Series" sub={({ chart: "Balance", imuChart: "IMU", battChart: "Battery" } as const)[which] + " chart"} done onclose={() => (picking = false)}>
     <div class="picker">
       {#each groups as g (g)}
         <h4>{g}</h4>
@@ -153,44 +155,48 @@
                     onchange={(e) => { shadeRec = e.currentTarget.checked; storageSet("sbr.chartShadeRec", shadeRec ? "1" : "0"); }} />
         <i class="mark rec"></i>Recording<small>shaded</small></label>
       {#if which === "battChart"}<div class="note"><i class="mark run"></i>Balancing<small>shaded</small></div>{/if}
-      <div class="foot">
-        {#if groups.length > 1}<button type="button" class="btn sm" onclick={() => only(groups[0])}>{groups[0]} only</button>{/if}
-        <span class="spacer"></span>
-        <button type="button" class="btn sm ghost" onclick={() => (picking = false)}>Done</button>
-      </div>
+      {#if groups.length > 1}
+        <div class="foot"><button type="button" class="btn sm" onclick={() => only(groups[0])}>{groups[0]} only</button></div>
+      {/if}
     </div>
+    </Modal>
   {/if}
 </Card>
 
 <style>
-  .chart { position: relative; height: 240px; background: var(--bg); border-radius: var(--r-sm); border: 1px solid var(--line);
+  /* The chart grows into the height the card is given (Tune: level with the settings) */
+  .chart { position: relative; flex: 1 1 auto; min-height: 220px; background: var(--bg); border-radius: var(--r-sm); border: 1px solid var(--line);
     overflow: hidden; touch-action: pan-y; cursor: crosshair; }
   .live { position: absolute; right: 8px; bottom: 8px; z-index: 2; display: inline-flex; align-items: center; gap: 5px; height: 30px;
     padding: 0 12px; border: 0; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 13px;
     cursor: pointer; box-shadow: 0 4px 14px var(--shadow); }
   .live :global(svg.i) { width: 14px; height: 14px; }
-  .legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 2px 14px; margin-top: 8px; align-items: center; font-size: 12.5px; }
+  .legend { margin-top: 8px; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 2px 14px; align-items: center;
+    font-size: 12.5px; min-height: 28px; }
+  .legend .s { min-height: 26px; }
   .s { display: flex; align-items: center; gap: 7px; min-width: 0; }
   .s .n { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .s .v { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
   .legend i, .picker i { width: 12px; height: 3px; border-radius: 2px; display: inline-block; flex: none; }
-  .more { justify-self: start; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 99px;
-    border: 1px dashed var(--line-2); background: none; color: var(--muted); font-size: 12.5px; font-weight: 600; cursor: pointer; }
-  .more:hover, .more.on { color: var(--text); border-color: var(--accent); border-style: solid; }
-  .more :global(svg.i) { width: 15px; height: 15px; }
-  .picker { margin-top: 8px; background: var(--surface-2); border: 1px solid var(--line-2); border-radius: var(--r-sm); padding: 8px 10px;
-    box-shadow: 0 10px 30px var(--shadow); max-height: 340px; overflow: auto; overscroll-behavior: contain; }
+  .picker { padding-bottom: 4px; }
   .picker h4 { margin: 8px 2px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
   .picker h4:first-child { margin-top: 2px; }
   .picker label, .picker .note { display: flex; align-items: center; gap: 9px; padding: 6px 4px; border-radius: 7px; font-size: 14px; }
   .picker label { cursor: pointer; }
-  .picker label:hover { background: var(--surface); }
+  .picker label:hover { background: var(--surface-2); }
   .picker small { color: var(--muted); margin-left: auto; }
-  .picker input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+  .picker input { accent-color: var(--accent); width: 18px; height: 18px; margin: 0; }
   .picker i.mark { height: 10px; }
   .mark.rec { background: var(--rec-shade); border: 1px solid var(--bad); }
   .mark.run { background: var(--run-shade); border: 1px solid var(--accent); }
   .foot { display: flex; gap: 8px; border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; }
-  @media (orientation: portrait) and (max-width: 700px) { .chart { height: 200px; } }
-  @media (orientation: landscape) and (max-height: 600px) { .chart { height: 150px; } }
+  @media (max-width: 1000px) { .chart { flex: none; height: 220px; min-height: 0; } }
+  /* Phone upright: the chart's controls on one line */
+  @media (orientation: portrait) and (max-width: 700px) {
+    .chart { height: 200px; }
+    :global(.a-chart > header) { gap: 6px; flex-wrap: nowrap; }
+    :global(.a-chart > header .seg button) { padding: 6px 9px; }
+    .sel { width: 68px; padding: 0 6px; }
+  }
+  @media (orientation: landscape) and (max-height: 600px) { .chart { flex: 1 1 auto; height: auto; min-height: 150px; } }
 </style>
