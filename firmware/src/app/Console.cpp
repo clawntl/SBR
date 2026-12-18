@@ -511,5 +511,5 @@ void Console::printBanner()
 
 void Console::start()
 {
-    xTaskCreatePinnedToCore(consoleTask, "console", 4096, nullptr, 3, nullptr, 0);
+    xTaskCreatePinnedToCore(consoleTask, "console", 6144, nullptr, 3, nullptr, 0);
 }

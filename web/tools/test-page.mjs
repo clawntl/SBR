@@ -200,6 +200,18 @@ try {
     const ps = [...document.querySelectorAll(".param.hasfig")].filter((e) => e.offsetParent);
     return ps.length >= 4 && ps.every((e) => { const f = e.querySelector(".fig svg"), s = e.querySelector("input[type=range]");
       return f?.getBoundingClientRect().width > 30 && s.getBoundingClientRect().width > e.getBoundingClientRect().width * 0.7; }); })()`));
+  // The save bar: gone with nothing unsaved (it once sat on the tab bar, doing nothing), there after a change
+  const bar = () => page.eval(`(() => { const b = document.querySelector(".savebar"), r = b.getBoundingClientRect(), v = getComputedStyle(b).visibility;
+    return { off: v === "hidden" && r.top >= innerHeight,
+      on: v === "visible" && r.bottom <= document.querySelector(".bottomnav").getBoundingClientRect().top }; })()`);
+  const slider = `document.querySelector(".param input[type=range]")`;
+  const was = await page.eval(`${slider}.value`);
+  check("upright Tune: no save bar with nothing unsaved", (await bar()).off);
+  await page.eval(`(() => { const i = ${slider}; i.value = Number(i.value) + 10 * Number(i.step); i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+  check("a change: the save bar shows, above the tabs", await until(async () => (await bar()).on, 2000));
+  await press("Revert", `document.querySelector(".savebar")`);
+  check("Revert: the save bar goes", await until(async () => (await bar()).off, 2000));
+  check("Revert: the old value is back", await until(async () => (await page.eval(`${slider}.value`)) === was, 2000));
   await page.click('[aria-label="More settings options"]');
   await sleep(200);
   check("Tune: settings options open as a dialog", await page.eval(`(() => { const d = document.querySelector(".modal, [role=dialog]");

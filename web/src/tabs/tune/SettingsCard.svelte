@@ -338,12 +338,15 @@
   }
   .step:disabled { opacity: .45; }
   .savebar {
-    position: fixed; left: 50%; bottom: calc(16px + var(--nav)); transform: translate(-50%, 160%); transition: transform .2s;
+    position: fixed; left: 50%; bottom: calc(16px + var(--nav) + env(safe-area-inset-bottom));
+    /* Away: under the tab bar too, and out of reach of taps */
+    transform: translate(-50%, calc(100% + 32px + var(--nav) + env(safe-area-inset-bottom))); visibility: hidden;
+    transition: transform .2s, visibility .2s;
     z-index: 15; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 18px; border-radius: 99px;
     background: var(--surface-2); border: 1px solid var(--accent); box-shadow: 0 10px 30px var(--shadow); white-space: nowrap;
     font-weight: 600;
   }
-  .savebar.show { transform: translate(-50%, 0); }
+  .savebar.show { transform: translate(-50%, 0); visibility: visible; }
   .savebar .btn { height: 36px; border-radius: 99px; }
   h4 { font-size: 14px; margin: 14px 0 6px; }
   .imp { width: 100%; border-collapse: collapse; font-size: 14px; }

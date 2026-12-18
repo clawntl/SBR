@@ -892,7 +892,7 @@ void WebInterface::start()
 void WebInterface::print(bool json)
 {
     Wireless::print();
-    ControlTask::Snapshot s;
+    static ControlTask::Snapshot s;  // console task only: too big for its stack under the JSON
     if (!json || !ControlTask::read(s)) return;
     static char buf[6144];
     { Text t(buf, sizeof(buf)); infoJson(t); Serial.println(buf); }
