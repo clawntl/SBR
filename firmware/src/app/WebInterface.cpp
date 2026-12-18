@@ -14,6 +14,7 @@
 #include "Config.h"
 #include "WebIndexHtml.h"
 #include "WebNewHtml.h"
+#include "WebPadsJson.h"
 #include "WebPortalHtml.h"
 #include "app/DriverUpdate.h"
 #include "app/Ota.h"
@@ -638,6 +639,31 @@ esp_err_t newPageHandler(httpd_req_t *req)
     return httpd_resp_send(req, reinterpret_cast<const char *>(WEB_NEW_HTML_GZ), WEB_NEW_HTML_GZ_LEN);
 }
 
+// The controller drawings (web/vendor/opencontroller), for the page's
+// Controller dialog. 400 KB takes a second or more on a weak link, and the
+// server's one task must stay free for drive frames and Pause: a task of its
+// own sends them.
+void padsTask(void *arg)
+{
+    auto *req = static_cast<httpd_req_t *>(arg);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Content-Encoding", "gzip");
+    httpd_resp_set_hdr(req, "Cache-Control", "max-age=31536000, immutable");  // the page asks with their hash (?v=)
+    httpd_resp_send(req, reinterpret_cast<const char *>(WEB_PADS_JSON_GZ), WEB_PADS_JSON_GZ_LEN);
+    httpd_req_async_handler_complete(req);
+    vTaskDelete(nullptr);
+}
+
+esp_err_t padsHandler(httpd_req_t *req)
+{
+    httpd_req_t *own = nullptr;
+    if (httpd_req_async_handler_begin(req, &own) != ESP_OK) return httpd_resp_send_500(req);
+    if (xTaskCreatePinnedToCore(padsTask, "pads", 4096, own, 2, nullptr, 0) == pdPASS) return ESP_OK;
+    httpd_resp_send_500(own);
+    httpd_req_async_handler_complete(own);
+    return ESP_OK;
+}
+
 // POST /driver-firmware?node=1: an update image for a motor driver, as it is.
 esp_err_t driverFirmwareHandler(httpd_req_t *req)
 {
@@ -782,6 +808,7 @@ void webTask(void *)
     c.task_priority    = 4;
     c.stack_size       = 8192;
     c.lru_purge_enable = true;
+    c.max_uri_handlers = 12;  // 8 in use
     if (httpd_start(&gServer, &c) != ESP_OK) {
         Serial.println("WEB: server FAILED");
         vTaskDelete(nullptr);
@@ -807,6 +834,11 @@ void webTask(void *)
     portal.method      = HTTP_GET;
     portal.handler     = portalHandler;
     httpd_register_uri_handler(gServer, &portal);
+    httpd_uri_t pads = {};
+    pads.uri         = "/pads.json";
+    pads.method      = HTTP_GET;
+    pads.handler     = padsHandler;
+    httpd_register_uri_handler(gServer, &pads);
     httpd_uri_t cap = {};
     cap.uri         = "/capture.csv";
     cap.method      = HTTP_GET;

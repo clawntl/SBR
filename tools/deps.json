@@ -15,6 +15,12 @@
       "pins": [{ "file": "firmware/platformio.ini", "regex": "ACAN-ESP32FD\\.git#([0-9a-f]{40})" }]
     },
     {
+      "name": "Brunovncs/OpenController",
+      "url": "https://github.com/Brunovncs/OpenController.git",
+      "why": "Controller drawings for the page's Controller dialog; web/vendor/opencontroller/pads.json is made from it",
+      "pins": [{ "file": "web/vendor/opencontroller/VENDORED.md", "regex": "Commit `([0-9a-f]{40})`", "path": "assets/pads.json" }]
+    },
+    {
       "name": "STMicroelectronics/lsm6dsv16x-pid",
       "url": "https://github.com/STMicroelectronics/lsm6dsv16x-pid.git",
       "why": "IMU register driver, copied into firmware/lib/lsm6dsv16x",

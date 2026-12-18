@@ -1,14 +1,15 @@
-// Driving: the touch stick, the spring-back sliders and a gamepad, all ending
-// up as turn (x, right positive) and move (y, forward positive) in -1..1, sent
+// Driving: the touch stick, the spring-back sliders and a gamepad
+// (pad/input.svelte.ts), all ending up as turn (x, right positive) and move (y, forward positive) in -1..1, sent
 // as the 5-byte binary frame (0x01, int16 x, int16 y, little-endian, 32767 =
 // full). The firmware stops the robot if it hears nothing for 350 ms, so a held
 // input is re-sent every 100 ms; letting go, leaving the page or losing the
 // connection stops it.
 //
-// Each scheme (layout) has its own feel: a deadzone, then an expo curve on
-// move and on turn, and a share of the robot's turn rate (tank: straight
-// assist instead). A gamepad has its own deadzone first. Profiles keep a whole
-// set under a name. All kept on this phone or computer.
+// Each scheme (layout) has its own feel: a deadzone for touch, then an expo
+// curve on move and on turn, and a share of the robot's turn rate (tank:
+// straight assist instead). A gamepad never gets the touch deadzone: each of
+// its stick axes has its own (pad/binds.svelte.ts). Profiles keep a whole set
+// under a name. All kept on this phone or computer.
 import { isOpen, send, sendBinary } from "./robot.svelte";
 import { storageGet, storageSet } from "./storage";
 import { log } from "./log.svelte";
@@ -23,22 +24,19 @@ export const LAYOUT_HELP: Record<Layout, string> = {
   tank: "One slider per wheel: both up drives forwards, one up and one down spins on the spot. Gamepad: left and right stick up/down.",
 };
 
-/** Percent. dz: deadzone (centre band); em, et: move and turn expo (50 = squared);
+/** Percent. dz: deadzone for touch (centre band); em, et: move and turn expo (50 = squared);
  *  tr: share of the robot's turn rate; sa: tank straight assist. */
 export interface SchemeFeel { dz: number; em: number; et: number; tr: number; sa: number }
-export interface Feel { gdz: number; stick: SchemeFeel; split: SchemeFeel; tank: SchemeFeel }
+export interface Feel { stick: SchemeFeel; split: SchemeFeel; tank: SchemeFeel }
 const NEUTRAL: SchemeFeel = { dz: 0, em: 0, et: 0, tr: 100, sa: 0 };
-export const DEFAULT_FEEL: Feel = { gdz: 8, stick: { ...NEUTRAL }, split: { ...NEUTRAL }, tank: { ...NEUTRAL } };
+export const DEFAULT_FEEL: Feel = { stick: { ...NEUTRAL }, split: { ...NEUTRAL }, tank: { ...NEUTRAL } };
 export const DEFAULT_PROFILE = "Default";
 
 const LAYOUT_KEY = "sbr.driveLayout";
 const SIDE_KEY = "sbr.stickSide";
 const DOCK_KEY = "sbr.dock";
-const GAMEPAD_ID_KEY = "sbr.gamepadId";
 const FEEL_KEY = "sbr.driveFeel", PROFILE_KEY = "sbr.driveProfile", PROFILES_KEY = "sbr.driveProfiles";
 const KEEPALIVE_MS = 100;
-const GAMEPAD_POLL_MS = 20;      // 50 Hz, the classic RC frame rate
-const NO_PAD = "No controller detected - press a button on it, then hit Rescan.";
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const clampPct = (v: unknown, lo: number, hi: number, def: number) =>
@@ -51,7 +49,7 @@ function cleanFeel(raw: unknown): Feel {
     return { dz: clampPct(s.dz, 0, 30, 0), em: clampPct(s.em, 0, 100, 0), et: clampPct(s.et, 0, 100, 0),
              tr: clampPct(s.tr, 20, 100, 100), sa: clampPct(s.sa, 0, 20, 0) };
   };
-  return { gdz: clampPct(r.gdz, 0, 30, DEFAULT_FEEL.gdz), stick: scheme("stick"), split: scheme("split"), tank: scheme("tank") };
+  return { stick: scheme("stick"), split: scheme("split"), tank: scheme("tank") };
 }
 function loadJson(key: string): unknown {
   try { return JSON.parse(storageGet(key) ?? "null"); } catch { return null; }
@@ -77,6 +75,7 @@ export const feel = $state({
 });
 
 export const profileFeel = (name: string): Feel => (name === DEFAULT_PROFILE ? DEFAULT_FEEL : feel.profiles[name] ?? DEFAULT_FEEL);
+export const profileNames = (): string[] => [DEFAULT_PROFILE, ...Object.keys(feel.profiles).sort()];
 export const feelChanged = (): boolean => JSON.stringify(feel.value) !== JSON.stringify(profileFeel(feel.name));
 
 function keepFeel(): void {
@@ -84,9 +83,8 @@ function keepFeel(): void {
   storageSet(PROFILE_KEY, feel.name);
   storageSet(PROFILES_KEY, JSON.stringify(feel.profiles));
 }
-export function setFeel(scheme: Layout | "pad", key: keyof SchemeFeel | "gdz", v: number): void {
-  if (scheme === "pad") feel.value.gdz = v;
-  else feel.value[scheme][key as keyof SchemeFeel] = v;
+export function setFeel(scheme: Layout, key: keyof SchemeFeel, v: number): void {
+  feel.value[scheme][key] = v;
   keepFeel();
 }
 export function pickProfile(name: string): void {
@@ -135,18 +133,16 @@ export const drive = $state({
   padActive: false,
   padName: "",
   padReadout: "-",
-  padNote: NO_PAD,
+  padNote: "",
 });
 
 const held = new Set<TrackName>();
 let timer: ReturnType<typeof setInterval> | null = null;
-let touchOnly = false;                          // "Touch joystick only" was picked
-let padPauseHeld = true, padResumeHeld = true;  // buttons held when it connects do nothing
 
 export const tankMix = (l: number, r: number) => ({ x: (l - r) / 2, y: (l + r) / 2 });
 const clamp1 = (v: number) => Math.max(-1, Math.min(1, v));
 
-const touching = () => drive.stickHeld || held.size > 0;
+export const touching = () => drive.stickHeld || held.size > 0;
 
 // A test (Log tab) driving by itself. Touch or a gamepad stick takes over:
 // the test is told and stops.
@@ -174,7 +170,8 @@ function takeOver(): void {
 function output(): { x: number; y: number } {
   if (auto) return { x: auto.x, y: auto.y };
   const f = feel.value[drive.layout];
-  const dz = f.dz / 100, em = f.em / 100, et = f.et / 100, tr = f.tr / 100;
+  const dz = drive.padActive && !touching() ? 0 : f.dz / 100;  // the touch deadzone is for touch only
+  const em = f.em / 100, et = f.et / 100, tr = f.tr / 100;
   const t = drive.tracks;
   if (drive.layout === "tank") {
     let l = shapeAxis(t.left, dz, em), r = shapeAxis(t.right, dz, em);
@@ -292,133 +289,42 @@ export function setSide(side: Side): void {
   storageSet(SIDE_KEY, side);
 }
 
-// ---- Gamepad on this phone or computer (a handheld's own controls count).
-// Captive-portal browsers may lack the Gamepad API or throw from it.
-function getPads(): (Gamepad | null)[] {
-  try { return navigator.getGamepads ? Array.from(navigator.getGamepads() ?? []) : []; } catch { return []; }
-}
+// ---- A gamepad's sticks (pad/input.svelte.ts), past their own deadzones
+const TAKEOVER = 0.15;           // a stick moved this far takes over from a test
 
-/** A gamepad in use replaces the touch controls. */
-function showPadMode(): void {
-  const gp = drive.padIndex === -1 ? null : getPads()[drive.padIndex];
-  if (gp && touching()) releaseAll();
-  drive.padActive = !!gp;
-  if (gp) drive.padName = gp.id.replace(/\s*\(.*$/, "") || "Gamepad";
-}
-
-function stopPadDrive(): void {
-  for (const n of Object.keys(drive.tracks) as TrackName[]) if (!held.has(n)) drive.tracks[n] = 0;
-  drive.padIndex = -1;
-  showPadMode();
-  if (!touching()) {
-    drive.x = 0;
-    drive.y = 0;
-    sendDrive();
-  }
-}
-
-export function refreshPads(): void {
-  const pads = getPads();
-  const rememberedId = storageGet(GAMEPAD_ID_KEY);
-  const stillConnected = drive.padIndex !== -1 && pads[drive.padIndex];
-  drive.pads = pads.flatMap((gp, index) => (gp ? [{ index, id: gp.id }] : []));
-  const remembered = drive.pads.find((p) => p.id === rememberedId);
-
-  if (stillConnected) {
-    // keep it
-  } else if (drive.padIndex !== -1) {
-    stopPadDrive();  // the chosen pad has gone
-  } else if (!touchOnly && drive.pads.length) {
-    // The one used last, or else the first (a handheld's own controls).
-    drive.padIndex = (remembered ?? drive.pads[0]).index;
-  }
-  const n = drive.pads.length;
-  drive.padNote = !("getGamepads" in navigator)
-    ? "This browser doesn't support gamepads here (the Wi-Fi sign-in window has none: open the address in your browser)."
-    : n ? `${n} controller${n > 1 ? "s" : ""} detected.` : NO_PAD;
-  showPadMode();
-}
-
-/** -1: touch only. */
-export function choosePad(index: number): void {
-  touchOnly = index === -1;
-  if (index === -1) {
-    stopPadDrive();
-    return;
-  }
-  drive.padIndex = index;
-  const gp = getPads()[index];
-  if (gp) {
-    storageSet(GAMEPAD_ID_KEY, gp.id);
-    log(`Gamepad: ${gp.id}`);
-  }
-  showPadMode();
-}
-
-function pollPad(): void {
-  if (drive.padIndex === -1) return;
-  const gp = getPads()[drive.padIndex];
-  if (!gp || gp.connected === false) {
-    stopPadDrive();
-    padPauseHeld = padResumeHeld = true;
-    refreshPads();
-    return;
-  }
-  // Any face button pauses, whatever the handheld calls them; Start resumes.
-  const down = (i: number) => !!gp.buttons[i]?.pressed;
-  const pausePressed = down(0) || down(1) || down(2) || down(3);
-  const resumePressed = down(9);
-  if (pausePressed && !padPauseHeld) {
-    send({ cmd: "pause", paused: true });
-    log("Pause (gamepad)");
-  } else if (resumePressed && !padResumeHeld && !pausePressed) {
-    send({ cmd: "pause", paused: false });
-    log("Resume (gamepad)");
-  }
-  padPauseHeld = pausePressed;
-  padResumeHeld = resumePressed;
+/** What the gamepad's bindings give for this layout, each -1 to 1. */
+export function padDrive(v: Partial<Record<TrackName, number>>): void {
   if (touching()) return;  // a finger on the screen wins
-
-  // The gamepad's own deadzone (stick drift), then the scheme's feel (output()).
-  const axis = (i: number) => gp.axes[i] ?? 0;
-  const gdz = feel.value.gdz / 100;
-  const dead = (v: number) => shapeAxis(v, gdz, 0);
-  let moved: number;
-  if (drive.layout === "tank") {
-    const l = dead(-axis(1)), r = dead(-axis(3));
-    moved = Math.max(Math.abs(l), Math.abs(r));
-    if (!auto || moved > 0.15) { drive.tracks.left = l; drive.tracks.right = r; }
-  } else if (drive.layout === "split") {
-    const x = dead(axis(2)), y = dead(-axis(1));
-    moved = Math.hypot(x, y);
-    if (!auto || moved > 0.15) { drive.tracks.turn = x; drive.tracks.move = y; }
-  } else {
-    let x = axis(0), y = -axis(1);
-    const mag = Math.hypot(x, y);
-    const k = mag <= gdz ? 0 : Math.min(1, (mag - gdz) / (1 - gdz)) / mag;  // round deadzone, rescaled
-    x *= k;
-    y *= k;
-    moved = Math.hypot(x, y);
-    if (!auto || moved > 0.15) { drive.x = x; drive.y = y; }
-  }
   if (auto) {
-    if (moved > 0.15) takeOver(); else return;  // the test drives until a stick moves
+    if (Math.max(...Object.values(v).map(Math.abs)) <= TAKEOVER) return;  // the test drives until a stick moves
+    takeOver();
+  }
+  if (drive.layout === "stick") {
+    drive.x = v.turn ?? 0;
+    drive.y = v.move ?? 0;
+  } else {
+    for (const [name, x] of Object.entries(v) as [TrackName, number][]) drive.tracks[name] = x;
   }
   sendDrive();
   drive.padReadout = `move ${drive.out.y.toFixed(2)} · turn ${drive.out.x.toFixed(2)}`;
 }
 
+/** The gamepad no longer drives: back to the middle. */
+export function padRelease(): void {
+  for (const n of Object.keys(drive.tracks) as TrackName[]) if (!held.has(n)) drive.tracks[n] = 0;
+  if (touching()) return;
+  drive.x = 0;
+  drive.y = 0;
+  sendDrive();
+}
+
 let started = false;
 
-/** Once, at start: gamepads and the safety stops. */
+/** Once, at start: the safety stops. */
 export function startDrive(): void {
   if (started) return;
   started = true;
-  refreshPads();
-  window.addEventListener("gamepadconnected", refreshPads);
-  window.addEventListener("gamepaddisconnected", refreshPads);
   // Leaving the page or the tab mid-drag must stop the robot.
   window.addEventListener("blur", releaseAll);
   document.addEventListener("visibilitychange", () => { if (document.hidden) releaseAll(); });
-  setInterval(pollPad, GAMEPAD_POLL_MS);
 }

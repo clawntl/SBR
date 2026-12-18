@@ -466,6 +466,12 @@ Runaway (in mode W), lifted-wheel and battery cut-outs are **not** included unti
 | `telemetry` | 0 | 2 | Drains ring buffer | Binary stream over USB; decimated text streams for IMU-Visualiser |
 | `web` | 0 | 3 (HTTP server 4) | 10 Hz | **Permanent page in Svelte** (user, 2026-12-17): `web/`, served at `/`. The temporary EBS-SBR-based page it is ported from (`firmware/data/index.html`) is at `/old` until the new one does everything. Both embedded in flash, on the robot's own access point, for tuning and driving (joystick as 5-byte binary WebSocket frames; stick, split and tank layouts; gamepads of the phone or handheld through the browser; laid out for a Pixel 6 and a Retroid Pocket G2) (`app/WebInterface.cpp`, ESP-IDF HTTP server, no extra library). No EBS-SBR gains or parameters. Also runs Wi-Fi (`app/Wireless.cpp`, below) |
 
+**Gamepads** (user, 2026-12-18; `web/src/lib/pad/`, the page's Controller dialog). All on the page: the robot still gets the same drive frames and commands.
+
+- **Bindings**: any button, trigger or stick axis can be given to any action, per controller, kept on the phone or computer. Defaults: face buttons pause, Start resumes, the sticks as each layout has them. Pause always keeps a button, and works while the dialog is open; the sticks don't drive then, or after it until they have been let go. A new function is one entry in `actions.ts`.
+- **Deadzones**: one per stick axis, 8 % by default, for the gamepad only. The layouts' own deadzone (Drive settings) is for touch only. Expo, turn rate and straight assist apply to both.
+- **Drawings**: OpenController's (MIT, pinned; `web/vendor/opencontroller`) plus the project's own (`web/tools/pads-own.json`), picked from the controller's name and USB ids. The robot serves them at `/pads.json` from a task of its own, so drive frames and Pause aren't held up.
+
 **Wi-Fi** (user, 2026-12-17; `app/Wireless.cpp`, settings on the page's Settings tab):
 
 - **Its own network** (access point) is always there unless switched off: name `SBR-XXXX` from the last two bytes of the MAC (unique per board), password `robotrobot`, address 192.168.4.1. Both can be changed (name 1–32 printable ASCII characters, password 8–63).

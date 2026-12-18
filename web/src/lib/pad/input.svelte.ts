@@ -1,0 +1,148 @@
+// Gamepads on this phone or computer (a handheld's own controls count): which
+// one drives, and 50 times a second what its buttons and sticks do, through
+// its bindings (binds.svelte.ts).
+import { drive, padDrive, padRelease, releaseAll, touching, type TrackName } from "../drive.svelte";
+import { storageGet, storageSet } from "../storage";
+import { log } from "../log.svelte";
+import { AXIS_ACTIONS, BUTTON_ACTIONS } from "./actions";
+import { axisValue, binds, readPad, useController, type PadState } from "./binds.svelte";
+
+const GAMEPAD_ID_KEY = "sbr.gamepadId";
+const GAMEPAD_POLL_MS = 20;      // 50 Hz, the classic RC frame rate
+const NO_PAD = "No controller detected. Press a button on it, then hit Rescan.";
+
+export const padDialog = $state({ open: false });
+
+let touchOnly = false;                          // "Touch only" was picked
+let was: boolean[] | null = null;               // buttons at the last look; null: buttons held when it connects do nothing
+let centreFirst = false;                        // after the dialog: not until the sticks have been let go
+const levels: Record<string, number> = {};      // hold and value actions, as last set
+
+// Captive-portal browsers may lack the Gamepad API or throw from it.
+function getPads(): (Gamepad | null)[] {
+  try { return navigator.getGamepads ? Array.from(navigator.getGamepads() ?? []) : []; } catch { return []; }
+}
+/** The controller in use, if it's there. */
+export function activePad(): Gamepad | null {
+  const gp = drive.padIndex === -1 ? null : getPads()[drive.padIndex];
+  return gp && gp.connected !== false ? gp : null;
+}
+export const padName = (id: string): string => id.replace(/\s*\(.*$/, "") || "Gamepad";
+
+/** A gamepad in use replaces the touch controls. */
+function showPadMode(): void {
+  const gp = activePad();
+  if (gp && touching()) releaseAll();
+  drive.padActive = !!gp;
+  if (!gp) return;
+  drive.padName = padName(gp.id);
+  if (binds.id !== gp.id) was = null;
+  useController(gp.id);
+}
+
+function stopPadDrive(): void {
+  for (const a of BUTTON_ACTIONS) if (a.kind !== "press" && levels[a.id]) { levels[a.id] = 0; a.set(0); }
+  was = null;
+  drive.padIndex = -1;
+  showPadMode();
+  padRelease();
+}
+
+export function refreshPads(): void {
+  const pads = getPads();
+  const rememberedId = storageGet(GAMEPAD_ID_KEY);
+  const stillConnected = drive.padIndex !== -1 && pads[drive.padIndex];
+  drive.pads = pads.flatMap((gp, index) => (gp ? [{ index, id: gp.id }] : []));
+  const remembered = drive.pads.find((p) => p.id === rememberedId);
+
+  if (stillConnected) {
+    // keep it
+  } else if (drive.padIndex !== -1) {
+    stopPadDrive();  // the chosen pad has gone
+  } else if (!touchOnly && drive.pads.length) {
+    // The one used last, or else the first (a handheld's own controls).
+    drive.padIndex = (remembered ?? drive.pads[0]).index;
+  }
+  const n = drive.pads.length;
+  drive.padNote = !("getGamepads" in navigator)
+    ? "This browser doesn't support gamepads here (the Wi-Fi sign-in window has none: open the address in your browser)."
+    : n ? `${n} controller${n > 1 ? "s" : ""} detected.` : NO_PAD;
+  showPadMode();
+}
+
+/** -1: touch only. */
+export function choosePad(index: number): void {
+  touchOnly = index === -1;
+  if (index === -1) {
+    stopPadDrive();
+    return;
+  }
+  drive.padIndex = index;
+  was = null;
+  const gp = getPads()[index];
+  if (gp) {
+    storageSet(GAMEPAD_ID_KEY, gp.id);
+    log(`Gamepad: ${gp.id}`);
+  }
+  showPadMode();
+}
+
+/** The Controller dialog: while it's open the sticks don't drive, and only
+ *  the actions marked `always` (Pause) act. */
+export function openPadDialog(): void {
+  padDialog.open = true;
+  padRelease();
+}
+export function closePadDialog(): void {
+  padDialog.open = false;
+  centreFirst = true;
+}
+
+function runButtons(s: PadState): void {
+  const now = s.b.map((v) => v > 0.5), prev = was ?? now;
+  was = now;
+  const held = (id: string) => binds.map.press[id].some((d) => now[d.b]);
+  const pressed = (id: string) => binds.map.press[id].some((d) => now[d.b] && !prev[d.b]);
+  const stopping = BUTTON_ACTIONS.some((a) => a.always && held(a.id));
+  for (const a of BUTTON_ACTIONS) {
+    const off = !a.always && (padDialog.open || stopping);
+    if (a.kind === "press") {
+      if (!off && pressed(a.id)) a.run();
+      continue;
+    }
+    const v = off ? 0 : a.kind === "hold" ? Number(held(a.id)) : Math.max(0, ...binds.map.press[a.id].map((d) => s.b[d.b] ?? 0));
+    if (v !== (levels[a.id] ?? 0)) { levels[a.id] = v; a.set(v); }
+  }
+}
+
+function pollPad(): void {
+  if (drive.padIndex === -1) return;
+  const gp = activePad();
+  if (!gp) {
+    stopPadDrive();
+    refreshPads();
+    return;
+  }
+  const s = readPad(gp);
+  runButtons(s);
+  if (padDialog.open || drive.padIndex === -1) return;
+  const v: Partial<Record<TrackName, number>> = {};
+  for (const a of AXIS_ACTIONS) if (drive.layout in a.def) v[a.id] = Math.max(-1, Math.min(1, axisValue(drive.layout, a.id, s)));
+  if (centreFirst) {
+    if (Object.values(v).some((x) => x !== 0)) { drive.padReadout = "Let go of the sticks"; return; }
+    centreFirst = false;
+  }
+  padDrive(v);
+}
+
+let started = false;
+
+/** Once, at start. */
+export function startPads(): void {
+  if (started) return;
+  started = true;
+  refreshPads();
+  window.addEventListener("gamepadconnected", refreshPads);
+  window.addEventListener("gamepaddisconnected", refreshPads);
+  setInterval(pollPad, GAMEPAD_POLL_MS);
+}

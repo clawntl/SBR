@@ -3,7 +3,7 @@
 <script lang="ts">
   import { robot, send, setPaused } from "../lib/robot.svelte";
   import { log, toast } from "../lib/log.svelte";
-  import { storageGet, storageSet } from "../lib/storage";
+  import { rec, record, SECS, setSecs, setTrigger } from "../lib/record.svelte";
   import { batteryClass, batterySource, batteryText, motorsGaveUp, signed } from "../lib/format";
   import Card from "../lib/ui/Card.svelte";
   import Seg from "../lib/ui/Seg.svelte";
@@ -22,26 +22,17 @@
     link === "RUN" ? (flags & 8 ? "bad" : "ok") : link === "FAULT" || link === "OFFLINE" ? "bad" : "warn";
 
   // ---- Record
-  const SECS = [5, 10, 20, 30, 60];
-  let secs = $state(SECS.includes(Number(storageGet("sbr.recSecs"))) ? Number(storageGet("sbr.recSecs")) : 10);
-  let trigger = $state<"balance" | "now">(storageGet("sbr.recTrigger") === "now" ? "now" : "balance");
   const cap = $derived(t?.cap);
   const capBusy = $derived(cap?.state === "armed" || cap?.state === "recording");
   const capSecs = (n: number) => (n / (cap?.hz || 960)).toFixed(1);
   const recPct = $derived(cap?.state === "recording" ? (100 * cap.n) / Math.max(1, cap.max) : 0);
   let recDlg = $state(false);
-  function setTrigger(v: "balance" | "now") { trigger = v; storageSet("sbr.recTrigger", v); }
   let lastCap = "";
   $effect(() => {
     const s = cap?.state ?? "";
     if (lastCap === "recording" && s === "done") { toast("Recording finished"); log("Recording finished"); }
     lastCap = s;
   });
-  function record() {
-    if (capBusy) { send({ cmd: "captureCancel" }); log("Recording cancelled"); return; }
-    send({ cmd: "capture", seconds: secs, trigger });
-    log(`Recording ${secs} s (${trigger === "balance" ? "when it balances" : "now"})`);
-  }
 
   // ---- IMU: zeroed resting on its ring at 25° (spec §7.1), where it can't rock
   let zeroDlg = $state(false);
@@ -110,7 +101,7 @@
           {:else}Ready{/if}
         </div>
         <button type="button" class="pill" disabled={capBusy} onclick={() => (recDlg = true)} title="Length and start">
-          <Icon name="gear" /><span>{secs} s · {trigger === "balance" ? "when it balances" : "now"}</span></button>
+          <Icon name="gear" /><span>{rec.secs} s · {rec.trigger === "balance" ? "when it balances" : "now"}</span></button>
       </div>
     </div>
     <div class="cardfoot">
@@ -143,14 +134,14 @@
   {#if recDlg}
     <Modal title="Recording" done onclose={() => (recDlg = false)}>
       <h4 class="dh">Length</h4>
-      <Seg label="Length" value={secs} onchange={(v) => { secs = v; storageSet("sbr.recSecs", String(v)); }}
+      <Seg label="Length" value={rec.secs} onchange={setSecs}
            options={SECS.map((s) => ({ value: s, label: `${s} s` }))} />
       <h4 class="dh">Start</h4>
       <div class="opt2">
-        <button type="button" class="optc" class:on={trigger === "balance"} onclick={() => setTrigger("balance")}>
-          {@html dw.recBal(secs)}<b>When it balances</b><span>Catches the stand-up.</span></button>
-        <button type="button" class="optc" class:on={trigger === "now"} onclick={() => setTrigger("now")}>
-          {@html dw.recNow(secs)}<b>Now</b></button>
+        <button type="button" class="optc" class:on={rec.trigger === "balance"} onclick={() => setTrigger("balance")}>
+          {@html dw.recBal(rec.secs)}<b>When it balances</b><span>Catches the stand-up.</span></button>
+        <button type="button" class="optc" class:on={rec.trigger === "now"} onclick={() => setTrigger("now")}>
+          {@html dw.recNow(rec.secs)}<b>Now</b></button>
       </div>
     </Modal>
   {/if}

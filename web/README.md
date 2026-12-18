@@ -76,7 +76,8 @@ node web/tools/screens.mjs http://localhost:5173/#drive <folder>
 
 The test drives the page in headless Edge (phone emulation, touch, a fake
 gamepad) and asks the simulated robot what it received (`/sim/state`): the
-Drive tab in each layout, a gamepad driving from other tabs, a driver setting
+Drive tab in each layout, a gamepad driving from other tabs, the Controller
+dialog (bindings, deadzones), a driver setting
 saved on the boards, both firmware updates with made-up images, and the
 Wi-Fi settings (scan, a wrong password, join, keep its own network on,
 forget, rename, BOOT held: `POST /sim/boot-hold`). The simulated robot answers
@@ -90,8 +91,16 @@ driver commands, firmware uploads and Wi-Fi commands like the robot.
 - `src/lib/robot.svelte.ts`: the WebSocket to the robot (`/ws`), reconnects,
   and the latest `info` and `telemetry` as reactive state; notices.
 - `src/lib/drive.svelte.ts`: touch stick, sliders and gamepad to drive frames;
-  each scheme's feel (deadzone, expo, turn rate, straight assist) and saved
+  each scheme's feel (touch deadzone, expo, turn rate, straight assist) and saved
   profiles (the gear on Drive, `src/tabs/drive/DriveSettings.svelte`).
+- `src/lib/pad/`: gamepads. `actions.ts` is the list of what a button, trigger
+  or stick can do (a new function is one entry there); `binds.svelte.ts` the
+  bindings and per-axis deadzones, saved per controller; `input.svelte.ts` reads
+  the controller 50 times a second; `looks.svelte.ts` and `draw.ts` pick and draw
+  the controller; `PadDialog.svelte` is the Controller dialog.
+- `vendor/opencontroller/`: the controller drawings, served at `/pads.json`
+  (`pads-plugin.mjs` here, `WebInterface.cpp` on the robot), made by
+  `tools/pads.py`. See its `VENDORED.md`.
 - `src/lib/theme.svelte.ts`: dark, light or OLED, and the accent colour
   (Settings, This screen); the colours themselves are in `src/app.css`.
 - `src/lib/drivers.svelte.ts`, `ota.svelte.ts`, `tests.svelte.ts`,
@@ -104,5 +113,5 @@ driver commands, firmware uploads and Wi-Fi commands like the robot.
 
 Saved choices (layout, stick side, folded cards, gamepad) use the old page's
 storage keys, so they carry over. Drive feel and profiles (`sbr.driveFeel`,
-`sbr.driveProfile`, `sbr.driveProfiles`) and the look (`sbr.theme`,
+`sbr.driveProfile`, `sbr.driveProfiles`), gamepad bindings (`sbr.padmap.<controller>`) and the look (`sbr.theme`,
 `sbr.accent`) are the new page's own.

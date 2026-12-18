@@ -6,6 +6,8 @@
 - web/portal.html (the launcher in a phone's Wi-Fi sign-in window, served at
   /portal) -> WebPortalHtml.h, not gzipped: the robot's name goes in as it is
   served
+- web/vendor/opencontroller/pads.json (the controller drawings, fetched when the
+  Controller dialog opens, served at /pads.json) -> WebPadsJson.h
 
 Each page is gzipped and written as a C array to .pio/generated, which
 src/app/WebInterface.cpp includes. A header is only rewritten when its page
@@ -93,6 +95,8 @@ def embed(source, symbol, target, label):
 
 os.makedirs(out_dir, exist_ok=True)
 embed(os.path.join(project_dir, "data", "index.html"), "WEB_INDEX_HTML", "WebIndexHtml.h", "data/index.html")
+embed(os.path.join(web_dir, "vendor", "opencontroller", "pads.json"), "WEB_PADS_JSON", "WebPadsJson.h",
+      "web/vendor/opencontroller/pads.json")
 embed_text(os.path.join(web_dir, "portal.html"), "WEB_PORTAL_HTML", "WebPortalHtml.h", "web/portal.html")
 
 if env["PIOENV"] != "native":  # noqa: F821

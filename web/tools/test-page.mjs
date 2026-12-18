@@ -1,7 +1,7 @@
 // Tests the page against the simulated robot: the Drive tab (Resume/Pause,
 // touch stick, sliders, the drive settings dialog and profiles, phone layouts,
 // themes, the app bar upright), a gamepad
-// driving from another tab, a driver setting saved on the boards, both
+// driving from another tab, the Controller dialog (bindings, deadzones), a driver setting saved on the boards, both
 // firmware updates (with made-up images the simulated robot accepts), and the
 // Wi-Fi settings (scan, join, keep its own network, forget, rename, BOOT held).
 //
@@ -286,6 +286,86 @@ try {
   await page.eval(`__pad.buttons[1] = { pressed: false, value: 0 }`);
   await tab("Drive");
   await sleep(300);
+
+  // ---- The Controller dialog: deadzones per axis, buttons given away and taken back
+  const PDLG = `document.querySelector('[role="dialog"][aria-label="Controller"]')`;
+  const hold = (i, down) => page.eval(`__pad.buttons[${i}] = { pressed: ${down}, value: ${down ? 1 : 0} }`);
+  const tapPad = async (i) => { await hold(i, true); await sleep(120); await hold(i, false); await sleep(120); };
+  const actRow = (label) => `[...${PDLG}.querySelectorAll(".act")].find((e) => e.querySelector(".an").textContent === ${JSON.stringify(label)})`;
+  const bound = (label) => page.eval(`[...${actRow(label)}.querySelectorAll(".bind:not(.add)")].map((e) => e.textContent.replace("×", "").trim()).join(" ")`);
+  const clickIn = async (label, sel) => { await page.eval(`${actRow(label)}.querySelector(${JSON.stringify(sel)}).click()`); await sleep(80); };
+  const setDz = (axis, v) => page.eval(`(() => { const i = ${PDLG}.querySelectorAll(".dz input")[${axis}]; i.value = ${v}; i.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+  const said = () => page.eval(`${PDLG}.querySelector(".lhint")?.textContent.trim() ?? ""`);
+  await press("Buttons", `document.querySelector(".padcard")`);
+  check("controller dialog: opens and draws it", await until(() => page.eval(`${PDLG}?.querySelectorAll(".pv g[data-b]").length > 15`), 4000));
+  check("controller dialog: Drawing list", await page.eval(`(() => { const o = [...${PDLG}.querySelectorAll("#pad-look option")].map((e) => e.textContent);
+    return o[0] === "Automatic" && o.includes("Retroid Pocket G2") && o.includes("Retroid Pocket 5") && o.length > 60; })()`));
+  await page.eval(`__pad.buttons[7] = { pressed: true, value: 1 }; __pad.axes = [0, -1, 0, 0]`);
+  await sleep(400);
+  check("controller dialog: buttons light up", await page.eval(`${PDLG}.querySelector('g[data-b="7"]').classList.contains("on")`));
+  s = await sim();
+  check("controller dialog: the sticks don't drive", near(s.drive.y, 0), fmt(s.drive));
+  await hold(7, false);
+  await page.eval(`__pad.axes = [0, 0, 0, 0]`);
+  await clickIn("Next scheme", ".add");
+  await tapPad(3);
+  check("bind: Y moves from Pause to Next scheme", (await bound("Next scheme")) === "Y" && (await bound("Pause")) === "A B X", `${await said()}`);
+  await clickIn("Next scheme", ".add");
+  await page.eval(`${PDLG}.querySelector('g[data-b="13"]').dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))`);
+  await sleep(100);
+  check("bind: a button tapped in the drawing", (await bound("Next scheme")) === "Y Down");
+  await clickIn("Pause", ".x"); await clickIn("Pause", ".x");
+  check("Pause keeps its last button", (await bound("Pause")) === "X" && await page.eval(`!${actRow("Pause")}.querySelector(".x")`));
+  await clickIn("Record", ".add");
+  await tapPad(2);
+  check("Pause's last button can't be taken", (await bound("Pause")) === "X" && (await bound("Record")) === "" && (await said()).includes("only button"), await said());
+  await clickIn("Move", ".bind");
+  await tapPad(7);
+  await tapPad(6);
+  check("bind: triggers as an axis", (await bound("Move")) === "RT / LT", await bound("Move"));
+  await setDz(2, 20);
+  check("deadzones: one axis at a time", (await page.eval(`JSON.stringify(Object.entries(localStorage).filter(([k]) => k.startsWith("sbr.padmap.")).map(([, v]) => JSON.parse(v).dz))`)) === "[[8,8,20,8]]");
+  await press("Done", PDLG);
+  await sleep(200);
+  check("gamepad card: says what the buttons do", (await page.eval(`document.querySelector(".padcard").textContent`)).includes("X pauses · Menu resumes"));  // the generic drawing's names
+  await tapPad(9);
+  await until(async () => (await sim()).state === "balancing", 3000);
+  await page.eval(`__pad.buttons[7] = { pressed: true, value: 1 }; __pad.axes = [0, 0.9, 0.6, 0]`);
+  await sleep(300);
+  s = await sim();
+  check("the new bindings and that axis's deadzone drive", near(s.drive.y, 1) && near(s.drive.x, (0.6 - 0.2) / 0.8), fmt(s.drive));
+  await hold(7, false);
+  await page.eval(`__pad.axes = [0, 0, 0.19, 0]`);
+  await sleep(200);
+  check("inside its deadzone: nothing", near((await sim()).drive.x, 0, 0.001));
+  // The touch deadzone is for touch: at its most, the gamepad is the same
+  await page.click('[aria-label="Drive settings"]');
+  await sleep(150);
+  await setRange("Touch deadzone", 30);
+  await press("Done", DLG);
+  await page.eval(`__pad.axes = [0, 0, 0.6, 0]`);
+  await sleep(300);
+  s = await sim();
+  check("the touch deadzone leaves the gamepad alone", near(s.drive.x, (0.6 - 0.2) / 0.8), fmt(s.drive));
+  await page.eval(`__pad.axes = [0, 0, 0, 0]`);
+  await tapPad(3);
+  check("Next scheme on a button", await page.eval(`localStorage.getItem("sbr.driveLayout") === "tank"`));
+  await tapPad(0);
+  check("a button taken off Pause no longer pauses", (await sim()).state === "balancing");
+  await tapPad(2);
+  check("Pause's button pauses", await until(async () => (await sim()).state === "paused", 1500));
+  await page.click('[aria-label="Drive settings"]');
+  await sleep(150);
+  await press("Buttons and deadzones", DLG);
+  await sleep(300);
+  await press("Reset", PDLG);
+  await sleep(100);
+  check("Reset: the defaults", (await bound("Pause")) === "A B X Y" && (await page.eval(`${PDLG}.querySelectorAll(".dz b")[2].textContent`)) === "8%");
+  await page.eval(`dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))`);
+  await sleep(100);
+  check("Escape closes only the top dialog", await page.eval(`!${PDLG} && !!${DLG}`));
+  await press("Done", DLG);
+  await layout("Move+Turn");
   await press("Use touch instead");
   await sleep(200);
   check("Use touch: touch controls back", await page.eval(`document.querySelectorAll(".slider").length === 2`));

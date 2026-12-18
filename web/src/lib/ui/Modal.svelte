@@ -1,11 +1,11 @@
 <!-- A dialog over the page: sub-menus, import, slider limits. Sub-menus are
-     dialogs, not pop-down menus (user, 2026-12-17). `done` puts a Done button
+     dialogs, not pop-down menus (user, 2026-12-17). `full`: room for two columns. `done` puts a Done button
      in the header, as in the drive settings. Escape or a tap outside closes it. -->
 <script lang="ts">
   import type { Snippet } from "svelte";
 
-  let { title, sub = "", onclose, children, actions, wide = false, done = false }: {
-    title: string; sub?: string; onclose: () => void; children: Snippet; actions?: Snippet; wide?: boolean; done?: boolean;
+  let { title, sub = "", onclose, children, actions, wide = false, full = false, done = false }: {
+    title: string; sub?: string; onclose: () => void; children: Snippet; actions?: Snippet; wide?: boolean; full?: boolean; done?: boolean;
   } = $props();
   let box: HTMLElement;
   // Escape closes the top dialog only (a question can open over a dialog).
@@ -16,7 +16,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="back" onclick={(e) => { if (e.target === e.currentTarget) onclose(); }}>
-  <div class="box" class:wide bind:this={box} role="dialog" aria-modal="true" aria-label={title}>
+  <div class="box" class:wide class:full bind:this={box} role="dialog" aria-modal="true" aria-label={title}>
     <header>
       <h2>{title}</h2>
       {#if sub}<span class="sub">{sub}</span>{/if}
@@ -37,6 +37,7 @@
     max-height: calc(100dvh - 32px); display: flex; flex-direction: column; box-shadow: 0 20px 50px var(--shadow);
   }
   .box.wide { max-width: 680px; }
+  .box.full { max-width: 940px; }
   header { display: flex; align-items: center; gap: 10px; padding: 14px 18px 8px; }
   h2 { font-size: 17px; margin: 0; }
   .sub { color: var(--muted); font-size: 13px; min-width: 0; }

@@ -10,8 +10,10 @@
   import {
     drive, type Layout, type TrackName,
     stickSet, stickRelease, trackSet, trackRelease, trackHeld, releaseAll,
-    setLayout, setSide, setDock, refreshPads, choosePad, stickAt, trackAt,
+    setLayout, setSide, setDock, stickAt, trackAt,
   } from "../lib/drive.svelte";
+  import { choosePad, openPadDialog, refreshPads } from "../lib/pad/input.svelte";
+  import { padSummary } from "../lib/pad/binds.svelte";
   import Card from "../lib/ui/Card.svelte";
   import Seg from "../lib/ui/Seg.svelte";
   import Stat from "../lib/ui/Stat.svelte";
@@ -101,9 +103,10 @@
           {#each axes as [ax, ay], i (i)}
             <div class="axis"><i style:left="{50 + clamp1(ax) * 38}%" style:top="{50 - clamp1(ay) * 38}%"></i></div>
           {/each}
-          <div class="muted small num">{drive.padReadout}<br>A B X Y pause · Start resumes<br>Drives on every tab</div>
+          <div class="muted small num">{drive.padReadout}<br><br>{padSummary()}</div>
         </div>
-        <button type="button" class="btn" onclick={() => choosePad(-1)}>Use touch instead</button>
+        <div class="row"><button type="button" class="btn" onclick={() => choosePad(-1)}>Use touch instead</button>
+          <button type="button" class="btn" onclick={openPadDialog}><Icon name="gamepad" />Buttons</button></div>
       </div>
     {:else if oneStick}
       <div class="stick" class:off={!robot.connected} bind:this={pad} role="slider" tabindex="-1"
@@ -145,13 +148,15 @@
         {gaveUp ? "Start motors" : t?.paused ?? true ? "Resume" : "Pause"}</button>
     </div>
     <Card class="gp" title="Controller"
-          help="Drives with the layout chosen above, on every tab. Any face button (A, B, X, Y) pauses, Start resumes. A handheld's own controls count: press a button once to wake them. Not in the Wi-Fi sign-in window: open the address in your browser.">
+          help="Drives with the layout chosen above, on every tab. Face buttons pause and Start resumes, unless you change them in Buttons. A handheld's own controls count: press a button once to wake them. Not in the Wi-Fi sign-in window: open the address in your browser.">
       <div class="row">
         <select class="sel grow" aria-label="Controller" value={drive.padIndex} onchange={(e) => choosePad(Number(e.currentTarget.value))}>
           <option value={-1}>Touch only</option>
           {#each drive.pads as p (p.index)}<option value={p.index}>{p.index}: {p.id}</option>{/each}
         </select>
         <button type="button" class="btn" onclick={refreshPads}>Rescan</button>
+        <button type="button" class="iconbtn" title="Buttons and deadzones" aria-label="Buttons and deadzones" disabled={!drive.padActive}
+                onclick={openPadDialog}><Icon name="gamepad" /></button>
       </div>
       <p class="muted small note">{drive.padNote}</p>
     </Card>

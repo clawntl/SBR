@@ -1,16 +1,22 @@
 <!-- Drive settings (the gear on Drive): a dialog, so it fits however the screen
-     is held. Profile, what drives (touch or a gamepad), the gamepad's
-     deadzone, and each scheme's own feel with a curve of what is sent. -->
+     is held. Profile, what drives (touch or a gamepad, whose
+     buttons and deadzones have their own dialog), and each scheme's own feel
+     with a curve of what is sent. -->
 <script lang="ts">
   import {
     drive, feel, DEFAULT_PROFILE, type Layout, type SchemeFeel,
-    setFeel, pickProfile, saveProfile, deleteProfile, feelChanged, shapeAxis, choosePad, refreshPads,
+    setFeel, pickProfile, saveProfile, deleteProfile, feelChanged, shapeAxis, profileNames,
   } from "../../lib/drive.svelte";
+  import { choosePad, openPadDialog, padName, refreshPads } from "../../lib/pad/input.svelte";
   import { ask } from "../../lib/ask.svelte";
   import Seg from "../../lib/ui/Seg.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
 
   let { onclose }: { onclose: () => void } = $props();
+
+  let box: HTMLElement;
+  // Escape closes the top dialog only (the Controller dialog opens over this one).
+  const top = () => [...document.querySelectorAll('[aria-modal="true"]')].pop() === box;
 
   let scheme = $state<Layout>(drive.layout);
   const SCHEMES: { value: Layout; label: string }[] = [
@@ -18,14 +24,14 @@
   ];
   type Row = [keyof SchemeFeel, string, number, number];
   const ROWS: Record<Layout, Row[]> = {
-    stick: [["dz", "Deadzone", 0, 30], ["em", "Move expo", 0, 100], ["et", "Turn expo", 0, 100], ["tr", "Turn rate", 20, 100]],
-    split: [["dz", "Centre band", 0, 30], ["em", "Move expo", 0, 100], ["et", "Turn expo", 0, 100], ["tr", "Turn rate", 20, 100]],
-    tank: [["dz", "Centre band", 0, 30], ["em", "Expo", 0, 100], ["sa", "Straight assist", 0, 20]],
+    stick: [["dz", "Touch deadzone", 0, 30], ["em", "Move expo", 0, 100], ["et", "Turn expo", 0, 100], ["tr", "Turn rate", 20, 100]],
+    split: [["dz", "Touch deadzone", 0, 30], ["em", "Move expo", 0, 100], ["et", "Turn expo", 0, 100], ["tr", "Turn rate", 20, 100]],
+    tank: [["dz", "Touch deadzone", 0, 30], ["em", "Expo", 0, 100], ["sa", "Straight assist", 0, 20]],
   };
 
   const f = $derived(feel.value[scheme]);
   const changed = $derived(JSON.stringify(feel.value) && feelChanged());
-  const names = $derived([DEFAULT_PROFILE, ...Object.keys(feel.profiles).sort()]);
+  const names = $derived(profileNames());
 
   // The curve: stick (or slider) across, what is sent up.
   const path = (expo: number, scale: number) => {
@@ -53,11 +59,11 @@
   }
 </script>
 
-<svelte:window onkeydown={(e) => { if (e.key === "Escape") onclose(); }} />
+<svelte:window onkeydown={(e) => { if (e.key === "Escape" && top()) onclose(); }} />
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="back" onclick={(e) => { if (e.target === e.currentTarget) onclose(); }}>
-  <div class="box" role="dialog" aria-modal="true" aria-label="Drive settings">
+  <div class="box" bind:this={box} role="dialog" aria-modal="true" aria-label="Drive settings">
     <header><h3>Drive settings</h3><span class="spacer"></span>
       <button type="button" class="btn primary sm" onclick={onclose}>Done</button></header>
     <div class="grid">
@@ -89,16 +95,14 @@
           <button type="button" class="pick" class:on={drive.padIndex === -1} onclick={() => choosePad(-1)}>Touch</button>
           {#each drive.pads as p (p.index)}
             <button type="button" class="pick" class:on={drive.padIndex === p.index} onclick={() => choosePad(p.index)}>
-              {p.id.replace(/\s*\(.*$/, "") || `Controller ${p.index}`}</button>
+              {padName(p.id)}</button>
           {/each}
           <button type="button" class="iconbtn" title="Rescan controllers" aria-label="Rescan controllers"
                   onclick={refreshPads}><Icon name="refresh" /></button>
         </div>
         {#if !drive.pads.length}<p class="muted small note">{drive.padNote}</p>{/if}
         <h4>Gamepad</h4>
-        <label class="dsl"><span>Deadzone</span>
-          <input type="range" min="0" max="30" value={feel.value.gdz} oninput={(e) => setFeel("pad", "gdz", Number(e.currentTarget.value))} />
-          <b>{feel.value.gdz}%</b></label>
+        <button type="button" class="btn sm" disabled={!drive.padActive} onclick={openPadDialog}><Icon name="gamepad" />Buttons and deadzones</button>
       </div>
       <div>
         <h4>Scheme</h4>
@@ -152,7 +156,7 @@
   .mv { fill: none; stroke: var(--accent); stroke-width: 2.2; }
   .tn { fill: none; stroke: var(--c3); stroke-width: 1.8; stroke-dasharray: 4 3; }
   .rows { display: grid; gap: 4px; }
-  .dsl { display: grid; grid-template-columns: 92px 1fr 40px; gap: 8px; align-items: center; font-size: 13px; }
+  .dsl { display: grid; grid-template-columns: 100px 1fr 40px; gap: 8px; align-items: center; font-size: 13px; }
   .dsl span { color: var(--muted); }
   .dsl input { accent-color: var(--accent); width: 100%; height: 26px; margin: 0; }
   .dsl b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }

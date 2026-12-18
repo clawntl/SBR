@@ -8,6 +8,7 @@ import { defineConfig } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { viteSingleFile } from "vite-plugin-singlefile";
 import { simRobot, devicePreview } from "./sim/robot.mjs";
+import { padDrawings } from "./pads-plugin.mjs";
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -26,7 +27,7 @@ const proxy = robot
 
 export default defineConfig(({ command }) => ({
   plugins: [
-    svelte(), viteSingleFile(),
+    svelte(), viteSingleFile(), padDrawings(),
     ...(command === "serve" ? [devicePreview()] : []),
     ...(command === "serve" && !robot ? [simRobot(repo)] : []),
   ],

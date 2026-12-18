@@ -17,6 +17,8 @@
   import Settings from "./tabs/Settings.svelte";
   import Dock from "./tabs/drive/Dock.svelte";
   import { drive, setDock } from "./lib/drive.svelte";
+  import { padDialog } from "./lib/pad/input.svelte";
+  import PadDialog from "./lib/pad/PadDialog.svelte";
 
   const TABS = [
     { id: "drive", label: "Drive" }, { id: "tune", label: "Tune" }, { id: "drivers", label: "Drivers" },
@@ -126,6 +128,7 @@
   {/each}
 </nav>
 
+{#if padDialog.open}<PadDialog />{/if}
 <Toast />
 <Ask />
 
