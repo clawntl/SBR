@@ -19,6 +19,7 @@ doesn't serve pages, so it skips that build.
 """
 
 import gzip
+import hashlib
 import importlib.util
 import os
 import sys
@@ -81,6 +82,8 @@ def embed(source, symbol, target, label):
         + "\n".join(lines)
         + "\n};\n"
         f"static const size_t {symbol}_GZ_LEN = sizeof({symbol}_GZ);\n"
+        "// What a browser that has it already asks with (HTTP ETag)\n"
+        f"#define {symbol}_ETAG \"\\\"{hashlib.sha256(compressed).hexdigest()[:16]}\\\"\"\n"
     )
     path = os.path.join(out_dir, target)
     existing = None

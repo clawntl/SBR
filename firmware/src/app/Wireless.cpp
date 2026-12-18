@@ -123,11 +123,6 @@ bool paused()
     ControlTask::Snapshot s;
     return !ControlTask::read(s) || s.state == RunState::Disabled;
 }
-bool balancing()
-{
-    ControlTask::Snapshot s;
-    return ControlTask::read(s) && (s.state == RunState::Active || s.state == RunState::Waiting);
-}
 
 void saveIfPaused()
 {
@@ -220,6 +215,10 @@ void onEvent(arduino_event_id_t event, arduino_event_info_t info)
     if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
         gReason = info.wifi_sta_disconnected.reason;
         gReasonNo = gReasonNo + 1;
+    } else if (event == ARDUINO_EVENT_WIFI_AP_STACONNECTED) {
+        Serial.println("WIFI: a phone joined its own network");
+    } else if (event == ARDUINO_EVENT_WIFI_AP_STADISCONNECTED) {
+        Serial.printf("WIFI: a phone left its own network (reason %u)\n", info.wifi_ap_stadisconnected.reason);
     }
 }
 
@@ -425,8 +424,9 @@ void followSta()
             break;
         }
         if (!gScanning && static_cast<int32_t>(now - gTryAt) >= 0 && now - gAttemptMs >= kAttemptMs) {
-            // Each try leaves the channel for a while: not while someone drives on its own network.
-            if (balancing() && WiFi.softAPgetStationNum() > 0) {
+            // Each try takes its own network off its channel for seconds, and a phone on it can
+            // drop off: not while there is one. It goes on once the phone has left.
+            if (WiFi.softAPgetStationNum() > 0) {
                 gTryAt = now + kRetryFastMs;
                 break;
             }

@@ -6,6 +6,7 @@
 #include <esp_http_server.h>
 #include <esp_wifi.h>
 #include <lwip/sockets.h>
+#include <new>
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
@@ -34,6 +35,9 @@ namespace {
 constexpr uint32_t kTelemetryMs = 100;
 constexpr uint32_t kTrialMs     = 10000;  // new firmware is kept after running this long with the page up
 constexpr float kDeg            = 57.29578f;
+constexpr int kMaxSockets       = 10;     // lwIP has 16: 3 are the server's own, the rest is room for mDNS and DNS
+constexpr uint32_t kSendMs      = 1000;   // longest one message to a page may hold up the server
+constexpr uint32_t kStalledMs   = 3000;   // a page that has taken nothing for this long is gone: closed
 
 httpd_handle_t gServer = nullptr;
 DNSServer gDns;
@@ -242,23 +246,77 @@ void driversJson(Text &t, const ControlTask::Snapshot &s)
           u.busy ? "true" : "false", u.ok ? "true" : "false", u.percent, u.text);
 }
 
-void sendTo(int fd, const Text &t)
+// One open page (its session context, freed by the server when it closes).
+//
+// A phone that drops off the Wi-Fi leaves its connection open, and lwIP keeps
+// trying it for minutes. Sends to it block once its buffer is full, in the one
+// task that answers everybody: with nothing done about it, the phone's internet
+// check ("Checking for internet access...") and the page wait too, also after it
+// is back, and so does Pause from another phone. So live messages only go to a
+// page with room for them, and one that stops taking them is closed (the page
+// connects again by itself).
+struct Client {
+    uint32_t okAt;  // last time it had room
+    bool closing;
+};
+
+Client *clientOf(int fd) { return static_cast<Client *>(httpd_sess_get_ctx(gServer, fd)); }
+
+void closeClient(int fd, Client *c, const char *why)
+{
+    if (c != nullptr) {
+        if (c->closing) return;
+        c->closing = true;
+    }
+    Serial.printf("WEB: page closed (%s)\n", why);
+    httpd_sess_trigger_close(gServer, fd);
+}
+
+bool hasRoom(int fd)
+{
+    fd_set w;
+    FD_ZERO(&w);
+    FD_SET(fd, &w);
+    timeval now = {};
+    return select(fd + 1, nullptr, &w, nullptr, &now) > 0;
+}
+
+/** False: it didn't get through, and the connection is being closed. */
+bool sendTo(int fd, const Text &t)
 {
     httpd_ws_frame_t f = {};
     f.final   = true;
     f.type    = HTTPD_WS_TYPE_TEXT;
     f.payload = reinterpret_cast<uint8_t *>(t.p);
     f.len     = t.n;
-    httpd_ws_send_frame_async(gServer, fd, &f);
+    const uint32_t t0   = millis();
+    const esp_err_t err = httpd_ws_send_frame_async(gServer, fd, &f);
+    // Timed out: part of the message may be missing, so the connection is no use any more.
+    if (err == ESP_OK && millis() - t0 < kSendMs) return true;
+    closeClient(fd, clientOf(fd), "not answering");
+    return false;
 }
 
-void sendAll(const Text &t)
+// live: sent again soon anyway, so a page without room for it goes without.
+void sendAll(const Text &t, bool live = false)
 {
-    int fds[8];
-    size_t n = 8;
+    int fds[kMaxSockets];
+    size_t n = kMaxSockets;
     if (httpd_get_client_list(gServer, &n, fds) != ESP_OK) return;
     for (size_t i = 0; i < n; ++i) {
-        if (httpd_ws_get_fd_info(gServer, fds[i]) == HTTPD_WS_CLIENT_WEBSOCKET) sendTo(fds[i], t);
+        const int fd = fds[i];
+        if (httpd_ws_get_fd_info(gServer, fd) != HTTPD_WS_CLIENT_WEBSOCKET) continue;
+        Client *c = clientOf(fd);
+        if (c == nullptr || c->closing) continue;  // not greeted yet, or on its way out
+        if (hasRoom(fd)) {
+            c->okAt = millis();
+        } else if (millis() - c->okAt > kStalledMs) {
+            closeClient(fd, c, "gone");
+            continue;
+        } else if (live) {
+            continue;
+        }
+        sendTo(fd, t);
     }
 }
 
@@ -267,22 +325,27 @@ void sendAll(const Text &t)
 // when the connection closes.
 void greetNew(const ControlTask::Snapshot &s)
 {
-    static char greeted;
-    int fds[8];
-    size_t n = 8;
+    int fds[kMaxSockets];
+    size_t n = kMaxSockets;
     if (httpd_get_client_list(gServer, &n, fds) != ESP_OK) return;
     for (size_t i = 0; i < n; ++i) {
         const int fd = fds[i];
         if (httpd_ws_get_fd_info(gServer, fd) != HTTPD_WS_CLIENT_WEBSOCKET ||
-            httpd_sess_get_ctx(gServer, fd) != nullptr) {
+            clientOf(fd) != nullptr) {
             continue;
         }
-        { Text t(gBuf, sizeof(gBuf)); infoJson(t); sendTo(fd, t); }
-        { Text t(gBuf, sizeof(gBuf)); schemaJson(t); sendTo(fd, t); }
-        { Text t(gBuf, sizeof(gBuf)); settingsJson(t, s); sendTo(fd, t); }
-        { Text t(gBuf, sizeof(gBuf)); gyroJson(t, s); sendTo(fd, t); }
-        { Text t(gBuf, sizeof(gBuf)); wifiJson(t); sendTo(fd, t); }
-        httpd_sess_set_ctx(gServer, fd, &greeted, [](void *) {});
+        auto *c = new (std::nothrow) Client{millis(), false};
+        if (c == nullptr) continue;
+        httpd_sess_set_ctx(gServer, fd, c, [](void *p) { delete static_cast<Client *>(p); });
+        timeval limit = {};
+        limit.tv_sec  = kSendMs / 1000;
+        setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &limit, sizeof(limit));
+        bool ok = true;
+        { Text t(gBuf, sizeof(gBuf)); infoJson(t); ok = sendTo(fd, t); }
+        if (ok) { Text t(gBuf, sizeof(gBuf)); schemaJson(t); ok = sendTo(fd, t); }
+        if (ok) { Text t(gBuf, sizeof(gBuf)); settingsJson(t, s); ok = sendTo(fd, t); }
+        if (ok) { Text t(gBuf, sizeof(gBuf)); gyroJson(t, s); ok = sendTo(fd, t); }
+        if (ok) { Text t(gBuf, sizeof(gBuf)); wifiJson(t); sendTo(fd, t); }
     }
 }
 
@@ -458,7 +521,7 @@ void broadcast(void *)
         beat = 0;
         Text t(gBuf, sizeof(gBuf));
         driversJson(t, s);
-        sendAll(t);
+        sendAll(t, true);
     }
     if (gSettingsChanged) {
         gSettingsChanged = false;
@@ -468,7 +531,7 @@ void broadcast(void *)
     }
     Text t(gBuf, sizeof(gBuf));
     telemetryJson(t, s, running);
-    sendAll(t);
+    sendAll(t, true);
 }
 
 // Wi-Fi changes: only with the motors off (a scan or a join takes the radio
@@ -622,22 +685,33 @@ esp_err_t captureHandler(httpd_req_t *req)
     return httpd_resp_send_chunk(req, nullptr, 0);
 }
 
+// A whole page, or "304 Not Modified" if the browser has this very one: it asks
+// each time ("no-cache"), so a new firmware's page shows at once.
+esp_err_t sendPage(httpd_req_t *req, const uint8_t *gz, size_t len, const char *tag)
+{
+    char have[64] = "";
+    httpd_req_get_hdr_value_str(req, "If-None-Match", have, sizeof(have));
+    httpd_resp_set_hdr(req, "ETag", tag);
+    httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+    if (strstr(have, tag) != nullptr) {
+        httpd_resp_set_status(req, "304 Not Modified");
+        return httpd_resp_send(req, nullptr, 0);
+    }
+    httpd_resp_set_type(req, "text/html");
+    httpd_resp_set_hdr(req, "Content-Encoding", "gzip");
+    return httpd_resp_send(req, reinterpret_cast<const char *>(gz), len);
+}
+
 // The old page (data/index.html), at /old until the Svelte page does everything.
 esp_err_t oldPageHandler(httpd_req_t *req)
 {
-    httpd_resp_set_type(req, "text/html");
-    httpd_resp_set_hdr(req, "Content-Encoding", "gzip");
-    httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
-    return httpd_resp_send(req, reinterpret_cast<const char *>(WEB_INDEX_HTML_GZ), WEB_INDEX_HTML_GZ_LEN);
+    return sendPage(req, WEB_INDEX_HTML_GZ, WEB_INDEX_HTML_GZ_LEN, WEB_INDEX_HTML_ETAG);
 }
 
 // The page (web/, Svelte), at /.
 esp_err_t newPageHandler(httpd_req_t *req)
 {
-    httpd_resp_set_type(req, "text/html");
-    httpd_resp_set_hdr(req, "Content-Encoding", "gzip");
-    httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
-    return httpd_resp_send(req, reinterpret_cast<const char *>(WEB_NEW_HTML_GZ), WEB_NEW_HTML_GZ_LEN);
+    return sendPage(req, WEB_NEW_HTML_GZ, WEB_NEW_HTML_GZ_LEN, WEB_NEW_HTML_ETAG);
 }
 
 // The controller drawings (web/vendor/opencontroller), for the page's
@@ -797,7 +871,9 @@ esp_err_t redirectHandler(httpd_req_t *req, httpd_err_code_t)
     httpd_resp_set_status(req, "302 Found");
     httpd_resp_set_hdr(req, "Location", onOwnNetwork(req) ? "http://192.168.4.1/portal" : "/");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
-    return httpd_resp_send(req, nullptr, 0);
+    httpd_resp_set_hdr(req, "Connection", "close");
+    httpd_resp_send(req, nullptr, 0);
+    return ESP_FAIL;  // answered; closes the connection, so the phone's checks don't use up the sockets
 }
 
 void webTask(void *)
@@ -809,6 +885,12 @@ void webTask(void *)
     c.task_priority    = 4;
     c.stack_size       = 8192;
     c.lru_purge_enable = true;
+    c.max_open_sockets = kMaxSockets;
+    // A quiet connection whose phone is gone closes after about 11 s.
+    c.keep_alive_enable   = true;
+    c.keep_alive_idle     = 5;
+    c.keep_alive_interval = 2;
+    c.keep_alive_count    = 3;
     c.max_uri_handlers = 12;  // 8 in use
     if (httpd_start(&gServer, &c) != ESP_OK) {
         Serial.println("WEB: server FAILED");

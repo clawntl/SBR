@@ -19,6 +19,7 @@ export const robot = $state({
 const handlers = new Map<string, Set<Handler>>();
 let ws: WebSocket | null = null;
 let lastMsg = 0;
+let triedAt = 0;
 let retryDelay = 500;
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
 let lastState = "";
@@ -100,6 +101,7 @@ function receive(msg: Message): void {
 
 export function connect(): void {
   if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+  triedAt = Date.now();
   ws = new WebSocket(`ws://${location.host}/ws`);
   ws.binaryType = "arraybuffer";
   ws.onopen = () => {
@@ -126,8 +128,10 @@ export function connect(): void {
 
 // Telemetry comes 10 times a second, so a connection that has gone quiet
 // (phone asleep, robot reset, a captive-portal sheet freezing the socket) is
-// closed and reopened rather than left hanging.
+// closed and reopened rather than left hanging. So is a try that gets no
+// answer: one made while the Wi-Fi was away can hang long after it is back.
 setInterval(() => {
   if (isOpen() && Date.now() - lastMsg > 3500) ws!.close();
+  else if (ws?.readyState === WebSocket.CONNECTING && Date.now() - triedAt > 6000) ws.close();
 }, 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) connect(); });
