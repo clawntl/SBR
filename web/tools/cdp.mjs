@@ -32,6 +32,9 @@ export async function launch() {
   const profile = mkdtempSync(join(tmpdir(), "sbr-screens-"));
   const proc = spawn(findBrowser(), [
     "--headless", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
+    // Windows may count its window as covered: the page is then hidden, and its timers and frames run once a second
+    "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows",
+    "--disable-features=CalculateNativeWinOcclusion",
     `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "about:blank",
   ], { stdio: "ignore" });
 
@@ -53,6 +56,7 @@ export async function launch() {
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
+    else if (m.method === "Page.screencastFrame") call("Page.screencastFrameAck", { sessionId: m.params.sessionId }).catch(() => {});
     else if (m.method) waiters.filter((w) => w.method === m.method).forEach((w) => w.done(m.params));
   };
   const call = (method, params = {}) => new Promise((resolve, reject) => {
@@ -61,7 +65,10 @@ export async function launch() {
     ws.send(JSON.stringify({ id: n, method, params }));
   });
   const event = (method) => new Promise((done) => waiters.push({ method, done }));
+  await call("Emulation.setFocusEmulationEnabled", { enabled: true });  // visible and in front, always
   await call("Page.enable");
+  // A tiny capture that's always running: without it the browser may stop drawing part way
+  await call("Page.startScreencast", { format: "jpeg", quality: 1, maxWidth: 16, maxHeight: 16, everyNthFrame: 30 });
 
   const page = {
     call,

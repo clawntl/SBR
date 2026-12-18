@@ -5,7 +5,8 @@ import { drive, padDrive, padRelease, releaseAll, touching, type TrackName } fro
 import { storageGet, storageSet } from "../storage";
 import { log } from "../log.svelte";
 import { AXIS_ACTIONS, BUTTON_ACTIONS } from "./actions";
-import { axisValue, binds, readPad, useController, type PadState } from "./binds.svelte";
+import { axisValue, binds, readPad, savedName, useController, type PadState } from "./binds.svelte";
+import { HANDHELDS, ownControls } from "./handheld";
 
 const GAMEPAD_ID_KEY = "sbr.gamepadId";
 const GAMEPAD_POLL_MS = 20;      // 50 Hz, the classic RC frame rate
@@ -27,7 +28,12 @@ export function activePad(): Gamepad | null {
   const gp = drive.padIndex === -1 ? null : getPads()[drive.padIndex];
   return gp && gp.connected !== false ? gp : null;
 }
-export const padName = (id: string): string => id.replace(/\s*\(.*$/, "") || "Gamepad";
+/** Which handheld's own controls these are, or null. */
+export const handheldOf = (id: string): string | null => ownControls(id, drive.pads.length === 1);
+/** Its name as the browser gives it, without the numbers. */
+export const plainName = (id: string): string => id.replace(/\s*\(.*$/, "").replace(/^[0-9a-f]{1,4}-[0-9a-f]{1,4}-/i, "") || "Gamepad";
+/** Its exact name, as far as it's known. */
+export const padName = (id: string): string => savedName(id) || HANDHELDS[handheldOf(id) ?? ""] || plainName(id);
 
 /** A gamepad in use replaces the touch controls. */
 function showPadMode(): void {
@@ -35,14 +41,15 @@ function showPadMode(): void {
   if (gp && touching()) releaseAll();
   drive.padActive = !!gp;
   if (!gp) return;
-  drive.padName = padName(gp.id);
   if (binds.id !== gp.id) was = null;
   useController(gp.id);
+  drive.padName = padName(gp.id);
 }
 
 function stopPadDrive(): void {
   for (const a of BUTTON_ACTIONS) if (a.kind !== "press" && levels[a.id]) { levels[a.id] = 0; a.set(0); }
   was = null;
+  centreFirst = drive.padWait = false;
   drive.padIndex = -1;
   showPadMode();
   padRelease();
@@ -96,10 +103,11 @@ export function openPadDialog(): void {
 export function closePadDialog(): void {
   padDialog.open = false;
   centreFirst = true;
+  showPadMode();  // its name may be known now
 }
 
 function runButtons(s: PadState): void {
-  const now = s.b.map((v) => v > 0.5), prev = was ?? now;
+  const now = s.on, prev = was ?? now;
   was = now;
   const held = (id: string) => binds.map.press[id].some((d) => now[d.b]);
   const pressed = (id: string) => binds.map.press[id].some((d) => now[d.b] && !prev[d.b]);
@@ -129,7 +137,8 @@ function pollPad(): void {
   const v: Partial<Record<TrackName, number>> = {};
   for (const a of AXIS_ACTIONS) if (drive.layout in a.def) v[a.id] = Math.max(-1, Math.min(1, axisValue(drive.layout, a.id, s)));
   if (centreFirst) {
-    if (Object.values(v).some((x) => x !== 0)) { drive.padReadout = "Let go of the sticks"; return; }
+    drive.padWait = Object.values(v).some((x) => x !== 0);
+    if (drive.padWait) return;
     centreFirst = false;
   }
   padDrive(v);

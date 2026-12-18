@@ -10,6 +10,7 @@
   import Modal from "../../lib/ui/Modal.svelte";
   import Chart, { type Series } from "../../lib/ui/Chart.svelte";
   import { storageGet, storageSet } from "../../lib/storage";
+  import { steady } from "../../lib/format";
   import type { Key } from "../../lib/history";
 
   type Which = "chart" | "imuChart" | "battChart";  // the old page's names, so its choices carry over
@@ -22,15 +23,15 @@
   // Scale: how a line is drawn against the others (the legend shows the real value).
   const sets = $state<Record<Which, Series[]>>({
     chart: saved("chart", [
-      { key: "dev", group: "Balance", label: "Tilt from set point", short: "Tilt", unit: "°", digits: 2, colour: "--c1", on: true },
-      { key: "rate", group: "Balance", label: "Tilt rate", unit: "°/s", digits: 1, colour: "--c5", on: false, scale: 0.1 },
+      { key: "dev", group: "Balance", label: "Tilt from set point", short: "Tilt", unit: "°", whole: 2, digits: 2, colour: "--c1", on: true },
+      { key: "rate", group: "Balance", label: "Tilt rate", unit: "°/s", whole: 3, digits: 1, colour: "--c5", on: false, scale: 0.1 },
       { key: "lqr", group: "Balance", label: "Balance current", short: "Bal. current", unit: "A", digits: 3, colour: "--c2", on: true, scale: 10 },
-      { key: "wheel", group: "Wheels", label: "Wheel speed", short: "Wheels", unit: "rad/s", digits: 2, colour: "--c3", on: false },
-      { key: "vref", group: "Wheels", label: "Speed set point", short: "Speed SP", unit: "rad/s", digits: 2, colour: "--c6", on: false },
-      { key: "perr", group: "Wheels", label: "Position error", short: "Pos. error", unit: "rad", digits: 3, colour: "--c8", on: false },
-      { key: "yaw", group: "Turning", label: "Turn rate", unit: "°/s", digits: 0, colour: "--c4", on: false, scale: 0.1 },
-      { key: "yref", group: "Turning", label: "Turn set point", short: "Turn SP", unit: "°/s", digits: 0, colour: "--c7", on: false, scale: 0.1 },
-      { key: "hdg", group: "Turning", label: "Heading", unit: "°", digits: 1, colour: "--c6", on: false, scale: 0.1 },
+      { key: "wheel", group: "Wheels", label: "Wheel speed", short: "Wheels", unit: "rad/s", whole: 3, digits: 2, colour: "--c3", on: false },
+      { key: "vref", group: "Wheels", label: "Speed set point", short: "Speed SP", unit: "rad/s", whole: 3, digits: 2, colour: "--c6", on: false },
+      { key: "perr", group: "Wheels", label: "Position error", short: "Pos. error", unit: "rad", whole: 2, digits: 3, colour: "--c8", on: false },
+      { key: "yaw", group: "Turning", label: "Turn rate", unit: "°/s", whole: 3, digits: 0, colour: "--c4", on: false, scale: 0.1 },
+      { key: "yref", group: "Turning", label: "Turn set point", short: "Turn SP", unit: "°/s", whole: 3, digits: 0, colour: "--c7", on: false, scale: 0.1 },
+      { key: "hdg", group: "Turning", label: "Heading", unit: "°", whole: 3, digits: 1, colour: "--c6", on: false, scale: 0.1 },
       { key: "ycur", group: "Turning", label: "Turn current", short: "Turn I", unit: "A", digits: 3, colour: "--c5", on: false, scale: 10 },
       { key: "cl", group: "Motors", label: "Left current", short: "Left I", unit: "A", digits: 3, colour: "--c5", on: false, scale: 10 },
       { key: "cr", group: "Motors", label: "Right current", short: "Right I", unit: "A", digits: 3, colour: "--c7", on: false, scale: 10 },
@@ -38,18 +39,18 @@
       { key: "mr", group: "Motors", label: "Right measured", short: "Right meas.", unit: "A", digits: 3, colour: "--c4", on: false, scale: 10 },
     ]),
     imuChart: saved("imuChart", [
-      { key: "gx", group: "Gyro", label: "Gyro X", unit: "°/s", digits: 2, colour: "--c5", on: true },
-      { key: "gy", group: "Gyro", label: "Gyro Y", unit: "°/s", digits: 2, colour: "--c3", on: false },
-      { key: "gz", group: "Gyro", label: "Gyro Z", unit: "°/s", digits: 2, colour: "--c1", on: false },
+      { key: "gx", group: "Gyro", label: "Gyro X", unit: "°/s", whole: 3, digits: 2, colour: "--c5", on: true },
+      { key: "gy", group: "Gyro", label: "Gyro Y", unit: "°/s", whole: 3, digits: 2, colour: "--c3", on: false },
+      { key: "gz", group: "Gyro", label: "Gyro Z", unit: "°/s", whole: 3, digits: 2, colour: "--c1", on: false },
       { key: "ax", group: "Accelerometer", label: "Accel X", unit: "g", digits: 3, colour: "--c7", on: false, scale: 10 },
       { key: "ay", group: "Accelerometer", label: "Accel Y", unit: "g", digits: 3, colour: "--c8", on: false, scale: 10 },
       { key: "az", group: "Accelerometer", label: "Accel Z", unit: "g", digits: 3, colour: "--c6", on: false, scale: 10 },
-      { key: "pitch", group: "Lean", label: "Side lean", unit: "°", digits: 1, colour: "--c2", on: false },
+      { key: "pitch", group: "Lean", label: "Side lean", unit: "°", whole: 2, digits: 1, colour: "--c2", on: false },
     ]),
     battChart: saved("battChart", [
-      { key: "batt", group: "Supply", label: "Average (smoothed)", short: "Average", unit: "V", digits: 2, colour: "--c3", on: true },
-      { key: "battL", group: "Supply", label: "Left driver", short: "Left", unit: "V", digits: 2, colour: "--c1", on: false },
-      { key: "battR", group: "Supply", label: "Right driver", short: "Right", unit: "V", digits: 2, colour: "--c2", on: false },
+      { key: "batt", group: "Supply", label: "Average (smoothed)", short: "Average", unit: "V", whole: 2, digits: 2, colour: "--c3", on: true },
+      { key: "battL", group: "Supply", label: "Left driver", short: "Left", unit: "V", whole: 2, digits: 2, colour: "--c1", on: false },
+      { key: "battR", group: "Supply", label: "Right driver", short: "Right", unit: "V", whole: 2, digits: 2, colour: "--c2", on: false },
     ]),
   });
 
@@ -70,8 +71,7 @@
   const fmt = (s: Series) => {
     const v = values[s.key];
     if (v === undefined || !Number.isFinite(v)) return "-";
-    const d = s.digits ?? 1;
-    return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d);
+    return steady(v, s.whole ?? 1, s.digits ?? 1, which !== "battChart");
   };
 
   function setOn(s: Series, on: boolean) {
@@ -171,7 +171,7 @@
     padding: 0 12px; border: 0; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 13px;
     cursor: pointer; box-shadow: 0 4px 14px var(--shadow); }
   .live :global(svg.i) { width: 14px; height: 14px; }
-  .legend { margin-top: 8px; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 2px 14px; align-items: center;
+  .legend { margin-top: 8px; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 2px 14px; align-items: center;
     font-size: 12.5px; min-height: 28px; }
   .legend .s { min-height: 26px; }
   .s { display: flex; align-items: center; gap: 7px; min-width: 0; }

@@ -470,7 +470,7 @@ Runaway (in mode W), lifted-wheel and battery cut-outs are **not** included unti
 
 - **Bindings**: any button, trigger or stick axis can be given to any action, per controller, kept on the phone or computer. Defaults: face buttons pause, Start resumes, the sticks as each layout has them. Pause always keeps a button, and works while the dialog is open; the sticks don't drive then, or after it until they have been let go. A new function is one entry in `actions.ts`.
 - **Deadzones**: one per stick axis, 8 % by default, for the gamepad only. The layouts' own deadzone (Drive settings) is for touch only. Expo, turn rate and straight assist apply to both.
-- **Drawings**: OpenController's (MIT, pinned; `web/vendor/opencontroller`) plus the project's own (`web/tools/pads-own.json`), picked from the controller's name and USB ids. The robot serves them at `/pads.json` from a task of its own, so drive frames and Pause aren't held up.
+- **Drawings**: OpenController's (MIT, pinned; `web/vendor/opencontroller`) plus the project's own (`web/tools/pads-own.json`), picked from the controller's name and USB ids, which also give its exact name. A Retroid's own controls only say "Retroid Pocket Controller", or "Xbox Wireless Controller" in its Xbox mode: the page tells which Retroid it is from the graphics chip and remembers it (`handheld.ts`); a drawing picked by hand wins. The robot serves them at `/pads.json` from a task of its own, so drive frames and Pause aren't held up.
 
 **Wi-Fi** (user, 2026-12-17; `app/Wireless.cpp`, settings on the page's Settings tab):
 

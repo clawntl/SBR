@@ -6,14 +6,14 @@
   import { robot, send, setPaused } from "../lib/robot.svelte";
   import { log } from "../lib/log.svelte";
   import { storageGet, storageSet } from "../lib/storage";
-  import { motorsGaveUp, signed, WHEEL_RADIUS_M } from "../lib/format";
+  import { motorsGaveUp, steady, WHEEL_RADIUS_M } from "../lib/format";
   import {
     drive, type Layout, type TrackName,
     stickSet, stickRelease, trackSet, trackRelease, trackHeld, releaseAll,
     setLayout, setSide, setDock, stickAt, trackAt,
   } from "../lib/drive.svelte";
   import { choosePad, openPadDialog, refreshPads } from "../lib/pad/input.svelte";
-  import { padSummary } from "../lib/pad/binds.svelte";
+  import PadCard from "../lib/pad/PadCard.svelte";
   import Card from "../lib/ui/Card.svelte";
   import Seg from "../lib/ui/Seg.svelte";
   import Stat from "../lib/ui/Stat.svelte";
@@ -28,10 +28,17 @@
   // Never leave the robot driving when the tab goes away (a gamepad goes on).
   $effect(() => () => releaseAll());
 
-  // Speed: m/s, and km/h or mph under it (tap to switch).
-  let mph = $state(storageGet("sbr.speedUnit") === "mph");
-  const speed = $derived(t ? t.wheel * WHEEL_RADIUS_M : NaN);
-  function switchUnit() { mph = !mph; storageSet("sbr.speedUnit", mph ? "mph" : "kmh"); }
+  // Speed, with a second unit under it: a tap goes to the next pair.
+  const SPEED = { ms: ["m/s", 1, 1, 2], kmh: ["km/h", 3.6, 2, 1], mph: ["mph", 2.23694, 2, 1] } as const;  // name, per m/s, digits
+  type Unit = keyof typeof SPEED;
+  const PAIRS: { id: string; top: Unit; under: Unit }[] = [
+    { id: "kmh", top: "ms", under: "kmh" }, { id: "mph", top: "ms", under: "mph" },
+    { id: "kmh-ms", top: "kmh", under: "ms" }, { id: "mph-ms", top: "mph", under: "ms" },
+  ];
+  let pairAt = $state(Math.max(0, PAIRS.findIndex((p) => p.id === storageGet("sbr.speedUnit"))));
+  const pair = $derived(PAIRS[pairAt]);
+  const speedIn = (u: Unit) => (t ? steady(t.wheel * WHEEL_RADIUS_M * SPEED[u][1], SPEED[u][2], SPEED[u][3]) : "-");
+  function nextPair() { pairAt = (pairAt + 1) % PAIRS.length; storageSet("sbr.speedUnit", pair.id); }
 
   function bigButton() {
     if (gaveUp) { send({ cmd: "motorRetry" }); log("Start motors"); }
@@ -73,11 +80,6 @@
     if (trackHeld(name)) trackSet(name, trackValue(e, across));
   }
 
-  // What the gamepad's sticks are doing, for its card.
-  const axes = $derived(
-    oneStick ? [[drive.x, drive.y]]
-    : drive.layout === "split" ? [[0, drive.tracks.move], [drive.tracks.turn, 0]]
-    : [[0, drive.tracks.left], [0, drive.tracks.right]]);
 </script>
 
 {#snippet track(name: TrackName, across: boolean, label: string, end: string)}
@@ -96,18 +98,7 @@
 <div class="drive" class:pad={drive.padActive} class:left={drive.side === "left"} class:one={oneStick}>
   <div class="stage">
     {#if drive.padActive}
-      <div class="padcard">
-        <div class="row"><b class="padname">{drive.padName}</b><span class="spacer"></span>
-          <span class="chip ok"><span class="dot"></span>Driving</span></div>
-        <div class="axes">
-          {#each axes as [ax, ay], i (i)}
-            <div class="axis"><i style:left="{50 + clamp1(ax) * 38}%" style:top="{50 - clamp1(ay) * 38}%"></i></div>
-          {/each}
-          <div class="muted small num">{drive.padReadout}<br><br>{padSummary()}</div>
-        </div>
-        <div class="row"><button type="button" class="btn" onclick={() => choosePad(-1)}>Use touch instead</button>
-          <button type="button" class="btn" onclick={openPadDialog}><Icon name="gamepad" />Buttons</button></div>
-      </div>
+      <PadCard />
     {:else if oneStick}
       <div class="stick" class:off={!robot.connected} bind:this={pad} role="slider" tabindex="-1"
            aria-label="Joystick" aria-valuenow={drive.y}
@@ -124,12 +115,11 @@
 
   <div class="side">
     <div class="stats">
-      <Stat k="Tilt" v={t ? signed(t.dev, 1) : "-"} unit="°" />
-      <Stat k="Speed" v={t ? speed.toFixed(2) : "-"} unit="m/s" onclick={switchUnit}
-            title="Tap to show {mph ? 'km/h' : 'mph'}">
-        {#snippet below()}<div class="below">{t ? (mph ? (speed * 2.23694).toFixed(1) + " mph" : (speed * 3.6).toFixed(1) + " km/h") : ""}</div>{/snippet}
+      <Stat k="Tilt" v={t ? steady(t.dev, 2, 1) : "-"} unit="°" />
+      <Stat k="Speed" v={speedIn(pair.top)} unit={SPEED[pair.top][0]} onclick={nextPair} title="Tap to change the units">
+        {#snippet below()}<div class="below">{t ? `${speedIn(pair.under)} ${SPEED[pair.under][0]}` : ""}</div>{/snippet}
       </Stat>
-      <Stat k="Turn" v={t ? Math.round(t.yaw).toString() : "-"} unit="°/s" />
+      <Stat k="Turn" v={t ? steady(t.yaw, 3, 0) : "-"} unit="°/s" />
     </div>
     <div class="controls">
       <Seg label="Layout" options={LAYOUT_OPTS} value={segValue} onchange={pickLayout} />
@@ -148,14 +138,14 @@
         {gaveUp ? "Start motors" : t?.paused ?? true ? "Resume" : "Pause"}</button>
     </div>
     <Card class="gp" title="Controller"
-          help="Drives with the layout chosen above, on every tab. Face buttons pause and Start resumes, unless you change them in Buttons. A handheld's own controls count: press a button once to wake them. Not in the Wi-Fi sign-in window: open the address in your browser.">
+          help="Drives with the layout chosen above, on every tab. Face buttons pause and Start resumes, unless you change them in its settings. A handheld's own controls count: press a button once to wake them. Not in the Wi-Fi sign-in window: open the address in your browser.">
       <div class="row">
         <select class="sel grow" aria-label="Controller" value={drive.padIndex} onchange={(e) => choosePad(Number(e.currentTarget.value))}>
           <option value={-1}>Touch only</option>
           {#each drive.pads as p (p.index)}<option value={p.index}>{p.index}: {p.id}</option>{/each}
         </select>
         <button type="button" class="btn" onclick={refreshPads}>Rescan</button>
-        <button type="button" class="iconbtn" title="Buttons and deadzones" aria-label="Buttons and deadzones" disabled={!drive.padActive}
+        <button type="button" class="iconbtn" title="Controller settings" aria-label="Controller settings" disabled={!drive.padActive}
                 onclick={openPadDialog}><Icon name="gamepad" /></button>
       </div>
       <p class="muted small note">{drive.padNote}</p>
@@ -200,12 +190,6 @@
   .slider .nub { width: 74px; }
   .slider-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; font-weight: 600; }
 
-  .padcard { background: var(--surface-2); border-radius: var(--r); padding: 16px; width: min(100%, 440px); }
-  .padname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-  .axes { display: flex; gap: 16px; margin: 12px 0; align-items: center; }
-  .axis { width: 72px; height: 72px; border-radius: 50%; background: var(--bg); border: 1px solid var(--line); position: relative; flex: none; }
-  .axis i { position: absolute; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); transform: translate(-50%, -50%); }
-
   /* Narrower: stick above, the rest under it */
   @media (max-width: 1000px) {
     .drive { grid-template-columns: 1fr; max-width: 640px; }
@@ -229,7 +213,7 @@
   @media (orientation: landscape) and (max-height: 600px) {
     .drive {
       grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "l mid r"; gap: 16px; max-width: none;
-      height: calc(100dvh - var(--bar) - 18px); align-items: center;
+      height: calc(100dvh - var(--bar) - 20px); align-items: center;
     }
     .stage { display: contents; }
     .stick { grid-area: r; width: var(--stickw); margin-right: 14px; }
@@ -243,6 +227,6 @@
     .one:not(.pad) .sidebtn, .drive:not(.pad) .pinbtn { display: inline-grid; }
     .pausebig .btn.big { height: 48px; }
     .drive.pad { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "mid r"; }
-    .padcard { grid-area: r; }
+    .drive.pad :global(.padcard) { grid-area: r; }
   }
 </style>

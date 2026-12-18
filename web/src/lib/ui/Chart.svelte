@@ -7,7 +7,8 @@
   import type { Key } from "../history";
   /** colour: a CSS colour or a variable name ("--c1", follows the theme). */
   export interface Series {
-    key: Key; label: string; short?: string; group?: string; unit?: string; digits?: number;
+    key: Key; label: string; short?: string; group?: string; unit?: string;
+    whole?: number; digits?: number;  // before and after the point
     colour: string; on: boolean; scale?: number;
   }
 </script>

@@ -52,7 +52,13 @@ export function batteryClass(t: Telemetry): string {
 /** The drivers that gave up starting (IDLE or FAULT): Start motors brings them back. */
 export const motorsGaveUp = (t: Telemetry | null): boolean => !!t && t.drv.some((d) => d.link === "IDLE" || d.link === "FAULT");
 
-export const signed = (v: number, digits: number): string => (v >= 0 ? "+" : "") + v.toFixed(digits);
+/** A live reading in a fixed pattern, so only its digits change and not its length: steady(3.4, 2, 1)
+ *  is "+03.4". `whole` digits before the point (more only if the value needs them), `dp` after it. */
+export function steady(v: number, whole: number, dp: number, sign = true): string {
+  const s = Math.abs(v).toFixed(dp).padStart(whole + (dp ? dp + 1 : 0), "0");
+  const minus = v < 0 && Number(s) !== 0;  // no "−0.0"
+  return (minus ? "−" : sign ? "+" : "") + s;
+}
 
 /** Digits after the point in a step like 0.005. */
 export function decimals(step: number): number {

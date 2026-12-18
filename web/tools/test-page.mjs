@@ -96,11 +96,33 @@ try {
   check("stick half right sends x = 0.5", near(s.drive.x, 0.5) && near(s.drive.y, 0), fmt(s.drive));
   await release();
 
-  // Speed units: tap switches to mph, and it is remembered
-  await page.eval(`[...document.querySelectorAll(".stat")].find((e) => e.textContent.includes("Speed")).click()`);
-  await sleep(100);
-  check("tap Speed: mph", await page.eval(`[...document.querySelectorAll(".stat")].find((e) => e.textContent.includes("Speed")).textContent.includes("mph")`));
-  check("mph remembered", await page.eval(`localStorage.getItem("sbr.speedUnit") === "mph"`));
+  // Live numbers keep their length and width: only the digits change, forwards and back
+  const readStats = () => page.eval(`[...document.querySelectorAll(".stat")].map((e) => {
+    const v = e.querySelector(".v"), r = document.createRange(); r.selectNodeContents(v);
+    return { text: v.textContent, under: e.querySelector(".below")?.textContent ?? "", w: Math.round(r.getBoundingClientRect().width * 10) / 10 }; })`);
+  const seen = [];
+  for (const dy of [-0.5, 0.5]) {
+    release = await page.drag(pad, { x: pad.x + pad.w / 4, y: pad.y + dy * pad.h * 0.8 }, 300);
+    for (let i = 0; i < 12; i++) { seen.push(await readStats()); await sleep(100); }
+    await release();
+  }
+  const PATTERN = [/^[+−]\d\d\.\d°$/, /^[+−]\d\.\d\dm\/s$/, /^[+−]\d\d\d°\/s$/];
+  check("live numbers: a fixed digit pattern", seen.every((a) => a.length === 3 && a.every((x, i) => PATTERN[i].test(x.text)) && /^[+−]\d\d\.\d km\/h$/.test(a[1].under)),
+    JSON.stringify(seen.at(-1).map((x) => x.text)));
+  check("live numbers: forwards and back both seen", new Set(seen.map((a) => a[1].text[0])).size === 2);
+  check("live numbers: the width stays", [0, 1, 2].every((i) => new Set(seen.map((a) => a[i].w)).size === 1),
+    JSON.stringify([0, 1, 2].map((i) => [...new Set(seen.map((a) => a[i].w))])));
+
+  // Speed units: a tap goes round four pairs, and the choice is remembered
+  const units = async () => { const [, s] = await readStats(); return `${s.text.replace(/^[+−\d.]+/, "")} ${s.under.replace(/^\S+ /, "")}`; };
+  const round = [await units()];
+  for (let i = 0; i < 4; i++) {
+    await page.eval(`document.querySelector(".stat.tap").click()`);
+    await sleep(100);
+    round.push(await units());
+    if (i === 2) check("speed units remembered", await page.eval(`localStorage.getItem("sbr.speedUnit") === "mph-ms"`));
+  }
+  check("tap Speed: four pairs of units, then round again", round.join(", ") === "m/s km/h, m/s mph, km/h m/s, mph m/s, m/s km/h", round.join(", "));
 
   // ---- Drive settings: Move expo 50 % (the old SBR's gentle centre): half way gives a quarter
   const DLG = `document.querySelector('[role="dialog"][aria-label="Drive settings"]')`;
@@ -200,6 +222,7 @@ try {
     const ps = [...document.querySelectorAll(".param.hasfig")].filter((e) => e.offsetParent);
     return ps.length >= 4 && ps.every((e) => { const f = e.querySelector(".fig svg"), s = e.querySelector("input[type=range]");
       return f?.getBoundingClientRect().width > 30 && s.getBoundingClientRect().width > e.getBoundingClientRect().width * 0.7; }); })()`));
+  check("upright Tune: live numbers not cut off", await page.eval(`[...document.querySelectorAll(".stat .v")].every((e) => e.scrollWidth <= e.clientWidth)`));
   // The save bar: gone with nothing unsaved (it once sat on the tab bar, doing nothing), there after a change
   const bar = () => page.eval(`(() => { const b = document.querySelector(".savebar"), r = b.getBoundingClientRect(), v = getComputedStyle(b).visibility;
     return { off: v === "hidden" && r.top >= innerHeight,
@@ -308,7 +331,7 @@ try {
   const clickIn = async (label, sel) => { await page.eval(`${actRow(label)}.querySelector(${JSON.stringify(sel)}).click()`); await sleep(80); };
   const setDz = (axis, v) => page.eval(`(() => { const i = ${PDLG}.querySelectorAll(".dz input")[${axis}]; i.value = ${v}; i.dispatchEvent(new Event("input", { bubbles: true })); })()`);
   const said = () => page.eval(`${PDLG}.querySelector(".lhint")?.textContent.trim() ?? ""`);
-  await press("Buttons", `document.querySelector(".padcard")`);
+  await press("Settings", `document.querySelector(".padcard")`);
   check("controller dialog: opens and draws it", await until(() => page.eval(`${PDLG}?.querySelectorAll(".pv g[data-b]").length > 15`), 4000));
   check("controller dialog: Drawing list", await page.eval(`(() => { const o = [...${PDLG}.querySelectorAll("#pad-look option")].map((e) => e.textContent);
     return o[0] === "Automatic" && o.includes("Retroid Pocket G2") && o.includes("Retroid Pocket 5") && o.length > 60; })()`));
@@ -339,13 +362,21 @@ try {
   check("deadzones: one axis at a time", (await page.eval(`JSON.stringify(Object.entries(localStorage).filter(([k]) => k.startsWith("sbr.padmap.")).map(([, v]) => JSON.parse(v).dz))`)) === "[[8,8,20,8]]");
   await press("Done", PDLG);
   await sleep(200);
-  check("gamepad card: says what the buttons do", (await page.eval(`document.querySelector(".padcard").textContent`)).includes("X pauses · Menu resumes"));  // the generic drawing's names
+  const keysSay = () => page.eval(`[...document.querySelectorAll(".padcard .keys > span")].map((e) => [...e.querySelectorAll("kbd")].map((k) => k.getAttribute("aria-label") ?? k.textContent).join(" ") + ": " + e.lastChild.textContent).join(", ")`);
+  check("gamepad card: what each button does", (await keysSay()) === "X: Pause, Menu: Resume, Y Down: Next scheme", await keysSay());  // the generic drawing's names
   await tapPad(9);
   await until(async () => (await sim()).state === "balancing", 3000);
   await page.eval(`__pad.buttons[7] = { pressed: true, value: 1 }; __pad.axes = [0, 0.9, 0.6, 0]`);
   await sleep(300);
   s = await sim();
+  check("gamepad card: the drawing and the bars are live", await page.eval(`document.querySelector('.padcard g[data-b="7"]').classList.contains("on")
+    && /^Move\\+1\\.00$/.test(document.querySelector(".padcard .bar").textContent.replace(/\\s/g, "")) && parseFloat(document.querySelector(".padcard .lv i").style.width) > 48`));
   check("the new bindings and that axis's deadzone drive", near(s.drive.y, 1) && near(s.drive.x, (0.6 - 0.2) / 0.8), fmt(s.drive));
+  // A light pull: pressed for the browser well before half way, but its value stays its own
+  await page.eval(`__pad.buttons[7] = { pressed: true, value: 0.3 }; __pad.axes = [0, 0, 0, 0]`);
+  await sleep(300);
+  s = await sim();
+  check("a trigger pulled 30 % gives 30 %, less the deadzone", near(s.drive.y, (0.3 - 0.05) / 0.95), fmt(s.drive));
   await hold(7, false);
   await page.eval(`__pad.axes = [0, 0, 0.19, 0]`);
   await sleep(200);
@@ -368,7 +399,7 @@ try {
   check("Pause's button pauses", await until(async () => (await sim()).state === "paused", 1500));
   await page.click('[aria-label="Drive settings"]');
   await sleep(150);
-  await press("Buttons and deadzones", DLG);
+  await press("Settings", DLG);
   await sleep(300);
   await press("Reset", PDLG);
   await sleep(100);
@@ -378,9 +409,40 @@ try {
   check("Escape closes only the top dialog", await page.eval(`!${PDLG} && !!${DLG}`));
   await press("Done", DLG);
   await layout("Move+Turn");
-  await press("Use touch instead");
+  await press("Use touch", `document.querySelector(".padcard")`);
   await sleep(200);
   check("Use touch: touch controls back", await page.eval(`document.querySelectorAll(".slider").length === 2`));
+
+  // ---- A Retroid's own controls, in its two controller modes: named for what it is
+  await page.init(`if (location.search === "?android") {
+    Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile Safari/537.36" });
+    navigator.vibrate = (ms) => { window.__buzz = ms; return true; };
+    window.__pad.id = "Retroid Pocket Controller (STANDARD GAMEPAD Vendor: 2020 Product: 3001)"; }`);
+  const padIs = async (id) => { await page.eval(`__pad.id = ${JSON.stringify(id)}; dispatchEvent(new Event("gamepadconnected"))`); await sleep(200); };
+  const dialogSays = () => page.eval(`${PDLG}?.querySelector(".pname b").textContent`);
+  const cardSays = () => page.eval(`document.querySelector(".padname")?.textContent`);
+  await page.goto(`${base}/?android#drive`);
+  check("Retroid: its exact name on Drive", await until(async () => (await cardSays()) === "Retroid Pocket G2", 3000), await cardSays());
+  await press("Settings", `document.querySelector(".padcard")`);
+  check("Retroid: its exact name in the dialog", await until(async () => (await dialogSays()) === "Retroid Pocket G2" && await page.eval(`!!${PDLG}.querySelector(".pv svg")`), 4000), await dialogSays());
+  await press("Rumble", PDLG);
+  check("Retroid: Rumble buzzes the handheld itself", await page.eval(`window.__buzz === 300`));
+  await padIs("Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 02fd)");
+  check("Retroid in Xbox mode: still its own name", await until(async () => (await dialogSays()) === "Retroid Pocket G2", 2000), await dialogSays());
+  await page.eval(`(() => { const l = ${PDLG}.querySelector("#pad-look"); l.value = "xboxOne"; l.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+  check("a drawing picked by hand names it", await until(async () => /Xbox One/.test(await dialogSays()), 2000), await dialogSays());
+  await padIs("Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)");
+  check("another controller: named from its USB ids", await until(async () => (await dialogSays()) === "DualShock 4", 2000), await dialogSays());
+  check("another controller: no buzz from the handheld", await page.eval(`[...${PDLG}.querySelectorAll("button")].find((b) => b.textContent.trim() === "Rumble").disabled`));
+  await press("Done", PDLG);
+  check("and on Drive", await until(async () => (await cardSays()) === "DualShock 4", 2000), await cardSays());
+  check("with its own button names", (await keysSay()) === "✕ ○ □ △: Pause, Options: Resume", await keysSay());
+  for (const dev of ["pixel6-land", "retroid", "pixel6"]) {
+    await page.device(dev);
+    await sleep(300);
+    check(`gamepad card fits: ${dev}`, await page.eval(`(() => { const c = document.querySelector(".padcard"), r = c.getBoundingClientRect(), v = c.querySelector(".pv").getBoundingClientRect(), g = c.querySelector(".pv svg").getBoundingClientRect();
+      return r.top >= document.querySelector(".appbar").getBoundingClientRect().bottom && r.bottom <= innerHeight && c.scrollHeight <= c.clientHeight + 1 && g.bottom <= v.bottom && g.height > 90 && document.documentElement.scrollHeight <= innerHeight + 1; })()`));
+  }
 
   // ---- Drivers: a current limit set on both boards, then saved (they restart)
   await page.device("desktop");

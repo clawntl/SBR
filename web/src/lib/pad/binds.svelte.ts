@@ -18,12 +18,13 @@ export interface PadMap {
   dz: number[];
   /** The drawing picked, or "auto". */
   look: string;
-  /** The buttons' names on the drawing last shown, for the Drive tab. */
+  /** The controller's and its buttons' names, as the dialog last showed them, for the Drive tab. */
+  name: string;
   names: string[];
 }
 
 export function defaultMap(): PadMap {
-  const m: PadMap = { press: {}, axis: { stick: {}, split: {}, tank: {} }, dz: Array(AXES).fill(DEADZONE), look: "auto", names: [] };
+  const m: PadMap = { press: {}, axis: { stick: {}, split: {}, tank: {} }, dz: Array(AXES).fill(DEADZONE), look: "auto", name: "", names: [] };
   for (const a of BUTTON_ACTIONS) m.press[a.id] = a.def.map((d) => ({ ...d }));
   for (const a of AXIS_ACTIONS) for (const s of SCHEMES) if (a.def[s]) m.axis[s][a.id] = { ...a.def[s] };
   return m;
@@ -57,6 +58,7 @@ export function cleanMap(raw: unknown): PadMap {
   if (saved.length) for (const a of BUTTON_ACTIONS) if (!saved.includes(a) && !a.keepOne) m.press[a.id] = m.press[a.id].filter((d) => !used.has(d.b));
   m.dz = m.dz.map((d, i) => (typeof dz[i] === "number" && Number.isFinite(dz[i]) ? Math.max(0, Math.min(DEADZONE_MAX, Math.round(dz[i]))) : d));
   if (typeof r.look === "string") m.look = r.look;
+  if (typeof r.name === "string") m.name = r.name;
   if (Array.isArray(r.names)) m.names = r.names.filter((n) => typeof n === "string");
   return m;
 }
@@ -78,10 +80,15 @@ export function useController(id: string): void {
 export function saveBinds(): void {
   if (binds.id) storageSet(KEY(binds.id), JSON.stringify(binds.map));
 }
+/** A controller's name as the dialog last showed it, "" if it hasn't. */
+export function savedName(id: string): string {
+  if (id === binds.id) return binds.map.name;
+  try { return String(obj(JSON.parse(storageGet(KEY(id)) ?? "null")).name ?? ""); } catch { return ""; }
+}
 /** Buttons, sticks and deadzones as they were; the drawing stays. */
 export function resetBinds(): void {
-  const { look, names } = binds.map;
-  binds.map = { ...defaultMap(), look, names };
+  const { look, name, names } = binds.map;
+  binds.map = { ...defaultMap(), look, name, names };
   saveBinds();
 }
 
@@ -159,9 +166,13 @@ export function setDeadzone(axis: number, v: number): void {
 }
 
 // ---- Reading a controller through them
-/** A controller's buttons (0 to 1) and stick axes (-1 to 1), as they are. */
-export interface PadState { b: number[]; a: number[] }
-export const readPad = (gp: Gamepad): PadState => ({ b: gp.buttons.map((x) => (x.pressed ? Math.max(x.value, 0.51) : x.value)), a: [...gp.axes] });
+/** A controller's buttons (0 to 1, and whether they count as pressed: a
+ *  trigger does well before half way) and stick axes (-1 to 1), as they are. */
+export interface PadState { b: number[]; on: boolean[]; a: number[] }
+export const NO_STATE: PadState = { b: [], on: [], a: [] };
+export const readPad = (gp: Gamepad): PadState => ({
+  b: gp.buttons.map((x) => x.value || Number(x.pressed)), on: gp.buttons.map((x) => x.pressed || x.value > 0.5), a: [...gp.axes],
+});
 
 /** An axis action's value, -1 to 1: each stick axis past its own deadzone, the rest of its travel 0 to 1. */
 export function axisValue(scheme: Layout, id: string, s: PadState): number {
@@ -171,17 +182,4 @@ export function axisValue(scheme: Layout, id: string, s: PadState): number {
     ? shapeAxis(s.a[d.a] ?? 0, binds.map.dz[d.a] / 100, 0) * (d.a % 2 ? -1 : 1)  // up is negative
     : shapeAxis((s.b[d.p] ?? 0) - (s.b[d.n] ?? 0), PAIR_DEADZONE, 0);
   return d.inv ? -v : v;
-}
-
-/** What the buttons do, for the Drive tab. */
-export function padSummary(): string {
-  const { press, names } = binds.map;
-  const has = (id: string) => press[id].map((d) => d.b);
-  const say = (id: string, one: string, many: string) => {
-    const l = has(id);
-    if (!l.length) return "";
-    if (l.length === 4 && l.every((b) => b < 4)) return `Face buttons ${many}`;
-    return `${l.map((b) => names[b] ?? (b === 9 ? "Start" : `button ${b}`)).join(" ")} ${l.length > 1 ? many : one}`;
-  };
-  return [say("pause", "pauses", "pause"), say("resume", "resumes", "resume")].filter(Boolean).join(" · ");
 }

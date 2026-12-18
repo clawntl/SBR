@@ -5,15 +5,18 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { drive, type Layout } from "../drive.svelte";
+  import { log } from "../log.svelte";
   import Modal from "../ui/Modal.svelte";
   import Seg from "../ui/Seg.svelte";
   import { ACTION, ACTIONS, type AxisBind } from "./actions";
   import {
-    AXES, DEADZONE_MAX, axisValue, binds, bindButton, bindPair, bindStick, readPad, resetBinds, saveBinds, setDeadzone,
+    AXES, DEADZONE_MAX, axisValue, binds, bindButton, bindPair, bindStick, NO_STATE, readPad, resetBinds, saveBinds, setDeadzone,
     toggleInvert, unbindButton, type PadState, type Said,
   } from "./binds.svelte";
-  import { activePad, closePadDialog, padName } from "./input.svelte";
-  import { AXIS_NAMES, buttonNames, drawings, loadDrawings, lookFor, lookGroups } from "./looks.svelte";
+  import { graphicsChip, rememberHandheld } from "./handheld";
+  import { activePad, closePadDialog, plainName } from "./input.svelte";
+  import { AXIS_NAMES, drawings, loadDrawings, lookGroups } from "./looks.svelte";
+  import { keepNames, shown } from "./shown.svelte";
   import PadView from "./PadView.svelte";
 
   const SCHEMES: { value: Layout; label: string }[] = [
@@ -23,7 +26,7 @@
   void loadDrawings();
 
   // ---- The controller, every frame
-  let now = $state.raw<PadState>({ b: [], a: [] });
+  let now = $state.raw<PadState>(NO_STATE);
   let connected = $state(false);
   let canRumble = $state(false);
   $effect(() => {
@@ -31,26 +34,34 @@
     const tick = () => {
       const gp = activePad();
       connected = !!gp;
-      canRumble = !!gp?.vibrationActuator;
-      now = gp ? readPad(gp) : { b: [], a: [] };
+      canRumble = !!gp && (!!gp.vibrationActuator || buzzes());
+      now = gp ? readPad(gp) : NO_STATE;
+      now.b.forEach((v, i) => { if (v > 0.02 && v < 0.98) partWay.add(i); });
       if (listen) heard();
       frame = requestAnimationFrame(tick);
     };
     untrack(tick);
     return () => cancelAnimationFrame(frame);
   });
+  /** A handheld's own controls: the browser gives them no rumble, but its own motor can buzz. */
+  const buzzes = () => !!shown.own && "vibrate" in navigator;
   function rumble() {
-    void activePad()?.vibrationActuator?.playEffect("dual-rumble", { duration: 300, strongMagnitude: 0.8, weakMagnitude: 0.6 });
+    const motors = activePad()?.vibrationActuator;
+    if (motors) void motors.playEffect("dual-rumble", { duration: 300, strongMagnitude: 0.8, weakMagnitude: 0.6 }).catch(() => {});
+    else navigator.vibrate(300);
   }
+  // What the browser says about it, in the log when the dialog closes: for a controller that isn't read right.
+  const partWay = new Set<number>();  // buttons seen part way: analog
+  $effect(() => () => {
+    const gp = untrack(activePad);
+    if (gp) log(`Controller: ${gp.id}, mapping "${gp.mapping}", ${gp.buttons.length} buttons (seen part way: ${[...partWay].join(", ") || "none"}), ` +
+      `${gp.axes.length} axes, rumble ${gp.vibrationActuator ? "yes" : "no"}, graphics ${graphicsChip() || "unknown"}`);
+  });
 
   // ---- Its drawing and names
-  const picked = $derived(drawings.data && binds.map.look in drawings.data.looks ? binds.map.look : "auto");
-  const look = $derived(drawings.data ? drawings.data.looks[picked === "auto" ? lookFor(binds.id, drawings.data) : picked] : null);
-  const names = $derived(buttonNames(look));
+  const { look, names } = $derived(shown);
   const groups = $derived(drawings.data ? lookGroups(drawings.data) : []);
-  $effect(() => {  // for the Drive tab, which doesn't load the drawings
-    if (look && names.join() !== binds.map.names.join()) { binds.map.names = names; saveBinds(); }
-  });
+  keepNames();
   const buttonName = (b: number) => names[b] ?? `B${b}`;
   const bindName = (d: AxisBind | null) =>
     !d ? "None" : "a" in d ? AXIS_NAMES[d.a] : `${buttonName(d.p)} / ${buttonName(d.n)}`;
@@ -69,7 +80,7 @@
 
   function listenFor(id: string, k: number) {
     say(null);
-    listen = listen?.id === id && listen.k === k ? null : { id, k, first: null, from: { b: [...now.b], a: [...now.a] } };
+    listen = listen?.id === id && listen.k === k ? null : { id, k, first: null, from: { b: [...now.b], on: [...now.on], a: [...now.a] } };
   }
   function done(s: Said | null) { listen = null; say(s); }
 
@@ -89,8 +100,8 @@
       const a = now.a.findIndex((v, i) => i < AXES && Math.abs(v - (from.a[i] ?? 0)) > 0.6);
       if (a >= 0) { gotStick(a); return; }
     }
-    const b = now.b.findIndex((v, i) => v > 0.5 && !((from.b[i] ?? 0) > 0.5));
-    from.b = now.b.map((v, i) => (i === b ? 1 : Math.min(v, from.b[i] ?? 0)));  // a held one counts again once let go
+    const b = now.on.findIndex((v, i) => v && !from.on[i]);
+    from.on = now.on.map((v, i) => i === b || (v && !!from.on[i]));  // a held one counts again once let go
     if (b >= 0) gotButton(b);
   }
   /** A button tapped in the drawing; a tapped stick is its axis the way the action goes. */
@@ -123,7 +134,7 @@
     <div>
       <div class="pname">
         <span class="chip {connected ? 'ok' : 'warn'}"><span class="dot"></span>{connected ? "Live" : "Not connected"}</span>
-        <b title={binds.id}>{padName(binds.id)}</b>
+        <b title={binds.id}>{shown.name || plainName(binds.id)}</b>
       </div>
       {#if look}
         <PadView {look} {now} ontap={listen ? tapped : undefined} />
@@ -135,8 +146,8 @@
       {/if}
       <div class="prow">
         <label class="muted small" for="pad-look">Drawing</label>
-        <select class="sel" id="pad-look" disabled={!drawings.data} value={picked}
-                onchange={(e) => { binds.map.look = e.currentTarget.value; saveBinds(); }}>
+        <select class="sel" id="pad-look" disabled={!drawings.data} value={shown.picked}
+                onchange={(e) => { binds.map.look = e.currentTarget.value; rememberHandheld(binds.map.look); saveBinds(); }}>
           <option value="auto">Automatic</option>
           {#each groups as g (g.maker)}
             <optgroup label={g.maker}>{#each g.looks as [k, name] (k)}<option value={k}>{name}</option>{/each}</optgroup>
@@ -146,7 +157,7 @@
         <button type="button" class="btn sm" disabled={!canRumble} onclick={rumble}>Rumble</button>
       </div>
       <div class="bvals">
-        {#each now.b as v, i (i)}<span class:on={v > 0.5} style:--v={v} title={buttonName(i)}>{i}</span>{/each}
+        {#each now.b as v, i (i)}<span class:on={now.on[i]} style:--v={v} title={buttonName(i)}>{i}</span>{/each}
       </div>
       <h4>Deadzones</h4>
       <div class="dzs">
@@ -194,7 +205,7 @@
         {:else}
           {@const list = binds.map.press[a.id]}
           {@const adding = listen?.id === a.id && listen.k === -1}
-          <div class="act" class:first={firstOf(i)} class:hit={list.some((d) => (now.b[d.b] ?? 0) > 0.5)}>
+          <div class="act" class:first={firstOf(i)} class:hit={list.some((d) => now.on[d.b])}>
             <span class="an">{a.label}</span>
             <span class="binds">
               {#each list as d, k (d.b)}

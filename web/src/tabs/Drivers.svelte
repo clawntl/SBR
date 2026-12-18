@@ -3,7 +3,7 @@
      drawing of what it does (mockup 2026-12-17). Firmware: Updates tab. -->
 <script lang="ts">
   import { robot } from "../lib/robot.svelte";
-  import { copyText, battName } from "../lib/format";
+  import { copyText, battName, steady } from "../lib/format";
   import { toast } from "../lib/log.svelte";
   import * as dw from "../lib/drawings";
   import {
@@ -34,7 +34,7 @@
   const powerText = (d: Driver) => `${battName(d.batt, d.cells)} · motor limit ${d.lim === null ? "-" : +d.lim.toFixed(2) + " A"}`;
   const cogMode = (d: Driver) => d.cog === null ? "-" : ["Off", "On", "Slots only"][d.cog] ?? "?";
   const table = (d: Driver) => d.cog_[2] & 8 ? "measure again" : d.cog_[2] & 1 ? `bumps ${d.cog_[3] * 4} mA` : "none yet";
-  const num = (v: number | null, n: number) => (v === null ? "-" : v.toFixed(n));
+  const num = (v: number | null, whole: number, dp: number, sign = true) => (v === null ? "-" : steady(v, whole, dp, sign));
 
   // ---- Dialogs
   type Dlg = "" | "power" | "motor" | "loop" | "cogmode" | "identify" | "align" | "cog" | "test" | "wiring" | "details" | "boards";
@@ -116,9 +116,9 @@
           <div class="bh"><b>{SIDES[i]}</b><span class="muted small">node {d.node}</span>
             <span class="chip {linkClass(d)}"><span class="dot"></span>{linkText(d)}</span></div>
           <div class="nums">
-            <div><div class="k">Supply</div><div class="v">{num(d.v, 2)}<small>V</small></div></div>
-            <div><div class="k">Motor</div><div class="v">{num(d.iq, 2)}<small>A</small></div></div>
-            <div><div class="k">Speed</div><div class="v">{num(d.w, 1)}<small>rad/s</small></div></div>
+            <div><div class="k">Supply</div><div class="v">{num(d.v, 2, 2, false)}<small>V</small></div></div>
+            <div><div class="k">Motor</div><div class="v">{num(d.iq, 1, 2)}<small>A</small></div></div>
+            <div><div class="k">Speed</div><div class="v">{num(d.w, 3, 1)}<small>rad/s</small></div></div>
           </div>
           <div class="ft">{d.proto ? `Firmware ${d.fw}` : "Firmware -"} · {d.errs ? errorText(d) : "no errors"}</div>
           {#each warnings(d) as w (w)}<div class="warnl">{w}</div>{/each}

@@ -7,7 +7,7 @@ import type { Driver, DriversMsg } from "./types";
 import { robot, send, isOpen } from "./robot.svelte";
 import { log, toast } from "./log.svelte";
 import { ask } from "./ask.svelte";
-import { battName } from "./format";
+import { battName, steady } from "./format";
 
 export const SIDES = ["Left", "Right"];
 export type Target = "both" | 0 | 1;
@@ -65,10 +65,10 @@ export function details(d: Driver): [string, string][] {
   return [
     ["State", [d.link, ...warnings(d)].join(" · ")],
     ["Firmware", d.proto ? `${d.fw} · protocol ${d.proto}` + (d.bl ? ` · bootloader ${d.bl}` : " · no CAN bootloader") : "-"],
-    ["Supply", fixed(d.v, 2, "V") + (d.a === null ? "" : ` · ${d.a.toFixed(2)} A`)],
+    ["Supply", d.v === null ? "-" : `${steady(d.v, 2, 2, false)} V` + (d.a === null ? "" : ` · ${steady(d.a, 1, 2)} A`)],
     ["Battery", battName(d.batt, d.cells)],
     ["Motor", motorText(d)],
-    ["Motor now", d.iq === null || d.w === null ? "-" : `${d.iq.toFixed(2)} A · ${d.w.toFixed(1)} rad/s`],
+    ["Motor now", d.iq === null || d.w === null ? "-" : `${steady(d.iq, 1, 2)} A · ${steady(d.w, 3, 1)} rad/s`],
     ["Current limit", fixed(d.lim, 2, "A")],
     ["Current loop", loopText(d) + (d.hz ? ` · ${(d.hz / 1000).toFixed(1)} kHz` : "")],
     ["Anti-cogging", cogText(d)],

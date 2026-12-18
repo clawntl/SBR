@@ -102,7 +102,7 @@
         </div>
         {#if !drive.pads.length}<p class="muted small note">{drive.padNote}</p>{/if}
         <h4>Gamepad</h4>
-        <button type="button" class="btn sm" disabled={!drive.padActive} onclick={openPadDialog}><Icon name="gamepad" />Buttons and deadzones</button>
+        <button type="button" class="btn sm" disabled={!drive.padActive} onclick={openPadDialog}><Icon name="gamepad" />Settings</button>
       </div>
       <div>
         <h4>Scheme</h4>

@@ -11,10 +11,10 @@
 
   $effect(() => {
     void svg;  // drawn anew: light it again
-    const { b, a } = now;
+    const { b, on, a } = now;
     box.querySelectorAll<SVGGElement>("g[data-b]").forEach((g) => {
       const v = Math.min(1, b[Number(g.dataset.b)] ?? 0), fill = g.querySelector<SVGRectElement>(".tf");
-      g.classList.toggle("on", v > 0.5);
+      g.classList.toggle("on", !!on[Number(g.dataset.b)]);
       if (fill) {
         const y0 = Number(fill.dataset.y0), y1 = Number(fill.dataset.y1);
         fill.setAttribute("y", String(y1 - (y1 - y0) * v));
@@ -24,7 +24,7 @@
     box.querySelectorAll<SVGGElement>(".nubg").forEach((g) => {
       const s = Number(g.dataset.s), reach = Number(g.dataset.reach), x = a[2 * s] ?? 0, y = a[2 * s + 1] ?? 0;
       g.style.transform = `translate(${x * reach}px, ${y * reach}px)`;
-      box.querySelector(`.ring[data-s="${s}"]`)?.classList.toggle("on", Math.hypot(x, y) > 0.2 || (b[10 + s] ?? 0) > 0.5);
+      box.querySelector(`.ring[data-s="${s}"]`)?.classList.toggle("on", Math.hypot(x, y) > 0.2 || !!on[10 + s]);
     });
   });
 

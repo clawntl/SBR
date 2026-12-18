@@ -4,7 +4,7 @@
   import { robot, send, setPaused } from "../lib/robot.svelte";
   import { log, toast } from "../lib/log.svelte";
   import { rec, record, SECS, setSecs, setTrigger } from "../lib/record.svelte";
-  import { batteryClass, batterySource, batteryText, motorsGaveUp, signed } from "../lib/format";
+  import { batteryClass, batterySource, batteryText, motorsGaveUp, steady } from "../lib/format";
   import Card from "../lib/ui/Card.svelte";
   import Seg from "../lib/ui/Seg.svelte";
   import Stat from "../lib/ui/Stat.svelte";
@@ -65,17 +65,17 @@
 <div class="tune">
   <Card class="a-live">
     <div class="stats">
-      <Stat k="Tilt" v={t ? signed(t.dev, 2) : "-"} unit="°" title="From the set point" />
-      <Stat k="Set point" v={t ? signed(t.sp, 2) : "-"} unit="°" />
-      <Stat k="Wheels" v={t ? t.wheel.toFixed(1) : "-"} unit="rad/s" />
-      <Stat k="Loop" v={t ? String(t.hz) : "-"} unit="Hz" />
+      <Stat k="Tilt" v={t ? steady(t.dev, 2, 2) : "-"} unit="°" title="From the set point" />
+      <Stat k="Set point" v={t ? steady(t.sp, 2, 2) : "-"} unit="°" />
+      <Stat k="Wheels" v={t ? steady(t.wheel, 3, 1) : "-"} unit="rad/s" />
+      <Stat k="Loop" v={t ? steady(t.hz, 3, 0, false) : "-"} unit="Hz" />
     </div>
     <div class="row chips">
       {#if t}
         {#each t.drv as d, i (i)}
           <span class="chip {drvClass(d.link, d.flags)}" title={d.flags & 8 ? "Motor chip fault" : ""}><span class="dot"></span>{i ? "Right" : "Left"} {DRV_LINK[d.link] ?? d.link}</span>
         {/each}
-        <span class="muted small num">{t.ml.toFixed(2)} A · {t.mr.toFixed(2)} A</span>
+        <span class="muted small num">{steady(t.ml, 1, 2)} A · {steady(t.mr, 1, 2)} A</span>
         <span class="spacer"></span>
         <span class="chip {batteryClass(t)}" title={batterySource(t)}><Icon name={t.battType === 3 ? "plug" : "batt"} />{batteryText(t)}</span>
       {/if}
@@ -120,7 +120,7 @@
       {@html dw.axes()}
       <div class="offs">
         {#each [["X", "roll"], ["Y", "tilt"], ["Z", "turn"]] as [ax, nm], k (ax)}
-          <div class="off"><span class="ax">{ax}</span><span class="nm">{nm}</span><b>{g ? signed(g.off[k], 3) : "-"} <small>°/s</small></b></div>
+          <div class="off"><span class="ax">{ax}</span><span class="nm">{nm}</span><b>{g ? steady(g.off[k], 1, 3) : "-"} <small>°/s</small></b></div>
         {/each}
       </div>
     </div>
@@ -186,7 +186,7 @@
   }
   .tune :global(.a-live) { grid-area: live; } .tune :global(.a-chart) { grid-area: chart; }
   .tune :global(.a-rec) { grid-area: rec; } .tune :global(.a-imu) { grid-area: imu; } .tune :global(.a-set) { grid-area: set; }
-  .stats { grid-template-columns: repeat(4, 1fr); }
+  .stats { grid-template-columns: repeat(4, auto); }  /* the wheels' speed is the longest */
   .chips { margin-top: 10px; gap: 6px 8px; }
 
   /* Record: a round button with the recording's progress around it */

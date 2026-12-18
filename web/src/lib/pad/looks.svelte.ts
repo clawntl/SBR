@@ -92,16 +92,25 @@ const KEYWORDS: [RegExp, string][] = [
   [/steam deck/i, "steamDeck"], [/odin|anbernic|handheld/i, "handheld"], [/8bitdo/i, "ultimate2c"],
 ];
 
+function modelOf(id: string, d: Drawings) {
+  const m = /Vendor: ([0-9a-f]{4}) Product: ([0-9a-f]{4})/i.exec(id) ?? /^([0-9a-f]{4})-([0-9a-f]{4})-/i.exec(id);
+  return m ? d.models.find((r) => r[0] === m[1].toLowerCase() && r[1] === m[2].toLowerCase()) : undefined;
+}
+
 /** The drawing for a controller, from the name the browser gives it: a
  *  handheld known by name, then its USB ids ("Vendor: 054c Product: 0ce6" in
  *  Chrome and Edge, "054c-0ce6-..." in Firefox), then a word in the name. */
 export function lookFor(id: string, d: Drawings): string {
   const byName = d.byName.find(([w]) => id.toLowerCase().includes(w));
   if (byName) return byName[1];
-  const m = /Vendor: ([0-9a-f]{4}) Product: ([0-9a-f]{4})/i.exec(id) ?? /^([0-9a-f]{4})-([0-9a-f]{4})-/i.exec(id);
-  const model = m && d.models.find((r) => r[0] === m[1].toLowerCase() && r[1] === m[2].toLowerCase());
+  const model = modelOf(id, d);
   if (model) return model[2];
   return KEYWORDS.find(([re]) => re.test(id))?.[1] ?? "generic";
+}
+
+/** The name that goes with its USB ids, without how it's connected ("(BLE)"); null: not in the list. */
+export function modelName(id: string, d: Drawings): string | null {
+  return modelOf(id, d)?.[3].replace(/\s*\((USB|BT|BLE|Bluetooth|\d{4})\b[^)]*\)$/, "") ?? null;
 }
 
 /** The Drawing list, by maker. */

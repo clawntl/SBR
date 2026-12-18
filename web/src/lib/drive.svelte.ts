@@ -132,7 +132,8 @@ export const drive = $state({
   padIndex: -1,
   padActive: false,
   padName: "",
-  padReadout: "-",
+  /** The dialog has closed, but the sticks have to be let go before they drive. */
+  padWait: false,
   padNote: "",
 });
 
@@ -306,7 +307,6 @@ export function padDrive(v: Partial<Record<TrackName, number>>): void {
     for (const [name, x] of Object.entries(v) as [TrackName, number][]) drive.tracks[name] = x;
   }
   sendDrive();
-  drive.padReadout = `move ${drive.out.y.toFixed(2)} · turn ${drive.out.x.toFixed(2)}`;
 }
 
 /** The gamepad no longer drives: back to the middle. */
