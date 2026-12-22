@@ -1,7 +1,7 @@
 <!-- Tune tab: live readouts, charts, recording, the IMU's zero and the
      settings. PC: settings on the right; phone: one column. -->
 <script lang="ts">
-  import { robot, send, setPaused } from "../lib/robot.svelte";
+  import { robot, send, setPaused, on, quiet } from "../lib/robot.svelte";
   import { log, toast } from "../lib/log.svelte";
   import { rec, record, SECS, setSecs, setTrigger } from "../lib/record.svelte";
   import { batteryClass, batterySource, batteryText, motorsGaveUp, steady } from "../lib/format";
@@ -34,32 +34,59 @@
     lastCap = s;
   });
 
-  // ---- IMU: zeroed resting on its ring at 25° (spec §7.1), where it can't rock
+  // ---- IMU: zeroed resting on its ring at 25° (spec §7.1), where it can't rock; lying on its back works too.
+  // Live checks first (paused, resting, still: telemetry), a ring that fills over the 3 s, then the offsets
+  // before and after, or why not (the robot's notice) with Try again (user, 2026-12-22).
   let zeroDlg = $state(false);
-  let zero = $state<"" | "sent" | "busy" | "done">("");
-  let count = $state(3);
+  let zero = $state<"" | "sent" | "busy" | "done" | "failed">("");
+  let why = $state("");
+  let before = $state<number[]>([]);
+  let t0 = 0;
+  let prog = $state(0);
   const paused = $derived(!!t && t.state !== "balancing");
+  // Still: the gyro under 1 °/s for the last second (the robot refuses over 0.5 °/s of noise per axis)
+  let rates: number[] = [];
+  $effect(() => {
+    if (!t) return;
+    rates = [...rates.slice(-9), Math.hypot(t.gx, t.gy, t.gz)];
+  });
+  const rate = $derived(t ? Math.hypot(t.gx, t.gy, t.gz) : NaN);
+  const still = $derived(t ? Math.max(...rates, rate) < 1 : false);
+  const lean = $derived(t ? Math.abs(t.tilt) : NaN);
+  const resting = $derived(lean >= 15);
   let timer: ReturnType<typeof setInterval> | undefined;
-  function openZero() { zero = ""; zeroDlg = true; }
+  let off: (() => void) | undefined;
+  function openZero() { zero = ""; zeroDlg = true; quiet.prefix = "IMU "; }
+  function closeZero() { zeroDlg = false; quiet.prefix = ""; clearInterval(timer); off?.(); }
   function zeroImu() {
+    before = g ? [...g.off] : [];
+    why = "";
     send({ cmd: "gyroRezero" });
     log("Zero IMU");
     zero = "sent";
-    setTimeout(() => { if (zero === "sent") zero = ""; }, 2000);  // refused: the robot says why
+    off?.();
+    // The robot's answer: done (and saved), or why not
+    off = on("notice", (m) => {
+      const text = String(m.text);
+      if (!text.startsWith("IMU") && zero === "sent") { zero = ""; return; }  // refused ("Pause first")
+      if (!text.startsWith("IMU")) return;
+      off?.();
+      clearInterval(timer);
+      if (m.ok) zero = "done";
+      else { zero = "failed"; why = text.replace(/^IMU not zeroed: /, "").replace(/^./, (c) => c.toUpperCase()); }
+    });
+    setTimeout(() => { if (zero === "sent") zero = ""; }, 2000);
   }
   $effect(() => {
-    const busy = !!g?.busy;
-    if (busy && (zero === "sent" || zero === "")) {
+    if (g?.busy && zero === "sent") {
       zero = "busy";
-      count = 3;
+      t0 = performance.now();
+      prog = 0;
       clearInterval(timer);
-      timer = setInterval(() => { if (count > 1) count--; }, 1000);
-    } else if (!busy && zero === "busy") {
-      clearInterval(timer);
-      zero = "done";
-      setTimeout(() => { if (zero === "done") zeroDlg = false; }, 1500);
+      timer = setInterval(() => { prog = Math.min(1, (performance.now() - t0) / 3000); }, 50);
     }
   });
+  const fmtOff = (x: number | undefined) => (x === undefined ? "-" : steady(x, 1, 3));
 </script>
 
 <div class="tune">
@@ -147,30 +174,53 @@
   {/if}
 
   {#if zeroDlg}
-    <Modal title="Zero the IMU" onclose={() => (zeroDlg = false)}>
-      {@html dw.rest()}
-      {#if zero === "busy"}
-        <div class="count">{count}</div><p class="lead center">Keep it still...</p>
-      {:else if zero === "done"}
-        <p class="lead center"><b class="ok-t">✓ Zeroed</b>{g?.noise ? ` · noise ${g.noise.toFixed(2)} °/s` : ""}</p>
-      {:else}
-        <ol class="lead steps">
-          <li>Motors paused {#if paused}<span class="ok-t">✓</span>{:else}<button type="button" class="btn danger sm zp"
-            onclick={() => setPaused(true)}><Icon name="pause" />Pause</button>{/if}</li>
-          <li>Let it rest on its ring, leaning over</li><li>Don't touch it for 3 seconds</li>
-        </ol>
-        <p class="fine">Refused if it moves. Lying on its back works too.</p>
-      {/if}
-      {#snippet actions()}
-        {#if zero === "done"}
-          <button type="button" class="btn primary" onclick={() => (zeroDlg = false)}>Done</button>
-        {:else}
-          <button type="button" class="btn ghost" onclick={() => (zeroDlg = false)}>Cancel</button>
-          <button type="button" class="btn primary" disabled={!robot.connected || !paused || zero !== ""} onclick={zeroImu}>Zero IMU</button>
-        {/if}
-      {/snippet}
+    <Modal title="Zero the IMU" onclose={closeZero} actions={zero === "busy" || zero === "sent" ? undefined : zeroActions}>
+      <div class="zgrid">
+        {@html dw.rest(zero === "busy" ? { prog, text: `${Math.max(0, 3 - prog * 3).toFixed(1)} s` }
+          : zero === "done" ? { prog: 1, text: "Done" } : zero === "failed" ? { prog, text: "Failed", bad: true } : {})}
+        <div class="zbody">
+          {#if zero === "busy" || zero === "sent"}
+            <p class="lead center zrun">Keep it still...</p>
+          {:else if zero === "done"}
+            <p class="lead center"><b class="ok-t">✓ Zeroed and saved</b></p>
+            <table class="ztab">
+              <thead><tr><th></th><th>Before</th><th>After</th></tr></thead>
+              <tbody>
+                {#each [["X", "roll"], ["Y", "tilt"], ["Z", "turn"]] as [ax, nm], k (ax)}
+                  <tr><th><span class="ax">{ax}</span>{nm}</th><td>{fmtOff(before[k])}</td><td><b>{fmtOff(g?.off[k])}</b></td></tr>
+                {/each}
+              </tbody>
+            </table>
+            <p class="fine center">Gyro offsets in °/s.{g?.noise ? ` Noise ${g.noise.toFixed(2)} °/s.` : ""}</p>
+          {:else if zero === "failed"}
+            <div class="callout bad">Not zeroed: {why}</div>
+          {:else}
+            <div class="zcks">
+              <div class="zck" class:ok={paused}><span class="zi">{paused ? "✓" : ""}</span><span class="zt">Motors paused</span>
+                {#if !paused}<button type="button" class="btn danger sm" onclick={() => setPaused(true)}><Icon name="pause" />Pause</button>{/if}</div>
+              <div class="zck" class:ok={resting}><span class="zi">{resting ? "✓" : ""}</span>
+                <span class="zt">{!t ? "No reading yet" : resting ? `Resting on its ring at ${lean.toFixed(0)}°` : "Upright: let it rest on its ring"}</span></div>
+              <div class="zck" class:ok={still}><span class="zi">{still ? "✓" : ""}</span>
+                <span class="zt">{!t ? "-" : still ? `Still: ${rate.toFixed(1)} °/s` : `Moving: ${rate.toFixed(1)} °/s`}</span></div>
+            </div>
+            <p class="fine">Then don't touch it for 3 seconds.</p>
+          {/if}
+        </div>
+      </div>
     </Modal>
   {/if}
+
+  {#snippet zeroActions()}
+    {#if zero === "done"}
+      <button type="button" class="btn primary" onclick={closeZero}>Done</button>
+    {:else if zero === "failed"}
+      <button type="button" class="btn ghost" onclick={closeZero}>Cancel</button>
+      <button type="button" class="btn primary" onclick={() => (zero = "")}>Try again</button>
+    {:else if zero === ""}
+      <button type="button" class="btn ghost" onclick={closeZero}>Cancel</button>
+      <button type="button" class="btn primary" disabled={!robot.connected || !paused} onclick={zeroImu}>Zero IMU</button>
+    {/if}
+  {/snippet}
 
   <SettingsCard />
 </div>
@@ -231,9 +281,29 @@
   .off .nm { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .off b { font-variant-numeric: tabular-nums; font-weight: 650; white-space: nowrap; }
   .off b small { color: var(--muted); font-weight: 500; font-size: 11.5px; }
-  .count { font-size: 44px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; margin: 6px 0; color: var(--accent); }
   .center { text-align: center; }
-  .steps { padding-left: 20px; margin: 4px 0; }
+  /* Zero the IMU: live checks, the ring that fills over the 3 s, offsets before and after */
+  .zgrid :global(.zarc) { stroke-width: 3.5; transition: stroke-dasharray .05s linear; }
+  .zcks { display: grid; gap: 2px; margin: 2px 0 4px; }
+  .zck { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 14px; color: var(--muted); }
+  .zck.ok { color: var(--text); }
+  .zi { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 13px; font-weight: 700;
+    border: 2px solid var(--warn); }
+  .zck.ok .zi { border-color: var(--ok); background: var(--ok); color: var(--bg); }
+  .zt { flex: 1; font-variant-numeric: tabular-nums; }
+  .zrun { margin: 10px 0; }
+  .ztab { width: 100%; max-width: 320px; margin: 6px auto 0; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .ztab th, .ztab td { padding: 6px 8px; border-top: 1px solid var(--line); text-align: right; }
+  .ztab thead th { border-top: 0; color: var(--muted); font-size: 12px; font-weight: 600; }
+  .ztab tbody th { text-align: left; font-weight: 500; color: var(--muted); }
+  .ztab .ax { display: inline-block; width: 16px; color: var(--accent); font-weight: 700; }
+  .callout.bad { border-color: var(--bad); color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, transparent); margin: 6px 0 0; }
+  /* A phone on its side, a Retroid: the drawing beside the checks, so nothing needs scrolling */
+  @media (max-height: 600px) and (orientation: landscape) {
+    :global(.box:has(.zgrid)) { max-width: 700px !important; }
+    .zgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: center; }
+    .zgrid :global(.bigd) { margin: 0; }
+  }
 
   @media (max-width: 1000px) {
     .tune { grid-template-columns: minmax(0, 1fr); grid-template-areas: "live" "chart" "set" "rec" "imu"; grid-template-rows: none; }
@@ -250,5 +320,4 @@
   }
   /* Room under the floating save bar */
   .tune { padding-bottom: 60px; }
-  .zp { margin-left: 8px; vertical-align: middle; }
 </style>

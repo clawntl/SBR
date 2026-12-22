@@ -742,6 +742,31 @@
   .optc.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   .optc svg { width: 100%; height: auto; display: block; background: var(--bg); border-radius: 6px; margin-bottom: 6px; }
   .optc b { display: block; font-size: 14px; } .optc span { font-size: 12px; color: var(--muted); }
+  /* Zero the IMU: live checks, the ring that fills over the 3 s, offsets before and after */
+  .zcks { display: grid; gap: 2px; margin: 2px 0 4px; }
+  .zck { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 14px; color: var(--muted); }
+  .zck.ok { color: var(--text); }
+  .zck .zi { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 13px; font-weight: 700;
+    border: 2px solid var(--warn); }
+  .zck.ok .zi { border-color: var(--ok); background: var(--ok); color: var(--bg); }
+  .zck .zt { flex: 1; font-variant-numeric: tabular-nums; }
+  .zarc { fill: none; stroke: var(--accent); stroke-width: 3.5; stroke-linecap: round; transition: stroke-dasharray .05s linear; opacity: 0; }
+  .zarc.on { opacity: 1; }
+  .zarc.bad { stroke: var(--bad); }
+  .zrun { margin: 10px 0; }
+  .zbody .center { text-align: center; }
+  /* A phone on its side: the drawing beside the checks, so it all fits without scrolling */
+  @media (max-height: 600px) and (orientation: landscape) {
+    .dlg .box.narrow:has(.zgrid) { width: min(700px, 100%); }
+    .zgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: center; }
+    .zgrid .bigd { margin: 0; }
+  }
+  .ztab { width: 100%; max-width: 320px; margin: 6px auto 0; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .ztab th, .ztab td { padding: 6px 8px; border-top: 1px solid var(--line); text-align: right; }
+  .ztab thead th { border-top: 0; color: var(--muted); font-size: 12px; font-weight: 600; }
+  .ztab tbody th { text-align: left; font-weight: 500; color: var(--muted); }
+  .ztab .ax { display: inline-block; width: 16px; color: var(--accent); font-weight: 700; }
+  .callout.bad { border-color: var(--bad); color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, transparent); }
   .count { font-size: 44px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; margin: 6px 0; color: var(--accent); }
 
   /* ---------- Tune: Record and IMU ---------- */
@@ -2089,7 +2114,7 @@
       <path class="ok2" d="M62 106v10M178 106v10" stroke-dasharray="2 3"/>
       <text class="okt" x="40" y="114">free</text><text class="okt" x="200" y="114">free</text></svg>`,
     // Resting on the ring's flat and the tyre at 25° (spec §7.1, to scale): it can't rock there
-    lay: () => {
+    lay: (live = false) => {
       const k = 0.72, r = 29 * k, sn = Math.sin(25 * Math.PI / 180), cs = Math.cos(25 * Math.PI / 180);
       const ax = 104, ay = 134 - r, cy = -48 * k, ex = 70.2 * k, ey = 78 * k, y1 = (r - 300 * sn) / cs, R = 44;
       const ell = `<ellipse cx="0" cy="${cy}" rx="${ex}" ry="${ey}"/>`;
@@ -2108,7 +2133,8 @@
           <circle class="wh" cx="0" cy="0" r="${r}"/><circle class="ln" cx="0" cy="0" r="2.5"/>
         </g>
         <circle class="mu" cx="200" cy="38" r="15"/><path class="fx" d="M200 29v9l6 4"/>
-        <text class="ac big" x="200" y="68">3 s still</text></svg>`;
+        ${live ? `<circle id="zArc" class="zarc" cx="200" cy="38" r="20" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 200 38)"/>` : ""}
+        <text class="ac big" x="200" y="${live ? 72 : 68}"${live ? ' id="zTxt"' : ""}>3 s still</text></svg>`;
     },
     // Top view: sides, node numbers and which way is forwards
     top: (swap = false) => `<svg class="dw bigd" viewBox="0 0 240 130">
@@ -2288,10 +2314,10 @@
       <div class="fgrid" style="grid-template-columns:1fr"><label>Password for HomeNet<input class="num" type="password" value="hunter2hunter2"></label></div>
       `,
       foot: `${CANCEL}<button class="btn primary" onclick="closeDlg()">Join</button>` }),
-    zero: () => ({ title: "Zero the IMU", body: D.lay() + `<ol class="lead" style="padding-left:20px;margin:4px 0">
-      <li>Motors paused ${running ? `<button class="btn danger sm" onclick="toggleRun(); openDlg('zero')">Pause</button>` : `<span style="color:var(--ok)">✓</span>`}</li><li>Let it rest on its ring, leaning over</li><li>Don't touch it for 3 seconds</li></ol>
-      <p class="fine">Refused if it moves. Lying on its back works too.</p>`,
-      foot: `${CANCEL}<button class="btn primary" onclick="zeroRun()">Zero IMU</button>` }),
+    // Zero the IMU (proposal 2026-12-22): live checks before (paused, resting, still, from telemetry), a
+    // ring that fills over the 3 s, the offsets before and after, and a failure said in the dialog.
+    zero: () => ({ title: "Zero the IMU", body: `<div class="zgrid">${D.lay(true)}<div class="zbody" id="zBody"></div></div>`,
+      foot: `<div class="spacer"></div><span id="zFoot" style="display:contents"></span>`, after: () => zeroOpen() }),
   };
   let swapped = false;
 
@@ -2497,19 +2523,64 @@
     if (recTrig === "balance") { recState.textContent = "Waiting for it to balance…"; recTimer = setTimeout(go, 1800); } else go();
   }
 
-  // ---- Gyro zero
+  // ---- Gyro zero. The mockup's robot: rests at about 24 deg; moving for the first 2 s after the dialog
+  // opens (to show the check), then still. Zeroing while it moves fails, as on the robot.
+  const zero = { phase: "check", opened: 0, live: null, before: null, why: "" };
+  const zMoving = () => performance.now() - zero.opened < 2000;
+  function zeroOpen() {
+    zero.phase = "check"; zero.opened = performance.now();
+    clearInterval(zero.live);
+    zero.live = setInterval(() => { if (gdlg.hidden) return clearInterval(zero.live); if (zero.phase === "check") zeroDraw(); }, 200);
+    zeroDraw();
+  }
+  function zeroDraw() {
+    const tilt = 24 + Math.random() * 0.6, rate = zMoving() ? 4 + Math.random() * 4 : 0.1 + Math.random() * 0.2;
+    const rows = [
+      [!running, "Motors paused", running ? `<button class="btn danger sm" onclick="toggleRun(); zeroDraw()">Pause</button>` : ""],
+      [true, `Resting on its ring at ${tilt.toFixed(0)}°`, ""],
+      [!zMoving(), zMoving() ? `Moving: ${rate.toFixed(1)} °/s` : `Still: ${rate.toFixed(1)} °/s`, ""],
+    ];
+    const ok = rows.every((r) => r[0]);
+    if (zero.phase === "check") {
+      zBody.innerHTML = `<div class="zcks">${rows.map(([good, t, act]) =>
+        `<div class="zck${good ? " ok" : ""}"><span class="zi">${good ? "✓" : ""}</span><span class="zt">${t}</span>${act}</div>`).join("")}</div>
+        <p class="fine">Then don't touch it for 3 seconds.</p>`;
+      zFoot.innerHTML = `${CANCEL}<button class="btn primary" onclick="zeroRun()"${running ? " disabled" : ""}>Zero IMU</button>`;
+      zTxt.textContent = "3 s still"; zArc.setAttribute("stroke-dasharray", "0 100"); zArc.classList.remove("on", "bad"); zTxt.style.fill = "";
+    }
+    return ok;
+  }
   function zeroRun() {
-    gFoot.hidden = true;
-    let n = 3;
-    gBody.innerHTML = D.lay() + `<div class="count" id="zc">3</div><p class="lead" style="text-align:center">Keep it still…</p>`;
-    const t = setInterval(() => {
-      n--; if (n > 0) { zc.textContent = n; return; }
-      clearInterval(t);
-      gBody.innerHTML = D.lay() + `<p class="lead" style="text-align:center"><b style="color:var(--ok)">✓ Zeroed</b> · noise 0.04 °/s</p>`;
-      offX.innerHTML = "+0.094 <small>°/s</small>"; offY.innerHTML = "−0.207 <small>°/s</small>"; offZ.innerHTML = "+0.244 <small>°/s</small>";
-      zeroNote.textContent = "Zeroed just now · noise 0.04 °/s";
-      setTimeout(closeDlg, 1200);
-    }, 1000);
+    zero.phase = "run"; zero.before = [offX.textContent, offY.textContent, offZ.textContent].map((t) => t.replace(" °/s", ""));
+    zBody.innerHTML = `<p class="lead center zrun">Keep it still…</p>`;
+    zFoot.innerHTML = "";
+    const t0 = performance.now(), moved = zMoving();
+    zArc.classList.add("on");
+    const tick = setInterval(() => {
+      const t = (performance.now() - t0) / 1000;
+      zArc.setAttribute("stroke-dasharray", `${Math.min(100, t / 3 * 100)} 100`);
+      zTxt.textContent = `${Math.max(0, 3 - t).toFixed(1)} s`;
+      if (moved && t > 0.8) { clearInterval(tick); return zeroEnd(false); }
+      if (t >= 3) { clearInterval(tick); zeroEnd(true); }
+    }, 50);
+  }
+  function zeroEnd(ok) {
+    zero.phase = ok ? "done" : "failed";
+    if (!ok) {
+      zArc.classList.add("bad"); zTxt.textContent = "Failed"; zTxt.style.fill = "var(--bad)";
+      zBody.innerHTML = `<div class="callout bad">Not zeroed: it moved. Keep it still and try again.</div>`;
+      zFoot.innerHTML = `${CANCEL}<button class="btn primary" onclick="zeroOpen(); zero.opened -= 2000">Try again</button>`;
+      return;
+    }
+    const after = ["+0.094", "−0.207", "+0.244"];
+    offX.innerHTML = `${after[0]} <small>°/s</small>`; offY.innerHTML = `${after[1]} <small>°/s</small>`; offZ.innerHTML = `${after[2]} <small>°/s</small>`;
+    zeroNote.textContent = "Zeroed just now · noise 0.04 °/s";
+    zTxt.textContent = "Done";
+    zBody.innerHTML = `<p class="lead center"><b style="color:var(--ok)">✓ Zeroed and saved</b></p>
+      <table class="ztab"><thead><tr><th></th><th>Before</th><th>After</th></tr></thead><tbody>
+      ${[["X", "roll"], ["Y", "tilt"], ["Z", "turn"]].map(([a, n], k) => `<tr><th><span class="ax">${a}</span>${n}</th><td>${zero.before[k]}</td><td><b>${after[k]}</b></td></tr>`).join("")}
+      </tbody></table><p class="fine center">Gyro offsets in °/s. Noise 0.04 °/s.</p>`;
+    zFoot.innerHTML = `<button class="btn primary" onclick="closeDlg()">Done</button>`;
   }
 
   // ---- Controller: which button or stick does what, with a live drawing.

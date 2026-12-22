@@ -25,6 +25,9 @@ let retryTimer: ReturnType<typeof setTimeout> | null = null;
 let lastState = "";
 
 /** Call `fn` for every message of this type; returns a function that stops it. */
+/** Notices starting with this aren't shown as a toast (a dialog shows them itself); still logged. */
+export const quiet = { prefix: "" };
+
 export function on(type: string, fn: Handler): () => void {
   let set = handlers.get(type);
   if (!set) handlers.set(type, (set = new Set()));
@@ -90,7 +93,7 @@ function receive(msg: Message): void {
       break;
     case "notice": {
       const n = msg as unknown as Notice;
-      toast(n.text, n.ok);
+      if (!quiet.prefix || !n.text.startsWith(quiet.prefix)) toast(n.text, n.ok);
       appendLog(n.text, "robot", n.ok ? "" : "warn");
       break;
     }

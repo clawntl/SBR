@@ -88,7 +88,8 @@ Notes:
   defaults.
 - **Record**: every control cycle (960 a second) for up to 60 s, now or from the moment it starts balancing, as a
   CSV file.
-- **IMU**: gyro readings and **Zero…** (rest it still on its ring for 3 s).
+- **IMU**: gyro readings and **Zero…**: a dialog that checks it is paused, resting on its ring and still, counts the
+  3 s, then shows the gyro offsets before and after, or why it failed (it moved, offset too large) with **Try again**.
 
 ![Tune settings: profiles, lock, files and resets](../images/page-tune-settings.webp)
 

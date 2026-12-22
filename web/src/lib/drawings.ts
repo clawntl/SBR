@@ -34,7 +34,10 @@ export const lifted = () => `<svg class="dw bigd" viewBox="0 0 240 126" aria-hid
   <text class="okt" x="40" y="114">free</text><text class="okt" x="200" y="114">free</text></svg>`;
 
 /** Resting on the ring's flat and the tyre at 25° (spec §7.1, to scale): it can't rock there. */
-export const rest = () => {
+/** Resting on its ring for the IMU zero. prog: 0..1 of the 3 s, drawn as a ring round the clock (null: none);
+ *  text under the clock; bad: the ring and text in red (it moved). */
+export const rest = (o: { prog?: number | null; text?: string; bad?: boolean } = {}) => {
+  const p = o.prog ?? null, col = o.bad ? ' style="stroke:var(--bad)"' : "";
   const k = 0.72, r = 29 * k, sn = Math.sin(25 * Math.PI / 180), cs = Math.cos(25 * Math.PI / 180);
   const ax = 104, ay = 134 - r, cy = -48 * k, ex = 70.2 * k, ey = 78 * k, y1 = (r - 300 * sn) / cs, R = 44;
   return `<svg class="dw bigd" viewBox="0 0 240 144" aria-hidden="true"><defs>
@@ -52,7 +55,8 @@ export const rest = () => {
       <circle class="wh" cx="0" cy="0" r="${r}"/><circle class="ln" cx="0" cy="0" r="2.5"/>
     </g>
     <circle class="mu" cx="200" cy="38" r="15"/><path class="fx" d="M200 29v9l6 4"/>
-    <text class="ac big" x="200" y="68">3 s still</text></svg>`;
+    ${p !== null ? `<circle class="fx zarc" cx="200" cy="38" r="20" pathLength="100" stroke-dasharray="${(Math.min(1, p) * 100).toFixed(1)} 100" transform="rotate(-90 200 38)"${col}/>` : ""}
+    <text class="ac big" x="200" y="${p !== null ? 72 : 68}"${o.bad ? ' style="fill:var(--bad)"' : ""}>${o.text ?? "3 s still"}</text></svg>`;
 };
 
 /** Seen from above: sides, node numbers and which way each wheel turns for forwards. */

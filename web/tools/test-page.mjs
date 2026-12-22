@@ -347,6 +347,26 @@ try {
   await page.click("#dev-mode");
   await tab("Tune");
   await sleep(200);
+  // ---- Zero the IMU: live checks, a failure said in the dialog, then the offsets before and after
+  const ZDLG = `document.querySelector('[role="dialog"][aria-label="Zero the IMU"]')`;
+  await press("Zero", `document.querySelector(".a-imu")`);
+  await sleep(300);
+  if (await page.eval(`[...${ZDLG}.querySelectorAll("button")].some((b) => b.textContent.trim() === "Pause")`)) { await press("Pause", ZDLG); await sleep(300); }
+  check("Zero: live checks (paused, resting, still)", await until(() => page.eval(`${ZDLG}.querySelectorAll(".zck").length === 3
+    && ${ZDLG}.querySelector(".zck.ok")?.textContent.includes("Motors paused") && ${ZDLG}.textContent.includes("°/s")`), 2000));
+  await fetch(`${base}/sim/zero-moves`, { method: "POST" });
+  await press("Zero IMU", ZDLG);
+  check("Zero: it moved, said in the dialog with Try again, no toast", await until(() => page.eval(`/It moved/.test(${ZDLG}.querySelector(".callout")?.textContent ?? "")
+    && [...${ZDLG}.querySelectorAll("button")].some((b) => b.textContent.trim() === "Try again")`), 5000)
+    && await page.eval(`!/IMU not zeroed/.test(document.querySelector(".toast")?.textContent ?? "")`));
+  await press("Try again", ZDLG);
+  await sleep(200);
+  await press("Zero IMU", ZDLG);
+  check("Zero: done, offsets before and after", await until(() => page.eval(`${ZDLG}?.querySelectorAll(".ztab tbody tr").length === 3
+    && /Zeroed and saved/.test(${ZDLG}.textContent)`), 5000));
+  await press("Done", ZDLG);
+  await sleep(200);
+  check("Zero: Done closes it", await page.eval(`!${ZDLG}`));
   await tab("Info");
   await sleep(200);
   check("Info: lights for the controller board and the motor drivers", await page.eval(`(() => {

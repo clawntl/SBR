@@ -128,7 +128,11 @@ class Robot {
     this.batt = Math.max(10.2, this.batt - (active ? 2e-5 : 2e-6));
     this.tm.cycles += Math.round(960 * dt);
     if (this.cap.state === "recording") this.captureRow(now);
-    if (this.gyro.busy && now > this.gyro.until) {
+    if (this.gyro.busy && now > this.gyro.until && this.gyro.moves) {  // /sim/zero-moves: this one fails
+      this.gyro.busy = false; this.gyro.moves = false;
+      this.sendAll({ type: "gyro", ...this.gyroMsg() });
+      this.notice("IMU not zeroed: it moved. Keep it still and try again", false);
+    } else if (this.gyro.busy && now > this.gyro.until) {
       this.gyro.busy = false;
       this.gyro.off = this.gyro.off.map((x) => r2(x + (Math.random() - 0.5) * 0.02, 3));
       this.gyro.saved = [...this.gyro.off];
@@ -603,6 +607,9 @@ export function simRobot(repo) {
           boards: robot.boards.map(({ node, link, cfg, lim, batt, cells, fw }) => ({ node, link, cfg, lim, batt, cells, fw })),
           drive: { x: d.x, y: d.y, ageMs: Date.now() - (d.until - 350), held: Date.now() < d.until },
           wifi: robot.wifiMsg(), profile: robot.profiles[robot.use].name, profiles: robot.profiles }));
+      } else if (url === "/sim/zero-moves" && req.method === "POST") {  // the next IMU zeroing fails: it moved
+        robot.gyro.moves = true;
+        res.end("ok");
       } else if (url === "/sim/boot-hold" && req.method === "POST") {  // BOOT held 5 s: back to its own network
         robot.setState("paused");
         robot.wifiReset();

@@ -80,7 +80,8 @@ Drive tab in each layout, a gamepad driving from other tabs, the Controller
 dialog (bindings, deadzones), a driver setting
 saved on the boards, both firmware updates with made-up images, and the
 Wi-Fi settings (scan, a wrong password, join, keep its own network on,
-forget, rename, BOOT held: `POST /sim/boot-hold`). The simulated robot answers
+forget, rename, BOOT held: `POST /sim/boot-hold`), and zeroing the IMU (a failed
+one first: `POST /sim/zero-moves`). The simulated robot answers
 driver commands, firmware uploads and Wi-Fi commands like the robot.
 
 ## Layout
