@@ -1,0 +1,121 @@
+# The web page
+
+The robot serves its own page over Wi-Fi: open `http://192.168.4.1` on its network (how to connect:
+[Getting started](getting-started.md#2-connect)). It's one file built into the firmware, so it works with no
+internet. It's laid out for a phone held upright or on its side, a Retroid Pocket G2 handheld with its gamepad, and
+a PC.
+
+The bar at the top shows the connection, the tabs, what the robot is doing (paused, motors off, waiting, balancing,
+tipped), the battery, and the **Pause / Resume** button. While paused, the driving controls are covered so nothing
+moves by accident.
+
+## Drive
+
+![Drive on a PC](../images/page-drive-desktop.webp)
+
+- **Drive pad**: one stick (move and turn), two sticks (move on one, turn on the other) or tank (one stick per
+  wheel). Let go and it stops. The gear button opens **Drive settings**: layout, deadzone, response curve, top speed
+  and turn rate.
+- **Robot card**: the robot in its present pose (tilt, side lean, heading, wheels), what it's doing in words, and
+  arrows for where it's going. 2D (side, back and top) or 3D.
+- **Controller card**: the gamepad live, every button and stick as you press it.
+
+| Phone upright | Phone on its side | Retroid Pocket G2 |
+|---|---|---|
+| ![Phone upright](../images/page-drive-phone.webp) | ![Phone on its side](../images/page-drive-landscape.webp) | ![Retroid with its gamepad](../images/page-drive-gamepad.webp) |
+
+On a phone on its side, the pin keeps the drive controls on every tab.
+
+| 2D view | 3D view |
+|---|---|
+| ![Robot card, 2D](../images/page-robot-2d.webp) | ![Robot card, 3D](../images/page-robot-3d.webp) |
+
+The robot's body in these views is a stand-in until the CAD is finished.
+
+![Drive settings](../images/page-drive-settings.webp)
+
+### From your thumb to the wheels
+
+![How a stick movement becomes wheel currents](../images/drive-path.svg)
+
+The page never sends currents. It sends a speed and a turn rate, again every 100 ms while held; the robot turns
+them into smooth set points and the balance law decides the currents. If messages stop for 350 ms, it stops.
+
+## Gamepads
+
+Any gamepad the browser sees works: press a button once to wake it and the touch controls hide. By default the left
+stick drives, **A, B, X or Y** pause and **Start** resumes, on every tab.
+
+The **Controller** dialog (the gamepad button on Drive, or **Settings** on the controller card) sets everything
+per controller:
+
+![Controller buttons](../images/page-controller-buttons.webp)
+
+- **Buttons**: give any button, trigger or stick axis to any action. Pause always keeps a button.
+- **Profiles**: named sets of buttons, sticks and curves, per controller. **Default** can be reset (↶); the others
+  can be deleted.
+- **Curves**: each stick axis and trigger on its own, live, with its deadzone. Either a simple **expo**, or up to 8
+  **points** to add, drag and delete.
+
+![Response curve with points](../images/page-controller-curves.webp)
+
+Notes:
+
+- On a **Retroid**, set the triggers to report as **analog only** (its controller settings). The page copes with
+  both, but "both" makes a trigger jump to full for a moment.
+- In the Retroid's Retro mode the face buttons come by letter; the page swaps A/B and X/Y back to where they are.
+- **Rumble** needs a browser with vibration: Firefox on Android has none.
+- The phone's Wi-Fi **sign-in window** can't see gamepads: open the page in the browser.
+
+## Tune
+
+![Tune](../images/page-tune.webp)
+
+- **Live numbers**: tilt, set point, wheel speed, loop rate, both drivers' state and currents.
+- **Chart**: balance, IMU or battery over the last seconds; pause it to look closer.
+- **Settings**: Balance, Heading, Driving and Limits, each with a drawing of what it does. Changes act at once;
+  **⋯** has export, import, slider limits, revert and defaults. Saving is refused while balancing.
+- **Record**: every control cycle (960 a second) for up to 60 s, now or from the moment it starts balancing, as a
+  CSV file.
+- **IMU**: gyro readings and **Zero…** (rest it still on its ring for 3 s).
+
+Which gain fixes which wobble is on the Info tab, and in [Getting started](getting-started.md#when-somethings-wrong).
+
+## Drivers
+
+![Drivers](../images/page-drivers.webp)
+
+Both MiniFOC drivers: supply, current, speed, firmware. **Settings** (power and battery type, anti-cogging; motor
+and current loop in developer mode) are written to both boards. **Set-up** runs the drivers' own routines: identify
+the motor, align the sensor, anti-cogging table, a motor test and the wiring check. All of these only while paused.
+
+## Updates
+
+![Updates](../images/page-updates.webp)
+
+- **Robot firmware**: choose `firmware.bin`. Motors off; settings are kept; if the new firmware doesn't run for
+  10 s, the robot goes back to the old one.
+- **Motor driver firmware**: choose the driver image; it goes over CAN to one driver or both.
+
+## Log
+
+![Log](../images/page-log.webp)
+
+The robot's messages, and **Automated tests**: load a test file from
+[tools/web-tests](../../tools/web-tests/README.md), press Start and follow the steps; the page saves a results file
+with everything the robot sent.
+
+## Info
+
+![Info](../images/page-info.webp)
+
+The robot's Wi-Fi name, password and address, the status lights of the controller and drivers, and **How to**:
+start, stop, drive, use a gamepad, fix wobbles and creep, zero the IMU, battery type, Wi-Fi and updates, each with a
+drawing.
+
+## Settings
+
+![Settings](../images/page-settings.webp)
+
+**Wi-Fi** (join a network, rename its own network, keep it on while joined), **Theme**, and **Advanced**
+(developer mode).

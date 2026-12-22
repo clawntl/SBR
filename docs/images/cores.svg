@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 560" width="980" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif"><defs><marker id="h-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#0969da"/></marker><marker id="h-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#1a7f37"/></marker><marker id="h-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#bc4c00"/></marker><marker id="h-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#8250df"/></marker><marker id="h-grey" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#57606a"/></marker><marker id="h-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#cf222e"/></marker><marker id="h-yellow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#9a6700"/></marker></defs>
+<rect x="1" y="1" width="978" height="558" rx="14" fill="#ffffff" stroke="#d0d7de"/>
+<text x="26" y="40" font-size="20" fill="#1f2328" font-weight="700" text-anchor="start">Two cores: control alone on one</text>
+<text x="26" y="63" font-size="14" fill="#57606a" font-weight="400" text-anchor="start">FreeRTOS tasks on the ESP32-S31. Nothing on core 0 can hold up a control cycle.</text>
+<rect x="30" y="86" width="450" height="400" rx="14" fill="none" stroke="#57606a" stroke-width="1.4" stroke-dasharray="7 5"/>
+<text x="44" y="108" font-size="13.5" fill="#57606a" font-weight="650" text-anchor="start">Core 0: everything else</text>
+<rect x="50" y="120" width="410" height="56" rx="10" fill="#fbefff" stroke="#8250df" stroke-width="1.6"/>
+<text x="64" y="144.0" font-size="15" fill="#8250df" font-weight="650" text-anchor="start">web</text>
+<text x="64" y="162.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="start">Wi-Fi, the page's WebSocket, 10 Hz</text>
+<rect x="50" y="190" width="410" height="56" rx="10" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.6"/>
+<text x="64" y="214.0" font-size="15" fill="#bc4c00" font-weight="650" text-anchor="start">supervisor</text>
+<text x="64" y="232.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="start">drivers' links, start, the status light; 50 Hz</text>
+<rect x="50" y="260" width="410" height="56" rx="10" fill="#f6f8fa" stroke="#57606a" stroke-width="1.6"/>
+<text x="64" y="284.0" font-size="15" fill="#1f2328" font-weight="650" text-anchor="start">console</text>
+<text x="64" y="302.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="start">USB text commands</text>
+<rect x="50" y="330" width="410" height="56" rx="10" fill="#f6f8fa" stroke="#57606a" stroke-width="1.6"/>
+<text x="64" y="354.0" font-size="15" fill="#1f2328" font-weight="650" text-anchor="start">telemetry</text>
+<text x="64" y="372.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="start">USB binary stream, IMU-Visualiser</text>
+<rect x="50" y="400" width="410" height="56" rx="10" fill="#fbefff" stroke="#8250df" stroke-width="1.6"/>
+<text x="64" y="424.0" font-size="15" fill="#8250df" font-weight="650" text-anchor="start">pads</text>
+<text x="64" y="442.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="start">sends the controller drawings</text>
+<rect x="640" y="86" width="310" height="400" rx="14" fill="none" stroke="#0969da" stroke-width="1.4" stroke-dasharray="7 5"/>
+<text x="654" y="108" font-size="13.5" fill="#0969da" font-weight="650" text-anchor="start">Core 1: control only</text>
+<rect x="660" y="120" width="270" height="346" rx="10" fill="#ddf4ff" stroke="#0969da" stroke-width="1.6"/>
+<text x="795" y="150" font-size="17" fill="#0969da" font-weight="700" text-anchor="middle">control</text>
+<text x="795" y="172" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">top priority, 960 times a second</text>
+<circle cx="684" cy="201" r="11" fill="#ddf4ff" stroke="#0969da" stroke-width="2"/>
+<text x="684" y="206" font-size="11.5" fill="#0969da" font-weight="700" text-anchor="middle">1</text>
+<text x="704" y="206" font-size="13.5" fill="#1f2328" font-weight="400" text-anchor="start">IMU interrupt wakes it</text>
+<circle cx="684" cy="232" r="11" fill="#ddf4ff" stroke="#0969da" stroke-width="2"/>
+<text x="684" y="237" font-size="11.5" fill="#0969da" font-weight="700" text-anchor="middle">2</text>
+<text x="704" y="237" font-size="13.5" fill="#1f2328" font-weight="400" text-anchor="start">read the IMU (SPI)</text>
+<circle cx="684" cy="263" r="11" fill="#ddf4ff" stroke="#0969da" stroke-width="2"/>
+<text x="684" y="268" font-size="11.5" fill="#0969da" font-weight="700" text-anchor="middle">3</text>
+<text x="704" y="268" font-size="13.5" fill="#1f2328" font-weight="400" text-anchor="start">gravity filter: tilt, heading</text>
+<circle cx="684" cy="294" r="11" fill="#ddf4ff" stroke="#0969da" stroke-width="2"/>
+<text x="684" y="299" font-size="11.5" fill="#0969da" font-weight="700" text-anchor="middle">4</text>
+<text x="704" y="299" font-size="13.5" fill="#1f2328" font-weight="400" text-anchor="start">read the drivers' CAN frames</text>
+<circle cx="684" cy="325" r="11" fill="#ddf4ff" stroke="#0969da" stroke-width="2"/>
+<text x="684" y="330" font-size="11.5" fill="#0969da" font-weight="700" text-anchor="middle">5</text>
+<text x="704" y="330" font-size="13.5" fill="#1f2328" font-weight="400" text-anchor="start">balance controller</text>
+<circle cx="684" cy="356" r="11" fill="#ddf4ff" stroke="#0969da" stroke-width="2"/>
+<text x="684" y="361" font-size="11.5" fill="#0969da" font-weight="700" text-anchor="middle">6</text>
+<text x="704" y="361" font-size="13.5" fill="#1f2328" font-weight="400" text-anchor="start">safety gate</text>
+<circle cx="684" cy="387" r="11" fill="#ddf4ff" stroke="#0969da" stroke-width="2"/>
+<text x="684" y="392" font-size="11.5" fill="#0969da" font-weight="700" text-anchor="middle">7</text>
+<text x="704" y="392" font-size="13.5" fill="#1f2328" font-weight="400" text-anchor="start">send both wheel currents</text>
+<circle cx="684" cy="418" r="11" fill="#ddf4ff" stroke="#0969da" stroke-width="2"/>
+<text x="684" y="423" font-size="11.5" fill="#0969da" font-weight="700" text-anchor="middle">8</text>
+<text x="704" y="423" font-size="13.5" fill="#1f2328" font-weight="400" text-anchor="start">telemetry sample, snapshot</text>
+<path d="M482 170L638 170" fill="none" stroke="#0969da" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#h-blue)"/>
+<text x="560" y="148" font-size="13.5" fill="#1f2328" font-weight="650" text-anchor="middle">Queue in</text>
+<text x="560" y="164" font-size="11.5" fill="#57606a" font-weight="400" text-anchor="middle">settings, drive, test currents</text>
+<path d="M638 300L482 300" fill="none" stroke="#0969da" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#h-blue)"/>
+<text x="560" y="278" font-size="13.5" fill="#1f2328" font-weight="650" text-anchor="middle">Snapshot out</text>
+<text x="560" y="294" font-size="11.5" fill="#57606a" font-weight="400" text-anchor="middle">latest state</text>
+<path d="M638 400L482 400" fill="none" stroke="#0969da" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#h-blue)"/>
+<text x="560" y="378" font-size="13.5" fill="#1f2328" font-weight="650" text-anchor="middle">Ring buffer out</text>
+<text x="560" y="394" font-size="11.5" fill="#57606a" font-weight="400" text-anchor="middle">every cycle, for telemetry</text>
+<text x="30" y="516" font-size="13.5" fill="#1f2328" font-weight="600" text-anchor="start">The control task never waits: no locks, no memory allocation, no printing.</text>
+<text x="30" y="538" font-size="13.5" fill="#57606a" font-weight="400" text-anchor="start">Saving settings and firmware updates only while paused: writing to flash stalls both cores.</text>
+</svg>

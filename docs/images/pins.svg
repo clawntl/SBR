@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 560" width="980" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif"><defs><marker id="h-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#0969da"/></marker><marker id="h-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#1a7f37"/></marker><marker id="h-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#bc4c00"/></marker><marker id="h-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#8250df"/></marker><marker id="h-grey" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#57606a"/></marker><marker id="h-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#cf222e"/></marker><marker id="h-yellow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#9a6700"/></marker></defs>
+<rect x="1" y="1" width="978" height="558" rx="14" fill="#ffffff" stroke="#d0d7de"/>
+<text x="26" y="40" font-size="20" fill="#1f2328" font-weight="700" text-anchor="start">Controller pins</text>
+<text x="26" y="63" font-size="14" fill="#57606a" font-weight="400" text-anchor="start">The Zero's two headers, seen from above.</text>
+<rect x="400" y="96" width="180" height="400" rx="16" fill="#24292f"/>
+<rect x="450" y="114" width="80" height="34" rx="6" fill="#57606a"/>
+<text x="490" y="136" font-size="12.5" fill="#ffffff" font-weight="600" text-anchor="middle">USB-C</text>
+<text x="490" y="266" font-size="15" fill="#ffffff" font-weight="650" text-anchor="middle">ESP32-S31</text>
+<text x="490" y="286" font-size="15" fill="#ffffff" font-weight="650" text-anchor="middle">Zero</text>
+<circle cx="452" cy="346" r="9" fill="#2da44e"/>
+<text x="470" y="351" font-size="11.5" fill="#d0d7de" font-weight="400" text-anchor="start">LED 60</text>
+<rect x="440" y="382" width="24" height="16" rx="3" fill="#d0d7de"/>
+<text x="470" y="395" font-size="11.5" fill="#d0d7de" font-weight="400" text-anchor="start">BOOT 61</text>
+<circle cx="414" cy="156" r="7" fill="#d4a72c" stroke="#9a6700"/>
+<text x="428" y="161" font-size="12" fill="#ffffff" font-weight="600" text-anchor="start">5V</text>
+<path d="M407 156H382" stroke="#cf222e" stroke-width="2"/>
+<rect x="202.6" y="143" width="179.4" height="26" rx="13" fill="#ffebe9" stroke="#cf222e"/>
+<text x="292.3" y="161" font-size="13" fill="#1f2328" font-weight="500" text-anchor="middle">5 V in, from the buck</text>
+<circle cx="414" cy="194" r="7" fill="#d4a72c" stroke="#9a6700"/>
+<text x="428" y="199" font-size="12" fill="#ffffff" font-weight="600" text-anchor="start">GND</text>
+<path d="M407 194H382" stroke="#57606a" stroke-width="2"/>
+<rect x="313.6" y="181" width="68.4" height="26" rx="13" fill="#f6f8fa" stroke="#57606a"/>
+<text x="347.8" y="199" font-size="13" fill="#1f2328" font-weight="500" text-anchor="middle">Ground</text>
+<circle cx="414" cy="232" r="7" fill="#d4a72c" stroke="#9a6700"/>
+<text x="428" y="237" font-size="12" fill="#ffffff" font-weight="600" text-anchor="start">3V3</text>
+<path d="M407 232H382" stroke="#cf222e" stroke-width="2"/>
+<rect x="173.0" y="219" width="209.0" height="26" rx="13" fill="#ffebe9" stroke="#cf222e"/>
+<text x="277.5" y="237" font-size="13" fill="#1f2328" font-weight="500" text-anchor="middle">3.3 V out: IMU, CAN logic</text>
+<circle cx="414" cy="270" r="7" fill="#d4a72c" stroke="#9a6700"/>
+<text x="428" y="275" font-size="12" fill="#ffffff" font-weight="600" text-anchor="start">0</text>
+<path d="M407 270H382" stroke="#1a7f37" stroke-width="2"/>
+<rect x="313.6" y="257" width="68.4" height="26" rx="13" fill="#dafbe1" stroke="#1a7f37"/>
+<text x="347.8" y="275" font-size="13" fill="#1f2328" font-weight="500" text-anchor="middle">IMU CS</text>
+<circle cx="414" cy="308" r="7" fill="#d4a72c" stroke="#9a6700"/>
+<text x="428" y="313" font-size="12" fill="#ffffff" font-weight="600" text-anchor="start">1</text>
+<path d="M407 308H382" stroke="#1a7f37" stroke-width="2"/>
+<rect x="306.2" y="295" width="75.80000000000001" height="26" rx="13" fill="#dafbe1" stroke="#1a7f37"/>
+<text x="344.1" y="313" font-size="13" fill="#1f2328" font-weight="500" text-anchor="middle">IMU SCK</text>
+<circle cx="414" cy="346" r="7" fill="#d4a72c" stroke="#9a6700"/>
+<text x="428" y="351" font-size="12" fill="#ffffff" font-weight="600" text-anchor="start">2</text>
+<path d="M407 346H382" stroke="#1a7f37" stroke-width="2"/>
+<rect x="254.39999999999998" y="333" width="127.60000000000001" height="26" rx="13" fill="#dafbe1" stroke="#1a7f37"/>
+<text x="318.2" y="351" font-size="13" fill="#1f2328" font-weight="500" text-anchor="middle">IMU SDI (MOSI)</text>
+<circle cx="414" cy="384" r="7" fill="#d4a72c" stroke="#9a6700"/>
+<text x="428" y="389" font-size="12" fill="#ffffff" font-weight="600" text-anchor="start">3</text>
+<path d="M407 384H382" stroke="#1a7f37" stroke-width="2"/>
+<rect x="254.39999999999998" y="371" width="127.60000000000001" height="26" rx="13" fill="#dafbe1" stroke="#1a7f37"/>
+<text x="318.2" y="389" font-size="13" fill="#1f2328" font-weight="500" text-anchor="middle">IMU SDO (MISO)</text>
+<circle cx="414" cy="422" r="7" fill="#d4a72c" stroke="#9a6700"/>
+<text x="428" y="427" font-size="12" fill="#ffffff" font-weight="600" text-anchor="start">4</text>
+<path d="M407 422H382" stroke="#bc4c00" stroke-width="2"/>
+<rect x="313.6" y="409" width="68.4" height="26" rx="13" fill="#fff1e5" stroke="#bc4c00"/>
+<text x="347.8" y="427" font-size="13" fill="#1f2328" font-weight="500" text-anchor="middle">CAN TX</text>
+<circle cx="414" cy="460" r="7" fill="#d4a72c" stroke="#9a6700"/>
+<text x="428" y="465" font-size="12" fill="#ffffff" font-weight="600" text-anchor="start">5</text>
+<path d="M407 460H382" stroke="#bc4c00" stroke-width="2"/>
+<rect x="313.6" y="447" width="68.4" height="26" rx="13" fill="#fff1e5" stroke="#bc4c00"/>
+<text x="347.8" y="465" font-size="13" fill="#1f2328" font-weight="500" text-anchor="middle">CAN RX</text>
+<circle cx="566" cy="156" r="7" fill="#d4a72c" stroke="#9a6700"/>
+<text x="552" y="161" font-size="12" fill="#ffffff" font-weight="600" text-anchor="end">58</text>
+<path d="M573 156H598" stroke="#57606a" stroke-width="2"/>
+<rect x="598" y="143" width="168.0" height="26" rx="13" fill="#f6f8fa" stroke="#57606a"/>
+<text x="682.0" y="161" font-size="13" fill="#1f2328" font-weight="500" text-anchor="middle">UART0 TX: leave free</text>
+<circle cx="566" cy="194" r="7" fill="#d4a72c" stroke="#9a6700"/>
+<text x="552" y="199" font-size="12" fill="#ffffff" font-weight="600" text-anchor="end">59</text>
+<path d="M573 194H598" stroke="#57606a" stroke-width="2"/>
+<rect x="598" y="181" width="168.0" height="26" rx="13" fill="#f6f8fa" stroke="#57606a"/>
+<text x="682.0" y="199" font-size="13" fill="#1f2328" font-weight="500" text-anchor="middle">UART0 RX: leave free</text>
+<circle cx="566" cy="232" r="7" fill="#d4a72c" stroke="#9a6700"/>
+<text x="552" y="237" font-size="12" fill="#ffffff" font-weight="600" text-anchor="end">51</text>
+<path d="M573 232H598" stroke="#9a6700" stroke-width="2" stroke-dasharray="4 3"/>
+<rect x="598" y="219" width="247.20000000000002" height="26" rx="13" fill="#fff8c5" stroke="#9a6700" stroke-dasharray="4 3"/>
+<text x="721.6" y="237" font-size="13" fill="#1f2328" font-weight="500" text-anchor="middle">I²C SCL: battery monitor, later</text>
+<circle cx="566" cy="270" r="7" fill="#d4a72c" stroke="#9a6700"/>
+<text x="552" y="275" font-size="12" fill="#ffffff" font-weight="600" text-anchor="end">50</text>
+<path d="M573 270H598" stroke="#9a6700" stroke-width="2" stroke-dasharray="4 3"/>
+<rect x="598" y="257" width="247.20000000000002" height="26" rx="13" fill="#fff8c5" stroke="#9a6700" stroke-dasharray="4 3"/>
+<text x="721.6" y="275" font-size="13" fill="#1f2328" font-weight="500" text-anchor="middle">I²C SDA: battery monitor, later</text>
+<circle cx="566" cy="308" r="7" fill="#d4a72c" stroke="#9a6700"/>
+<text x="552" y="313" font-size="12" fill="#ffffff" font-weight="600" text-anchor="end">49</text>
+<path d="M573 308H598" stroke="#57606a" stroke-width="2"/>
+<rect x="598" y="295" width="153.6" height="26" rx="13" fill="#f6f8fa" stroke="#57606a"/>
+<text x="674.8" y="313" font-size="13" fill="#1f2328" font-weight="500" text-anchor="middle">Spare (2nd CAN RX)</text>
+<circle cx="566" cy="346" r="7" fill="#d4a72c" stroke="#9a6700"/>
+<text x="552" y="351" font-size="12" fill="#ffffff" font-weight="600" text-anchor="end">48</text>
+<path d="M573 346H598" stroke="#57606a" stroke-width="2"/>
+<rect x="598" y="333" width="60.0" height="26" rx="13" fill="#f6f8fa" stroke="#57606a"/>
+<text x="628.0" y="351" font-size="13" fill="#1f2328" font-weight="500" text-anchor="middle">Spare</text>
+<circle cx="566" cy="384" r="7" fill="#d4a72c" stroke="#9a6700"/>
+<text x="552" y="389" font-size="12" fill="#ffffff" font-weight="600" text-anchor="end">47</text>
+<path d="M573 384H598" stroke="#57606a" stroke-width="2"/>
+<rect x="598" y="371" width="153.6" height="26" rx="13" fill="#f6f8fa" stroke="#57606a"/>
+<text x="674.8" y="389" font-size="13" fill="#1f2328" font-weight="500" text-anchor="middle">Spare (2nd CAN TX)</text>
+<circle cx="566" cy="422" r="7" fill="#d4a72c" stroke="#9a6700"/>
+<text x="552" y="427" font-size="12" fill="#ffffff" font-weight="600" text-anchor="end">46</text>
+<path d="M573 422H598" stroke="#1a7f37" stroke-width="2"/>
+<rect x="598" y="409" width="81.6" height="26" rx="13" fill="#dafbe1" stroke="#1a7f37"/>
+<text x="638.8" y="427" font-size="13" fill="#1f2328" font-weight="500" text-anchor="middle">IMU INT1</text>
+<circle cx="566" cy="460" r="7" fill="#d4a72c" stroke="#9a6700"/>
+<text x="552" y="465" font-size="12" fill="#ffffff" font-weight="600" text-anchor="end">6</text>
+<path d="M573 460H598" stroke="#57606a" stroke-width="2"/>
+<rect x="598" y="447" width="160.8" height="26" rx="13" fill="#f6f8fa" stroke="#57606a"/>
+<text x="678.4" y="465" font-size="13" fill="#1f2328" font-weight="500" text-anchor="middle">Spare, slow signals</text>
+<text x="490" y="528" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">Numbers are GPIOs. Pins are set in firmware/include/PinConfig.h: ask before changing them.</text>
+</svg>

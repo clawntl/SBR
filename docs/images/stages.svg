@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 300" width="1000" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif"><defs><marker id="h-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#0969da"/></marker><marker id="h-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#1a7f37"/></marker><marker id="h-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#bc4c00"/></marker><marker id="h-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#8250df"/></marker><marker id="h-grey" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#57606a"/></marker><marker id="h-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#cf222e"/></marker><marker id="h-yellow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#9a6700"/></marker></defs>
+<rect x="1" y="1" width="998" height="298" rx="14" fill="#ffffff" stroke="#d0d7de"/>
+<text x="26" y="40" font-size="20" fill="#1f2328" font-weight="700" text-anchor="start">The stages</text>
+<text x="26" y="63" font-size="14" fill="#57606a" font-weight="400" text-anchor="start">Each stage ends with tests on the robot. Details: docs/ROADMAP.md.</text>
+<path d="M70 140H934" stroke="#d0d7de" stroke-width="4" data-under=""/>
+<circle cx="70" cy="140" r="24" fill="#dafbe1" stroke="#1a7f37" stroke-width="2"/>
+<text x="70" y="146" font-size="17" fill="#1a7f37" font-weight="700" text-anchor="middle">0</text>
+<text x="70" y="190" font-size="13" fill="#1f2328" font-weight="600" text-anchor="middle">Toolchain</text>
+<circle cx="166" cy="140" r="24" fill="#dafbe1" stroke="#1a7f37" stroke-width="2"/>
+<text x="166" y="146" font-size="17" fill="#1a7f37" font-weight="700" text-anchor="middle">1</text>
+<text x="166" y="190" font-size="13" fill="#1f2328" font-weight="600" text-anchor="middle">Bring-up</text>
+<circle cx="262" cy="140" r="24" fill="#dafbe1" stroke="#1a7f37" stroke-width="2"/>
+<text x="262" y="146" font-size="17" fill="#1a7f37" font-weight="700" text-anchor="middle">2</text>
+<text x="262" y="190" font-size="13" fill="#1f2328" font-weight="600" text-anchor="middle">IMU stream</text>
+<circle cx="358" cy="140" r="24" fill="#fff8c5" stroke="#9a6700" stroke-width="2"/>
+<text x="358" y="146" font-size="17" fill="#9a6700" font-weight="700" text-anchor="middle">3</text>
+<text x="358" y="190" font-size="13" fill="#1f2328" font-weight="600" text-anchor="middle">Gravity filter</text>
+<circle cx="454" cy="140" r="24" fill="#fff8c5" stroke="#9a6700" stroke-width="2"/>
+<text x="454" y="146" font-size="17" fill="#9a6700" font-weight="700" text-anchor="middle">4</text>
+<text x="454" y="190" font-size="13" fill="#1f2328" font-weight="600" text-anchor="middle">Motor link</text>
+<circle cx="550" cy="140" r="24" fill="#ddf4ff" stroke="#0969da" stroke-width="2"/>
+<text x="550" y="146" font-size="17" fill="#0969da" font-weight="700" text-anchor="middle">5</text>
+<text x="550" y="190" font-size="13" fill="#1f2328" font-weight="600" text-anchor="middle">Timing</text>
+<circle cx="646" cy="140" r="24" fill="#ddf4ff" stroke="#0969da" stroke-width="2"/>
+<text x="646" y="146" font-size="17" fill="#0969da" font-weight="700" text-anchor="middle">6</text>
+<text x="646" y="190" font-size="13" fill="#1f2328" font-weight="600" text-anchor="middle">Model, gains</text>
+<circle cx="742" cy="140" r="24" fill="#fff8c5" stroke="#9a6700" stroke-width="2"/>
+<text x="742" y="146" font-size="17" fill="#9a6700" font-weight="700" text-anchor="middle">7</text>
+<text x="742" y="190" font-size="13" fill="#1f2328" font-weight="600" text-anchor="middle">First balance</text>
+<circle cx="838" cy="140" r="24" fill="#fff8c5" stroke="#9a6700" stroke-width="2"/>
+<text x="838" y="146" font-size="17" fill="#9a6700" font-weight="700" text-anchor="middle">8</text>
+<text x="838" y="190" font-size="13" fill="#1f2328" font-weight="600" text-anchor="middle">Driving</text>
+<circle cx="934" cy="140" r="24" fill="#f6f8fa" stroke="#57606a" stroke-width="2"/>
+<text x="934" y="146" font-size="17" fill="#57606a" font-weight="700" text-anchor="middle">9</text>
+<text x="934" y="190" font-size="13" fill="#1f2328" font-weight="600" text-anchor="middle">Ring mode</text>
+<text x="790.0" y="90" font-size="12.5" fill="#57606a" font-weight="400" text-anchor="middle">balances and drives today</text>
+<path d="M712 98H868" stroke="#1a7f37" stroke-width="1.6"/>
+<rect x="70" y="237" width="22" height="16" rx="4" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.5"/>
+<text x="104" y="250" font-size="13" fill="#57606a" font-weight="400" text-anchor="start">Done</text>
+<rect x="160.4" y="237" width="22" height="16" rx="4" fill="#fff8c5" stroke="#9a6700" stroke-width="1.5"/>
+<text x="194.4" y="250" font-size="13" fill="#57606a" font-weight="400" text-anchor="start">Accepted in use; some checks not run</text>
+<rect x="462.0" y="237" width="22" height="16" rx="4" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+<text x="496.0" y="250" font-size="13" fill="#57606a" font-weight="400" text-anchor="start">In progress, or checks still to run</text>
+<rect x="757.0" y="237" width="22" height="16" rx="4" fill="#f6f8fa" stroke="#57606a" stroke-width="1.5"/>
+<text x="791.0" y="250" font-size="13" fill="#57606a" font-weight="400" text-anchor="start">Not started</text>
+</svg>

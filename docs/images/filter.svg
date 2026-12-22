@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 480" width="1000" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif"><defs><marker id="h-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#0969da"/></marker><marker id="h-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#1a7f37"/></marker><marker id="h-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#bc4c00"/></marker><marker id="h-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#8250df"/></marker><marker id="h-grey" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#57606a"/></marker><marker id="h-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#cf222e"/></marker><marker id="h-yellow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#9a6700"/></marker></defs>
+<rect x="1" y="1" width="998" height="478" rx="14" fill="#ffffff" stroke="#d0d7de"/>
+<text x="26" y="40" font-size="20" fill="#1f2328" font-weight="700" text-anchor="start">The gravity filter</text>
+<text x="26" y="63" font-size="14" fill="#57606a" font-weight="400" text-anchor="start">Keeps the up direction u from the gyro, corrected by the accelerometer. firmware/src/est/GravityFilter.cpp</text>
+<text x="28" y="155" font-size="14" fill="#1f2328" font-weight="650" text-anchor="start">gyro ω<tspan dy="4.2" font-size="10.1">m</tspan><tspan dy="-4.2"></tspan></text>
+<circle cx="150" cy="150" r="15" fill="#ffffff" stroke="#1f2328" stroke-width="1.6"/>
+<text x="150" y="155" font-size="15" fill="#1f2328" font-weight="600" text-anchor="middle">Σ</text>
+<text x="128" y="140" font-size="15" fill="#1f2328" font-weight="700" text-anchor="middle">+</text>
+<text x="136" y="182" font-size="15" fill="#1f2328" font-weight="700" text-anchor="middle">−</text>
+<path d="M90 150L133 150" fill="none" stroke="#0969da" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-blue)"/>
+<circle cx="330" cy="150" r="15" fill="#ffffff" stroke="#1f2328" stroke-width="1.6"/>
+<text x="330" y="155" font-size="15" fill="#1f2328" font-weight="600" text-anchor="middle">Σ</text>
+<text x="308" y="140" font-size="15" fill="#1f2328" font-weight="700" text-anchor="middle">+</text>
+<text x="316" y="182" font-size="15" fill="#1f2328" font-weight="700" text-anchor="middle">+</text>
+<path d="M165 150L313 150" fill="none" stroke="#0969da" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-blue)"/>
+<text x="240" y="140" font-size="15" fill="#0969da" font-weight="700" text-anchor="middle">ω</text>
+<rect x="400" y="114" width="240" height="72" rx="10" fill="#ddf4ff" stroke="#0969da" stroke-width="1.6"/>
+<text x="520.0" y="145.0" font-size="15" fill="#0969da" font-weight="650" text-anchor="middle">Turn u</text>
+<text x="520.0" y="165.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">u ← normalize(u − Δt · ω<tspan dy="3.9" font-size="9.4">c</tspan><tspan dy="-3.9"> × u)</tspan></text>
+<path d="M345 150L398 150" fill="none" stroke="#0969da" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-blue)"/>
+<text x="352" y="140" font-size="14" fill="#0969da" font-weight="700" text-anchor="start">ω<tspan dy="4.2" font-size="10.1">c</tspan><tspan dy="-4.2"></tspan></text>
+<rect x="700" y="104" width="272" height="92" rx="10" fill="#ddf4ff" stroke="#0969da" stroke-width="1.6"/>
+<text x="836.0" y="125.0" font-size="15" fill="#0969da" font-weight="650" text-anchor="middle">Outputs</text>
+<text x="836.0" y="145.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">tilt θ = atan2(−u<tspan dy="3.9" font-size="9.4">x</tspan><tspan dy="-3.9">, u</tspan><tspan dy="3.9" font-size="9.4">z</tspan><tspan dy="-3.9">)</tspan></text>
+<text x="836.0" y="165.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">side lean λ = asin(u<tspan dy="3.9" font-size="9.4">y</tspan><tspan dy="-3.9">)</tspan></text>
+<text x="836.0" y="185.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">turn rate = ω · u</text>
+<path d="M640 150L698 150" fill="none" stroke="#0969da" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-blue)"/>
+<text x="668" y="140" font-size="15" fill="#0969da" font-weight="700" text-anchor="middle">u</text>
+<rect x="172" y="200" width="130" height="50" rx="10" fill="#fbefff" stroke="#8250df" stroke-width="1.6"/>
+<text x="237.0" y="230.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">b ← b − k<tspan dy="3.9" font-size="9.4">i</tspan><tspan dy="-3.9"> e Δt</tspan></text>
+<text x="237" y="268" font-size="12.5" fill="#57606a" font-weight="400" text-anchor="middle">gyro offset, learnt</text>
+<path d="M172 225L150 225L150 167" fill="none" stroke="#8250df" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-purple)"/>
+<text x="140" y="202" font-size="15" fill="#8250df" font-weight="700" text-anchor="end">b</text>
+<text x="28" y="305" font-size="14" fill="#1f2328" font-weight="650" text-anchor="start">accel f<tspan dy="4.2" font-size="10.1">m</tspan><tspan dy="-4.2"></tspan></text>
+<circle cx="150" cy="300" r="15" fill="#ffffff" stroke="#1f2328" stroke-width="1.6"/>
+<text x="150" y="305" font-size="15" fill="#1f2328" font-weight="600" text-anchor="middle">Σ</text>
+<text x="128" y="290" font-size="15" fill="#1f2328" font-weight="700" text-anchor="middle">+</text>
+<text x="136" y="334" font-size="15" fill="#1f2328" font-weight="700" text-anchor="middle">−</text>
+<path d="M90 300L133 300" fill="none" stroke="#bc4c00" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-orange)"/>
+<rect x="196" y="274" width="160" height="52" rx="10" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.6"/>
+<text x="276.0" y="305.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">û = normalize(·)</text>
+<path d="M165 300L194 300" fill="none" stroke="#bc4c00" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-orange)"/>
+<rect x="400" y="274" width="240" height="52" rx="10" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.6"/>
+<text x="520.0" y="305.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">e = w · (û × u)</text>
+<path d="M356 300L398 300" fill="none" stroke="#bc4c00" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-orange)"/>
+<path d="M520 186L520 272" fill="none" stroke="#0969da" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-blue)"/>
+<text x="530" y="228" font-size="15" fill="#0969da" font-weight="700" text-anchor="start">u</text>
+<path d="M460 274L460 225L304 225" fill="none" stroke="#1a7f37" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-green)"/>
+<path d="M330 225L330 167" fill="none" stroke="#1a7f37" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-green)"/>
+<text x="340" y="202" font-size="14" fill="#1a7f37" font-weight="700" text-anchor="start">k<tspan dy="4.2" font-size="10.1">p</tspan><tspan dy="-4.2"> e</tspan></text>
+<rect x="40" y="380" width="290" height="62" rx="10" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.6"/>
+<text x="185.0" y="406.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">f<tspan dy="3.9" font-size="9.4">pred</tspan><tspan dy="-3.9"> = a</tspan><tspan dy="3.9" font-size="9.4">ref</tspan><tspan dy="-3.9"> + α × r + ω × (ω × r)</tspan></text>
+<text x="185.0" y="426.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">the robot's own motion at the IMU</text>
+<path d="M150 380L150 317" fill="none" stroke="#bc4c00" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-orange)"/>
+<text x="160" y="352" font-size="14" fill="#bc4c00" font-weight="700" text-anchor="start">f<tspan dy="4.2" font-size="10.1">pred</tspan><tspan dy="-4.2"></tspan></text>
+<rect x="400" y="380" width="240" height="62" rx="10" fill="#fff8c5" stroke="#9a6700" stroke-width="1.6"/>
+<text x="520.0" y="406.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">w = 1 when ‖f<tspan dy="3.9" font-size="9.4">m</tspan><tspan dy="-3.9"> − f</tspan><tspan dy="3.9" font-size="9.4">pred</tspan><tspan dy="-3.9">‖ = g,</tspan></text>
+<text x="520.0" y="426.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">0 when it's 0.2 g or more off</text>
+<path d="M520 380L520 328" fill="none" stroke="#9a6700" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-yellow)"/>
+<text x="530" y="356" font-size="15" fill="#9a6700" font-weight="700" text-anchor="start">w</text>
+<text x="700" y="300" font-size="13.5" fill="#1f2328" font-weight="600" text-anchor="start">k<tspan dy="4" font-size="9.7">p</tspan><tspan dy="-4"> = 1.0 rad/s, k</tspan><tspan dy="4" font-size="9.7">i</tspan><tspan dy="-4"> = 0.1 rad/s²</tspan></text>
+<text x="700" y="324" font-size="13.5" fill="#57606a" font-weight="400" text-anchor="start">No angles inside: works upside down.</text>
+<text x="700" y="348" font-size="13.5" fill="#57606a" font-weight="400" text-anchor="start">Heading has no gravity reference:</text>
+<text x="700" y="368" font-size="13.5" fill="#57606a" font-weight="400" text-anchor="start">it's the gyro alone, zeroed on the Tune tab.</text>
+</svg>

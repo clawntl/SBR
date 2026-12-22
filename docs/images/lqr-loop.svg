@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" width="1000" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif"><defs><marker id="h-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#0969da"/></marker><marker id="h-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#1a7f37"/></marker><marker id="h-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#bc4c00"/></marker><marker id="h-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#8250df"/></marker><marker id="h-grey" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#57606a"/></marker><marker id="h-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#cf222e"/></marker><marker id="h-yellow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#9a6700"/></marker></defs>
+<rect x="1" y="1" width="998" height="498" rx="14" fill="#ffffff" stroke="#d0d7de"/>
+<text x="26" y="40" font-size="20" fill="#1f2328" font-weight="700" text-anchor="start">The balance loop</text>
+<text x="26" y="63" font-size="14" fill="#57606a" font-weight="400" text-anchor="start">State feedback with feed-forward, once per control cycle (960 Hz).</text>
+<rect x="28" y="142" width="170" height="76" rx="10" fill="#fbefff" stroke="#8250df" stroke-width="1.6"/>
+<text x="113.0" y="167.0" font-size="15" fill="#8250df" font-weight="650" text-anchor="middle">Reference generator</text>
+<text x="113.0" y="185.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">ramps speed and turn;</text>
+<text x="113.0" y="203.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">lean and feed-forward</text>
+<circle cx="252" cy="180.0" r="15" fill="#ffffff" stroke="#1f2328" stroke-width="1.6"/>
+<text x="252" y="185.0" font-size="15" fill="#1f2328" font-weight="600" text-anchor="middle">Σ</text>
+<text x="228" y="170.0" font-size="15" fill="#1f2328" font-weight="700" text-anchor="middle">+</text>
+<text x="238" y="214.0" font-size="15" fill="#1f2328" font-weight="700" text-anchor="middle">−</text>
+<rect x="296" y="142" width="232" height="76" rx="10" fill="#ddf4ff" stroke="#0969da" stroke-width="1.6"/>
+<text x="412.0" y="165.0" font-size="15" fill="#0969da" font-weight="650" text-anchor="middle">Gains  −K</text>
+<text x="412.0" y="185.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">pitch: k<tspan dy="3.9" font-size="9.4">pos</tspan><tspan dy="-3.9">, k</tspan><tspan dy="3.9" font-size="9.4">tilt</tspan><tspan dy="-3.9">, k</tspan><tspan dy="3.9" font-size="9.4">speed</tspan><tspan dy="-3.9">, k</tspan><tspan dy="3.9" font-size="9.4">rate</tspan><tspan dy="-3.9"></tspan></text>
+<text x="412.0" y="205.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">yaw: k<tspan dy="3.9" font-size="9.4">heading</tspan><tspan dy="-3.9">, k</tspan><tspan dy="3.9" font-size="9.4">yaw rate</tspan><tspan dy="-3.9"></tspan></text>
+<circle cx="572" cy="180.0" r="15" fill="#ffffff" stroke="#1f2328" stroke-width="1.6"/>
+<text x="572" y="185.0" font-size="15" fill="#1f2328" font-weight="600" text-anchor="middle">Σ</text>
+<text x="548" y="170.0" font-size="15" fill="#1f2328" font-weight="700" text-anchor="middle">+</text>
+<text x="584" y="156.0" font-size="15" fill="#1f2328" font-weight="700" text-anchor="middle">+</text>
+<rect x="614" y="142" width="160" height="76" rx="10" fill="#ffebe9" stroke="#cf222e" stroke-width="1.6"/>
+<text x="694.0" y="165.0" font-size="15" fill="#cf222e" font-weight="650" text-anchor="middle">Mix and limit</text>
+<text x="694.0" y="185.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">i<tspan dy="3.9" font-size="9.4">L</tspan><tspan dy="-3.9"> = Σ − Δ,  i</tspan><tspan dy="3.9" font-size="9.4">R</tspan><tspan dy="-3.9"> = Σ + Δ</tspan></text>
+<text x="694.0" y="205.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">clamp to ±I<tspan dy="3.9" font-size="9.4">max</tspan><tspan dy="-3.9"></tspan></text>
+<rect x="800" y="142" width="172" height="76" rx="10" fill="#ffebe9" stroke="#cf222e" stroke-width="1.6"/>
+<text x="886.0" y="167.0" font-size="15" fill="#cf222e" font-weight="650" text-anchor="middle">Safety gate</text>
+<text x="886.0" y="185.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">0 A on both wheels</text>
+<text x="886.0" y="203.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">if anything's wrong</text>
+<path d="M198 180.0L235 180.0" fill="none" stroke="#8250df" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-purple)"/>
+<text x="204" y="204.0" font-size="13" fill="#8250df" font-weight="650" text-anchor="start">x<tspan dy="3.9" font-size="9.4">ref</tspan><tspan dy="-3.9"></tspan></text>
+<path d="M267 180.0L294 180.0" fill="none" stroke="#0969da" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-blue)"/>
+<path d="M528 180.0L555 180.0" fill="none" stroke="#0969da" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-blue)"/>
+<path d="M587 180.0L612 180.0" fill="none" stroke="#0969da" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-blue)"/>
+<path d="M774 180.0L798 180.0" fill="none" stroke="#cf222e" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-red)"/>
+<path d="M113 142L113 106L572 106L572 163.0" fill="none" stroke="#8250df" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-purple)"/>
+<text x="300" y="91" font-size="13.5" fill="#8250df" font-weight="650" text-anchor="start">u<tspan dy="4" font-size="9.7">ff</tspan><tspan dy="-4">: feed-forward for lean, acceleration and friction</tspan></text>
+<rect x="800" y="322" width="172" height="76" rx="10" fill="#f6f8fa" stroke="#57606a" stroke-width="1.6"/>
+<text x="886.0" y="347.0" font-size="15" fill="#1f2328" font-weight="650" text-anchor="middle">The robot</text>
+<text x="886.0" y="365.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">drivers, motors, body:</text>
+<text x="886.0" y="383.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">ẋ = A x + B u</text>
+<rect x="560" y="322" width="190" height="76" rx="10" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.6"/>
+<text x="655.0" y="347.0" font-size="15" fill="#1a7f37" font-weight="650" text-anchor="middle">Sensors</text>
+<text x="655.0" y="365.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">IMU, 960 Hz</text>
+<text x="655.0" y="383.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">wheel speeds, every 1 ms</text>
+<rect x="296" y="322" width="214" height="76" rx="10" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.6"/>
+<text x="403.0" y="347.0" font-size="15" fill="#1a7f37" font-weight="650" text-anchor="middle">Estimator</text>
+<text x="403.0" y="365.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">gravity filter, wheel angle:</text>
+<text x="403.0" y="383.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">tilt, wheel, heading, rates</text>
+<path d="M886 218L886 320" fill="none" stroke="#cf222e" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-red)"/>
+<text x="896" y="278" font-size="13" fill="#57606a" font-weight="400" text-anchor="start">i<tspan dy="3.9" font-size="9.4">L</tspan><tspan dy="-3.9">, i</tspan><tspan dy="3.9" font-size="9.4">R</tspan><tspan dy="-3.9"> over CAN</tspan></text>
+<path d="M800 360.0L752 360.0" fill="none" stroke="#1a7f37" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-green)"/>
+<path d="M560 360.0L512 360.0" fill="none" stroke="#1a7f37" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-green)"/>
+<path d="M296 360.0L252 360.0L252 197.0" fill="none" stroke="#1a7f37" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-green)"/>
+<text x="262" y="292" font-size="15" fill="#1a7f37" font-weight="700" text-anchor="start">x̂</text>
+<text x="28" y="444" font-size="13.5" fill="#1f2328" font-weight="400" text-anchor="start">Tilt and turning don't affect each other in the linear model, so K splits into pitch (both wheels together, Σ) and yaw (the difference, Δ).</text>
+<text x="28" y="468" font-size="13.5" fill="#57606a" font-weight="400" text-anchor="start">Pitch gains: the LQR in tools/model/design.py, trimmed by hand on the Tune tab. Yaw gains: set by hand for now.</text>
+</svg>
