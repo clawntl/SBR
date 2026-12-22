@@ -543,22 +543,75 @@ def slide_test(link, args, results, save):
         save()
 
 
+BRISK_HZ = 1.7  # --auto: slower is the gentle run, faster the brisk one
+
+
+def rocking(samples):
+    """(peak to peak deg, swings per second) of stream e samples."""
+    if len(samples) < 20:
+        return 0.0, 0.0
+    th = [s[2] for s in samples]
+    mid = (max(th) + min(th)) / 2
+    crossings = sum((x - mid) * (y - mid) < 0 for x, y in zip(th, th[1:]))
+    return max(th) - min(th), crossings / 2 / max(samples[-1][0] - samples[0][0], 0.1)
+
+
+def peak_run_auto(link, seconds, brisk):
+    """--auto: starts once the body rocks at the right pace, no holding still.
+    The errors are then against a moving start: a little harder to pass."""
+    print(f"    waiting for {'brisk' if brisk else 'gentle'} rocking", flush=True)
+    link.stream_on()
+    try:
+        while True:
+            time.sleep(0.1)
+            if not link.running:
+                raise RuntimeError("serial port closed")
+            span, hz = rocking(link.recent(2.0))
+            if span > 20 and hz > 0.3 and (hz >= BRISK_HZ) == brisk:
+                break
+        link.command("peak start", re.compile(r"peak: started"), timeout=3)
+        print("    measuring...", flush=True)
+        time.sleep(seconds)
+        _, m = link.command("peak", RE_PEAK, timeout=3)
+        span, hz = rocking(link.recent(seconds))
+    finally:
+        link.stream_off()
+    beep()
+    return {"seconds": float(m[1]), "swing": round(span / 2, 1), "theta": float(m[3]),
+            "nocomp": float(m[4]), "sflp": float(m[5]), "hz": round(hz, 2)}
+
+
 def swing_test(link, args, results, save):
     print("\n=== Swing test (jig plates OFF) ===")
     print("  Take both plates off. Stand the robot upright and press both wheels")
     print("  firmly onto the table so they can't turn. Rock the body about the axle")
     print("  +-15..20 deg (stay under 25 deg or the ring touches the table).")
     runs = results.setdefault("swing", {})
+    imu = read_imu(link)
     for name, how in (("gentle", "about 1 swing per second"), ("brisk", "2-3 swings per second")):
+        if name not in args.swing_runs.split(","):
+            continue
         a = ask(f"{name.capitalize()} run ({how}): press Enter, then swing until told to stop."
                 "  [s = skip]", "s")
         if a == "s":
             continue
-        r = peak_run(link, args.swing_seconds, f"GO: swing {how}")
-        r["pass"] = r["theta"] <= SWING_LIMIT_DEG and r["theta"] < r["sflp"]
+        if AUTO:
+            brisk = name == "brisk"
+            r = peak_run_auto(link, args.swing_seconds, brisk)
+            while r["swing"] < 12.0 or (r["hz"] >= BRISK_HZ) != brisk:
+                print(f"    +-{r['swing']:.1f} deg at {r['hz']:.1f} Hz: not a {name} run, again", flush=True)
+                r = peak_run_auto(link, args.swing_seconds, brisk)
+        else:
+            r = peak_run(link, args.swing_seconds, f"GO: swing {how}")
+        before, imu = imu, read_imu(link)
+        # lost samples spoil the reference (the integrated gyro), so the run doesn't count
+        r["lost"] = sum(imu.get(k, 0) - before.get(k, 0) for k in ("overruns", "dt_glitches"))
+        r["pass"] = not r["lost"] and r["theta"] <= SWING_LIMIT_DEG and r["theta"] < r["sflp"]
         runs[name] = r
         note = ""
-        if r["swing"] < 5.0:
+        if r["lost"]:
+            note = f"  (IMU samples lost {r['lost']} times: run it again)"
+        elif r["swing"] < 5.0:
             note = "  (small swing: < 5 deg, the test means little)"
         elif r["swing"] > 24.0:
             note = "  (swing > 24 deg: the ring may have touched)"
@@ -681,9 +734,10 @@ def main():
     ap.add_argument("--warmup", type=int, default=120, help="seconds to wait first (Ctrl+C skips)")
     ap.add_argument("--still-std", type=float, default=0.02,
                     help="theta noise (deg, 1 sigma over 2 s) that counts as still")
+    ap.add_argument("--swing-runs", default="gentle,brisk", help="which swing runs to do")
     ap.add_argument("--swing-seconds", type=int, default=15)
     ap.add_argument("--auto", action="store_true",
-                    help="accelcal and angle without Enter: tells the face from the angle, beeps when it's measured")
+                    help="accelcal, angle and swing without Enter: tells the face from the angle, beeps when it's measured")
     ap.add_argument("--slide-seconds", type=int, default=10)
     args = ap.parse_args()
     tests = [t.strip() for t in args.tests.split(",") if t.strip()]
@@ -691,8 +745,8 @@ def main():
         if t not in ("accelcal", "angle", "slide", "swing"):
             sys.exit(f"unknown test '{t}'")
 
-    if args.auto and not set(tests) <= {"accelcal", "angle"}:
-        sys.exit("--auto is for accelcal and angle only")
+    if args.auto and not set(tests) <= {"accelcal", "angle", "swing"}:
+        sys.exit("--auto is for accelcal, angle and swing only")
 
     port = args.port or find_port()
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)

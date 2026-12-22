@@ -664,7 +664,7 @@ USB alone gives the 5V pin only about 4.6–4.7 V (VBUS through a Schottky), onl
   - **Slide test:** robot pushed along the table without tilting.
   - `tools/stage3_test.py` runs all three, guided over the USB console, and records the results with pass/fail in `test-results/stage3/`. From 0.13.0 it can also run the accelerometer calibration (§5.4) first: `--tests accelcal,angle`, with `--auto` to run without key presses (it tells the face from the angle and beeps).
 - **Acceptance:** jig error ≤ 0.5° everywhere including 180°; swing-test peak error with compensation ≤ 1° and below θ_sflp's; all §6.3 tests pass.
-- **Accepted by the user 2026-12-17** with the jig error at ±90° about 1.3° (over 0.5°): close enough in real use. Rerun 2026-12-22 after the accelerometer calibration (§5.4, 0.13.0): all 11 faces within 0.26°. The swing test hasn't been run (roadmap C-10).
+- **Accepted by the user 2026-12-17** with the jig error at ±90° about 1.3° (over 0.5°): close enough in real use. Rerun 2026-12-22 after the accelerometer calibration (§5.4, 0.13.0): all 11 faces within 0.26°. Swing test 2026-12-22: gentle passes (0.71°), brisk to repeat (roadmap C-10).
 
 ### Stage 4: MiniFOC link
 - **Tasks:** §4.2–4.4, supervisor task, `drv`, `start`, `cur`, `stop`, velocity interval set to 1 ms.

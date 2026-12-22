@@ -1,0 +1,82 @@
+{
+  "started": "2026-12-22T23:28:53",
+  "port": "COM17",
+  "firmware": {
+    "name": "SBR controller",
+    "version": "0.13.0",
+    "stage": 8,
+    "git": "2c470a63b3-dirty"
+  },
+  "imu_before": {
+    "samples_per_s": 962.2,
+    "odr_hz": 962.5,
+    "overruns": 0,
+    "late": 4,
+    "unpaired": 0,
+    "bad_tags": 0,
+    "spi_errors": 0,
+    "ticks_per_sample": 48.0,
+    "dt_glitches": 0,
+    "theta": 6.61,
+    "theta_nocomp": 6.02,
+    "theta_sflp": 6.16,
+    "lean": 1.06,
+    "mode": "wheel mode",
+    "pose": "pose valid",
+    "theta_c": 25.0,
+    "gyro_bias_dps": [
+      0.298,
+      -0.014,
+      0.283
+    ],
+    "accel_trust": 0.98,
+    "mount_offset": -2.99
+  },
+  "swing": {
+    "gentle": {
+      "seconds": 15.0,
+      "swing": 38.5,
+      "theta": 0.71,
+      "nocomp": 1.79,
+      "sflp": 2.54,
+      "hz": 1.34,
+      "pass": true
+    },
+    "brisk": {
+      "seconds": 15.0,
+      "swing": 27.6,
+      "theta": 3.68,
+      "nocomp": 4.91,
+      "sflp": 3.6,
+      "hz": 3.31,
+      "pass": false
+    },
+    "pass": false
+  },
+  "imu_after": {
+    "samples_per_s": 962.2,
+    "odr_hz": 962.5,
+    "overruns": 1,
+    "late": 5,
+    "unpaired": 0,
+    "bad_tags": 494,
+    "spi_errors": 0,
+    "ticks_per_sample": 48.0,
+    "dt_glitches": 0,
+    "theta": -23.75,
+    "theta_nocomp": -23.94,
+    "theta_sflp": -23.63,
+    "lean": 0.81,
+    "mode": "wheel mode",
+    "pose": "pose valid",
+    "theta_c": 25.0,
+    "gyro_bias_dps": [
+      0.284,
+      -0.09,
+      0.419
+    ],
+    "accel_trust": 1.0,
+    "mount_offset": -2.99
+  },
+  "finished": "2026-12-22T23:29:47"
+}
