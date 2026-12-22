@@ -250,7 +250,7 @@ Configuration order:
 3. Accel ±8 g. The IMU is high on the body and sees large accelerations; revisit after Stage 3 logs.
 4. Gyro ±2000 dps.
 5. Accel and gyro ODR 960 Hz, high-performance mode.
-6. SFLP on at 480 Hz with **gravity vector only** batched to the FIFO (tag `0x17`). Not the game rotation vector: half-float precision fails near inverted. Not the gyro bias.
+6. SFLP on at 480 Hz, with its **gravity vector** (tag `0x17`) batched to the FIFO only while Stage 3's diagnostics run (`diag on`, `peak start`; since 0.12.0, to keep the control cycle short). Never the game rotation vector (half-float precision fails near inverted; the IMU-Visualiser quaternion stream that used it was removed in 0.12.0). Not the gyro bias.
 7. FIFO in continuous mode, batching accel (tag `0x02`) and gyro (tag `0x01`) at 960 Hz, plus timestamps.
 8. FIFO watermark = 2 words (1 gyro + 1 accel = one 960 Hz cycle). INT1 = FIFO threshold, push-pull, active high. INT2 unused.
 
@@ -258,12 +258,12 @@ Configuration order:
 
 1. GPIO46 rising-edge ISR (IRAM) calls `vTaskNotifyGiveFromISR` for the control task.
 2. The control task reads FIFO_STATUS for the word count.
-3. It burst-reads all words: 7 bytes each, tag + 6 data.
+3. It burst-reads all words: 7 bytes each, tag + 6 data. Then, if INT1 is still high (the FIFO still at the watermark), it reads FIFO_STATUS again; if it's low, the cycle's IMU read is done (0.12.1: the pin answers what a second FIFO_STATUS read did, one SPI transfer fewer). Without INT1 it reads FIFO_STATUS until the FIFO is empty.
 4. It dispatches by tag. Each accel/gyro pair is one estimator update with dt from the timestamps: normally exactly one pair per cycle.
-5. The newest SFLP gravity sample is kept for the cross-check.
+5. The newest SFLP gravity sample is kept for the cross-check (only with `diag on`).
 6. An overrun or more than 2 cycles of data at once is counted and logged (from core 0).
 
-Half-floats are only needed if the game vector is ever enabled for the visualiser. Keep a tested `half_to_float` in `util/Half.h` anyway.
+Half-floats are only needed if the game vector is ever enabled again. Keep a tested `half_to_float` in `util/Half.h` anyway.
 
 ### 5.3 Frames and conventions
 
@@ -318,7 +318,7 @@ Gains: k_p = 1.0 rad/s, k_i = 0.1 rad/s² (Stage 3: the starting 0.01 learns a b
 | wheel angle φ | mean of the two shaft angles (each integrated from its velocity), plus θ: wheel rotation relative to the world |
 | wheel speed φ̇ | mean shaft velocity + θ̇ |
 | pose valid | false when |u_y| > sin(60°): axle too close to vertical, θ meaningless |
-| SFLP cross-check | θ_sflp from the SFLP gravity vector; difference logged, never used for control |
+| SFLP cross-check | θ_sflp from the SFLP gravity vector; difference logged, never used for control. Only with `diag on` (0.12.0), like θ without lever-arm compensation (a second filter) |
 
 ### 6.3 Unit tests (`native`)
 
@@ -448,9 +448,21 @@ The gate is the only path to the CAN current frame. It forces 0 A when any of th
 - |λ| > side cut-out (default 30°);
 - console `stop` or BOOT pressed;
 - state ≠ Active (except Stage 4 test commands);
-- CAN bus-off.
+- CAN bus-off;
+- **runaway** (mode W, user 2026-12-22, roadmap E-2): |φ̇ − φ̇_ref| > 60 rad/s for 0.3 s;
+- **battery** (user 2026-12-22, roadmap E-1): empty for 5 s while Active, empty while Waiting, or critical (see below).
 
-Runaway (in mode W), lifted-wheel and battery cut-outs are **not** included until the user agrees (§11). Mention them when Stage 7 starts.
+**Runaway** (`SafetyGate::RunawayCheck`, `Config.h` `kRunawayRadS`, `kRunawayS`). φ̇ is the mean wheel speed relative to the world, φ̇_ref the drive reference (§7.4). Balancing on the floor never needs the wheels 60 rad/s (1.74 m/s with r_w = 29 mm) off their reference: the simulated robot (`test_balance`, 0.4–0.9 kg) stays under 12 rad/s at full joystick and after a 1.5 rad/s push. A free wheel at the 0.8 A limit gains 3470 × 0.8 ≈ 2800 rad/s² (spin test), so a robot picked up while balancing passes 60 rad/s in about 20 ms and trips 0.33 s after lifting, near the free top speed of about 138 rad/s. It also catches a fall that the wheels chase without catching up, and wheels that slip. A lifted wheel on its own (one side) is W-14.
+
+**Battery** (`control/BatteryGuard.h`, levels in `util/Battery.h`). V is the mean of the drivers' supply readings (MiniFOC: INA226 every 100 ms), filtered with τ = 2 s like the drivers' own flags, so the sag while accelerating doesn't count. n = cells from the drivers' battery setting (§4.2); nothing happens with a DC supply, the type not set, or below 1.5 V per cell (not connected).
+
+| Level | Below, per cell (LiPo, LiHV / Li-ion) | 3S Li-ion | Where from | Does |
+|---|---|---|---|---|
+| Low | 3.65 / 3.40 V | 10.2 V | 10 % on the page's charge table (`Battery::percent`) | Message on every page: "Battery low: charge it soon" |
+| Empty | 3.30 / 3.00 V, or a driver's `BATTERY_LOW` | 9.0 V | The drivers' safe cutoff | Drive commands ignored (it slows to a stop at the acceleration limit), holds still 5 s, then 0 A (Tripped, gate `kBattery`); won't start balancing |
+| Critical | 3.00 / 2.50 V, or a driver's `BATTERY_CRITICAL` | 7.5 V | The drivers' absolute minimum | 0 A at once, test currents too |
+
+Each level clears 0.05 V per cell above its threshold (the drivers' hysteresis); Empty and Critical clear only above the Low threshold plus that, so a pack that recovers at rest doesn't start again until it is charged. Test currents (wheels off the floor) still work when Empty. Sag: balancing draws well under 1 A from the pack; with about 0.2 Ω of cells and wiring that is under 0.07 V per cell, inside the filter and the margins above.
 
 ---
 
@@ -463,8 +475,8 @@ Runaway (in mode W), lifted-wheel and battery cut-outs are **not** included unti
 | `control` | 1 | configMAX_PRIORITIES − 2 | On INT1 notification, 960 Hz | FIFO drain → estimator → drain CAN RX → controller → safety gate → send `0x010` → push telemetry sample → publish snapshot |
 | `supervisor` | 0 | 5 | 50 Hz | Driver link states, start requests, velocity-interval re-send, bus-off recovery, LED |
 | `console` | 0 | 3 | On serial input | Text commands; queues requests to `control` |
-| `telemetry` | 0 | 2 | Drains ring buffer | Binary stream over USB; decimated text streams for IMU-Visualiser |
-| `web` | 0 | 3 (HTTP server 4) | 10 Hz | **Permanent page in Svelte** (user, 2026-12-17): `web/`, served at `/`. The temporary EBS-SBR-based page it is ported from (`firmware/data/index.html`) is at `/old` until the new one does everything. Both embedded in flash, on the robot's own access point, for tuning and driving (joystick as 5-byte binary WebSocket frames; stick, split and tank layouts; gamepads of the phone or handheld through the browser; laid out for a Pixel 6 and a Retroid Pocket G2) (`app/WebInterface.cpp`, ESP-IDF HTTP server, no extra library). No EBS-SBR gains or parameters. Also runs Wi-Fi (`app/Wireless.cpp`, below) |
+| `telemetry` | 0 | 2 | Drains ring buffer | Binary stream over USB; the `stream e` text stream for Stage 3's test |
+| `web` | 0 | 3 (HTTP server 4) | 10 Hz | **Page in Svelte** (user, 2026-12-17): `web/`, served at `/`. The temporary EBS-SBR-based page it was ported from was removed (user, 2026-12-22). Embedded in flash, on the robot's own access point, for tuning and driving (joystick as 5-byte binary WebSocket frames; stick, split and tank layouts; gamepads of the phone or handheld through the browser; laid out for a Pixel 6 and a Retroid Pocket G2) (`app/WebInterface.cpp`, ESP-IDF HTTP server, no extra library). No EBS-SBR gains or parameters. Also runs Wi-Fi (`app/Wireless.cpp`, below) |
 
 **Robot card** (user, 2026-12-18; `web/src/tabs/drive/RobotCard.svelte`): on Drive, the robot in its present pose (tilt, side lean, heading, wheels), with what it's doing in words and arrows for where it's going. 2D (side, back and top) by default, or 3D. Drawn by `web/src/lib/robotview.ts` (plain WebGL2, no library) with the rings, wheels and axle of §7.1; the body is a placeholder until the CAD is finished (`placeholderBody`). The mockup uses the same file.
 
@@ -523,7 +535,6 @@ With one device nothing changes: it is the owner and nothing about people shows.
 - **Forgotten password**: `owner reset` on the USB console (batteries out, as for any console use): no password, nothing remembered; the next device to connect is the owner and sets a new one. No BOOT-button way: the button is too small to reach on the protoboard (user, 2026-12-22).
 - **Kept** in NVS as one blob (`owner`, format 1, 508 bytes: format, hasPw, n, spare, salt[16], H[32], then 8 × (SHA-256(key)[32], name[25])). Written only in `Disabled` (rule 2); a change while it balances is kept in RAM and written once it stops.
 - **Enforced** in `handleMessage`: `hello` and `people` from anyone; `pause`, `motorRetry` need the driver, tuner or owner; `set`, `load`, `capture`, `captureCancel`, `profileValues` and profile `use` the tuner or owner; every other command the owner. Drive frames only from the driver. A refused command gets a notice to that page only ("Only the owner can change that"). Uploads (`/firmware`, `/driver-firmware`) need the header `X-SBR-Id` of the owner present, else 403.
-- **Old page** (`/old`): it sends no `hello`, so it only watches.
 - **Messages**: the page sends `{"cmd":"hello","id","name","kind":"pc"|"phone"|"handheld","key"}` first on every connection, and `{"cmd":"people","op":…}` with `ask`/`cancel` (`what`: `drive`|`tune`), `answer` (`yes`), `give` (`n`, `what`, `on`), `stop` (`what`), `signIn` (`proof`, `remember`), `setPw` (`hash` = H in hex, `remember`), `forget` (`n`: index in the remembered list), `name` (`name`). Each page gets its own view on every change: `{"type":"people","me","owner","gone"` (ms the owner has been away, or −1)`,"driver","tuner","ask","askWhat","pw","salt","nonce","lock"` (ms left)`,"list":[{"n","name","kind"}]}`, plus `"remembered":[{"name","me"}]` for the owner only. Numbers are the devices' `n`; 0 means nobody.
 
 ### 8.2 Rules (the web page depends on them)
@@ -537,7 +548,7 @@ With one device nothing changes: it is the owner and nothing about people shows.
    - Out of the task: an SPSC ring buffer (telemetry) and a seqlock snapshot (latest state for console/web).
    - Into the task: a FreeRTOS queue polled non-blocking at the start of each cycle (settings changes, mode, references, test currents).
 4. **Arduino `loop()`.** It runs on core 1. Leave it empty: `vTaskDelete(NULL)` in `setup()` after creating the tasks.
-5. **Cycle budget** at 960 Hz is 1.04 ms. Target is under 300 µs from INT1 to the CAN frame being queued. Measure it in firmware in Stage 5: the INT1 ISR stores an `esp_timer` timestamp, the control task records the time when the `0x010` frame is queued, and the cycle time goes into the telemetry sample (§8.4). No timing pin.
+5. **Cycle budget** at 960 Hz is 1.04 ms. Target is under 300 µs from INT1 to the CAN frame being queued. Measure it in firmware in Stage 5: the INT1 ISR stores an `esp_timer` timestamp, the control task records the time when the `0x010` frame is queued, and the cycle time goes into the telemetry sample (§8.4). No timing pin. Since 0.12.0 it also times each part of the cycle (INT1 to wake-up, SPI reads, estimator, CAN in, the rest, controller and send): mean and maximum since `timing`, in `drv` and the page's telemetry (`tm.parts`); `tools/web-tests/stage5-latency.json` reads them. Since 0.12.1 the code each cycle runs is in internal RAM (`SBR_HOT`, `util/Hot.h`: the control task, the gravity filter, the IMU reads, the CAN calls, the gate check and the drivers' frame parser; about 16 KB), and the firmware is built with `-O2`, not the framework's `-Os` (D-10). Library code it calls (ESP-IDF's SPI driver, FreeRTOS, the maths library, ACAN-ESP32FD) stays in flash.
 
 ### 8.3 Console (text, 115200 baud nominal; it's USB CDC)
 
@@ -547,15 +558,15 @@ With one device nothing changes: it is the owner and nothing about people shows.
 | `imuid` | 1 | WHO_AM_I read |
 | `canping` | 1 | Send a test frame on `0x7F0` |
 | `canloop` | 1 | Self-test in loopback mode |
-| `stream q` | 2 | SFLP quaternion for IMU-Visualiser quaternion mode, 50 Hz. Enable the SFLP game vector only while this runs; it's a Stage 2 axis check only |
-| `stream e` | 3 | `roll;pitch;yaw` in degrees from our filter (λ, θ, ψ) for IMU-Visualiser Euler mode |
+| `stream e` | 3 | `roll;pitch;yaw` in degrees from our filter (λ, θ, ψ), 50 Hz, for `tools/stage3_test.py` (and IMU-Visualiser's Euler mode). `stream q` (the SFLP quaternion, Stage 2's axis check) was removed in 0.12.0 |
 | `stream off` | 2 | Stop streaming |
+| `diag on/off` | 3 | Stage 3's diagnostics: θ without lever-arm compensation (a second gravity filter) and θ_sflp from the SFLP gravity vector, in `imu` and `peak`. Off from start-up (0.12.0); `peak start` and `tools/stage3_test.py` turn it on |
 | `bin on/off` | 5 | Binary telemetry |
 | `balance` | 7 | `Waiting`, then `Active` once held upright; also after a trip |
 | `web [json]` | 7 | WiFi name, password and address of the tuning page (and its messages) |
 | `wifi [ap]` | 7 | Wi-Fi state (§8.1, Wi-Fi). `ap`: forget the joined network, its own network back to the defaults. Not while balancing |
 | `owner [reset]` | 8 | Who owns the page (§8.1, Several people). `reset`: no owner password, no remembered devices; the next device to connect is the owner and sets one |
-| `timing` | 5 | Restart the cycle time and latency maxima shown by `drv` |
+| `timing` | 5 | Restart the cycle time and latency maxima and the cycle parts shown by `drv` |
 | `drv` | 4 | Driver link states, flags, supply |
 | `start` | 4 | Start FOC on both drivers |
 | `cur <L> <R>` | 4 | Test currents, clamped to 0.5 A, auto-zero after 2 s without a repeat |
@@ -657,6 +668,8 @@ USB alone gives the 5V pin only about 4.6–4.7 V (VBUS through a Schottky), onl
   - Trigger an NVS write while running and confirm it's refused.
   - With motors spinning at a test current, log the gyro and report the spectrum: look for frame resonances.
 - **Acceptance:** 0 missed cycles; worst `0x010` gap < 2 periods; INT1→CAN latency measured (target < 300 µs); gyro spectrum reported.
+- **Test files (2026-12-22):** `tools/web-tests/stage5-timing.json` (cycle time, latency, NVS refusal), `stage5-wifi.json` (the three Wi-Fi conditions; the controller's own gap counter `gapMax`/`longGaps`, CAN Bench alongside if connected; its own network can't be switched off, so "Wi-Fi off" is the page closing its connection for 3 min), `stage5-spectrum.json` (no stand, user 2026-12-22: on the floor instead, balancing still, driving at three speeds up to 0.8 m/s and spinning on the spot while every cycle is recorded; wheel speeds up to about 28 rad/s, the range it runs in; `stage5-spectrum-stand.json` does the spec's version, test currents of 0.05 A sweeping the free wheels up to full speed, once there is a stand; pitch and yaw rate, as roll rate isn't in the recording). `stage5-wifi-driving.json` (the Wi-Fi test's driving part alone) and `stage5-latency.json` (each part of the cycle, balancing and paused; 0.12.0) followed the first round. `tools/stage5_report.py` turns the results files into the numbers; [guide/stage5-checks.md](guide/stage5-checks.md) says what to do.
+- **First round (2026-12-22, 0.11.0):** results in [ROADMAP.md](ROADMAP.md) (C-1 to C-4) and `test-results/stage5/`.
 
 ### Stage 6: Measure and design
 - **Tasks:**
@@ -697,9 +710,9 @@ These exist in EBS-SBR. Don't implement them without a yes:
 - Boot-time gyro calibration
 - Learned set-point trim
 - Balance priority at the current limit
-- Lifted-wheel and runaway detection (lifted wheel and bumps chosen 2026-12-22: ground detection and collision recovery, roadmap W-14, W-20; runaway still to decide)
+- Lifted-wheel and runaway detection (lifted wheel and bumps chosen 2026-12-22: ground detection and collision recovery, roadmap W-14, W-20; runaway chosen and built 2026-12-22, §7.7)
 - Automatic self-righting (rolling up from about 90° on the rings without being asked). The mode change in Stage 9 is the mechanism; automatic triggering is a separate decision (chosen 2026-12-22, from any pose: roadmap W-17)
-- Battery cutoff
+- Battery cutoff (chosen and built 2026-12-22: §7.7)
 - Settings registry with help text and import/export
 - Boot timing log and device log
 - Buzzer and button
@@ -720,6 +733,7 @@ The user will mark these; `docs/ROADMAP.md` (E items) has the latest answers. Ot
 | Command source beyond serial | Joystick on the temporary web page (user, 2026-12-12) | Done |
 | Second CAN controller | Unused; pins 47/49 kept free for an accessory bus | Before any CAN accessory |
 | Battery monitor (INA226 on GPIO50/51) | Not on the protoboard; don't implement | When the user adds it |
+| Input-to-CAN latency over its 300 µs target (303 µs mean, Stage 5): make it faster, keep telemetry lean (user, 2026-12-22) | Stage 3's diagnostics only with `diag on`; unused streams and telemetry fields removed (0.12.0); the cycle's code in internal RAM, `-O2`, one SPI transfer fewer (0.12.1): 152 µs balancing | Done |
 | Auto-tuning: a separate part of the Tune page, eventually (user, 2026-12-17) | Not designed yet; agree the method first | When the user asks |
 | Robot values set from the page (wheel radius, track width, mass…) instead of the firmware: would need the firmware to take them (user, 2026-12-17) | Fixed in the firmware; not on the page | When the user asks |
 

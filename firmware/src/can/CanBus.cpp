@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "PinConfig.h"
+#include "util/Hot.h"
 #include "util/RunOnCore.h"
 
 namespace {
@@ -144,9 +145,9 @@ bool CanBus::begin()
     return ok;
 }
 
-bool CanBus::usable() { return gUp && !gPaused && !can0.isBusOff(); }
+SBR_HOT bool CanBus::usable() { return gUp && !gPaused && !can0.isBusOff(); }
 
-bool CanBus::receive(CanFrame &f)
+SBR_HOT bool CanBus::receive(CanFrame &f)
 {
     if (!gUp || gPaused) return false;
     CANMessage m;
@@ -166,7 +167,7 @@ bool CanBus::receive(CanFrame &f)
     return false;
 }
 
-bool CanBus::send(const CanFrame &f)
+SBR_HOT bool CanBus::send(const CanFrame &f)
 {
     if (!gUp || gPaused) return false;
     CANMessage m;
@@ -182,7 +183,7 @@ bool CanBus::send(const CanFrame &f)
     return ok;
 }
 
-bool CanBus::nextCommand(CanFrame &f)
+SBR_HOT bool CanBus::nextCommand(CanFrame &f)
 {
     return gCommands != nullptr && xQueueReceive(gCommands, &f, 0) == pdTRUE;
 }
@@ -192,7 +193,7 @@ bool CanBus::queueCommand(const CanFrame &f)
     return gCommands != nullptr && xQueueSend(gCommands, &f, pdMS_TO_TICKS(20)) == pdTRUE;
 }
 
-bool CanBus::tryQueueCommand(const CanFrame &f)
+SBR_HOT bool CanBus::tryQueueCommand(const CanFrame &f)
 {
     return gCommands != nullptr && xQueueSend(gCommands, &f, 0) == pdTRUE;
 }
@@ -205,7 +206,7 @@ void CanBus::tap(uint8_t node)
 
 bool CanBus::tapped(CanFrame &f) { return gTap != nullptr && xQueueReceive(gTap, &f, 0) == pdTRUE; }
 
-bool CanBus::isBusOff() { return gUp && !gPaused && can0.isBusOff(); }
+SBR_HOT bool CanBus::isBusOff() { return gUp && !gPaused && can0.isBusOff(); }
 
 void CanBus::recover()
 {

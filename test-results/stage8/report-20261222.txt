@@ -1,0 +1,16 @@
+== sbr-stage-8-driving-20261222-2040.json: Stage 8 driving, firmware 0.12.0 (lean build), 2026-12-22 20:40
+C-9 (worked out by hand from the recordings; stage5_report.py doesn't read Stage 8 files)
+  push forward: peak +9.5 cm 0.5 s after the push, back to +0.5 cm of where it started, within 1 cm
+    of that 2.8 s after the push; tilt peak -5.9 deg. Pass (target: back within 3 cm).
+  push back: not measured. The recording is a copy of the push forward one: fetching the first
+    recording held the robot's web server for 7 s, the page's connection dropped, the second
+    "start recording" was lost and the runner fetched the first again. Fixed in 0.12.0
+    (recordings sent from a task of their own; the runner checks a new recording started).
+  speed steps (0.5 m/s, accel 0.65 m/s^2): forward peak 0.609 m/s (+22 % over the reference),
+    back 0.579 m/s (+16 %). Fail (target under 10 %). Ended 5.9 cm from where it started
+    (reference 0.1 cm).
+  spins (turnMax 180 deg/s): yaw rate peaks +188 / -188 deg/s (+4 %).
+  heading drift, 5 min standing: -6.3 deg, a straight-line fit -1.2 deg/min. Pass (target under
+    2 deg/min). Two IMU dropouts in that time (0.1 s each); the heading read 0 for one message
+    during each, then went on where it was.
+  latency while recording (every cycle): 332 to 352 us mean, max 684 us.

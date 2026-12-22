@@ -2,3 +2,8 @@
 .vscode/
 .claude/settings.local.json
 __pycache__/
+
+# Test results files from the page: they hold the robot's network password, nearby
+# network names and device names, so they stay on the NAS (the report text is kept).
+/sbr-*.json
+test-results/**/*.json.gz

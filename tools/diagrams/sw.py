@@ -28,12 +28,12 @@ s.save("cores.svg")
 
 # ---- One control cycle
 s = Svg(980, 400, "One control cycle", "960 cycles a second: 1042 µs each. Times measured on the robot (console: drv).")
-x0, x1 = 60, 920; k = (x1 - x0) / 1042; work = 280; wx = x0 + work * k
+x0, x1 = 60, 920; k = (x1 - x0) / 1042; work = 152; wx = x0 + work * k
 s.add(f'<rect x="{x0}" y="104" width="{work*k:.1f}" height="44" fill="{COL["blue"][1]}" stroke="{COL["blue"][0]}" stroke-width="1.4"/>')
 s.text(x0 + work * k / 2, 131, "work", 13, COL["blue"][0], 650, "middle")
 s.add(f'<rect x="{wx:.1f}" y="104" width="{(1042-work)*k:.1f}" height="44" fill="#f6f8fa" stroke="{LINE}" stroke-width="1.4"/>')
-s.text(wx + (1042 - work) * k / 2, 131, "free time, about 760 µs", 14, MUTED, 500, "middle")
-for t, lab in [(0, "0"), (work, "≈ 280 µs"), (1042, "1042 µs")]:
+s.text(wx + (1042 - work) * k / 2, 131, "free time, about 890 µs", 14, MUTED, 500, "middle")
+for t, lab in [(0, "0"), (work, "≈ 150 µs"), (1042, "1042 µs")]:
     x = x0 + t * k
     s.add(f'<path d="M{x:.1f} 96V156" stroke="{INK}" stroke-width="1.3"/>')
     s.text(x, 90, lab, 13, INK, 600, "middle" if t else "start")
@@ -45,8 +45,8 @@ for i, (t, c) in enumerate(seg):
     s.add(f'<rect x="{x0 + i*w:.1f}" y="200" width="{w:.1f}" height="50" fill="{fl}" stroke="{st}" stroke-width="1.4"/>')
     s.text(x0 + i * w + w / 2, 230, f"{i+1}  {t}", 13.5, st, 650, "middle")
 s.text(x0, 272, "IMU interrupt", 12.5, MUTED); s.text(x1, 272, "both currents queued on CAN", 12.5, MUTED, 400, "end")
-s.text(60, 322, "Target: under 300 µs from the IMU interrupt to the currents being sent. Typical: about 280 µs.", 13.5, INK, 600)
-s.text(60, 346, "The worst cases logged so far are longer (a few ms): checking them is part of Stage 5.", 13.5, MUTED)
+s.text(60, 322, "Target: under 300 µs from the IMU interrupt to the currents being sent. Measured: 152 µs on average.", 13.5, INK, 600)
+s.text(60, 346, "Worst cycle seen balancing: 243 µs (60 s, firmware 0.12.1, its code in internal RAM).", 13.5, MUTED)
 s.text(60, 370, "The zoomed row shows the order of the steps, not how long each one takes.", 13.5, MUTED, italic=True)
 s.save("control-cycle.svg")
 
@@ -86,22 +86,23 @@ s.text(40, 446, "Motors off: the drivers aren't running. The page offers Start m
 s.save("states.svg")
 
 # ---- Safety gate
-s = Svg(980, 520, "The safety gate", "Every motor current goes through it. Any one of these forces 0 A on both wheels.")
+s = Svg(980, 560, "The safety gate", "Every motor current goes through it. Any one of these forces 0 A on both wheels.")
 rows = ["Not balancing (paused, stop, BOOT)", "Either driver not running", "No IMU data for 3 cycles", "Axle near vertical: tilt can't be read",
         "Tilt more than 25° from its set point", "On its rings (until ring mode, Stage 9)", "Leaning sideways more than 30°", "CAN bus off",
-        "A current that isn't a number", "A driver measuring itself (anti-cogging, motor ID)"]
+        "A current that isn't a number", "A driver measuring itself (anti-cogging, motor ID)",
+        "Runaway: wheels 60 rad/s off their speed for 0.3 s", "Battery empty (after 5 s holding still) or critical"]
 for i, t in enumerate(rows):
-    y = 92 + i * 38
-    s.box(30, y, 380, 30, "", [], "red", rx=8)
-    s.text(46, y + 20, t, 13.5, INK, 500)
-    s.arrow([(410, y + 15), (520, 280)], "red", width=1.2, head=(i == len(rows) - 1))
-s.box(524, 236, 160, 88, "Gate", ["any of these:", "0 A to both wheels"], "red")
-s.arrow([(684, 280), (742, 280)], "red")
-s.box(744, 236, 210, 88, "Drivers", ["both wheels"], "orange")
-s.box(744, 110, 210, 92, "Otherwise", ["each wheel limited to", "the current limit: 0.8 A", "to start, never over 2 A"], "green")
-s.arrow([(849, 202), (849, 234)], "green")
-s.text(524, 372, "Also: a driver goes to 0 A by itself after 100 ms", 13.5, MUTED)
-s.text(524, 394, "without a current frame; the robot stops driving", 13.5, MUTED)
-s.text(524, 416, "0.35 s after the last drive frame from the page.", 13.5, MUTED)
+    y = 92 + i * 36
+    s.box(30, y, 380, 28, "", [], "red", rx=8)
+    s.text(46, y + 19, t, 13.5, INK, 500)
+    s.arrow([(410, y + 14), (520, 304)], "red", width=1.2, head=(i == len(rows) - 1))
+s.box(524, 260, 160, 88, "Gate", ["any of these:", "0 A to both wheels"], "red")
+s.arrow([(684, 304), (742, 304)], "red")
+s.box(744, 260, 210, 88, "Drivers", ["both wheels"], "orange")
+s.box(744, 134, 210, 92, "Otherwise", ["each wheel limited to", "the current limit: 0.8 A", "to start, never over 2 A"], "green")
+s.arrow([(849, 226), (849, 258)], "green")
+s.text(524, 396, "Also: a driver goes to 0 A by itself after 100 ms", 13.5, MUTED)
+s.text(524, 418, "without a current frame; the robot stops driving", 13.5, MUTED)
+s.text(524, 440, "0.35 s after the last drive frame from the page.", 13.5, MUTED)
 s.save("safety-gate.svg")
 print("ok")

@@ -29,7 +29,7 @@ bool begin();
 bool readWhoAmI(uint8_t &id);
 
 // Software reset and the §5.1 configuration: +-8 g, +-2000 dps, 960 Hz
-// high-performance, SFLP at 480 Hz with only the gravity vector batched,
+// high-performance, SFLP at 480 Hz (nothing batched unless setGravityBatch),
 // FIFO in continuous mode with accel, gyro and timestamps, watermark 2,
 // INT1 = FIFO threshold (push-pull, active high). Logs each failed step.
 bool configure();
@@ -45,9 +45,9 @@ bool acquireBus();
 bool readFifoStatus(lsm6dsv16x_fifo_status_t &status);
 // Burst-reads `words` FIFO words (7 bytes each) into buf; words <= kMaxWordsPerRead.
 bool readFifoWords(uint8_t *buf, uint16_t words);
-// SFLP game rotation vector into the FIFO (for `stream q`) on or off.
-// The gravity vector stays batched.
-bool setGameVectorBatch(bool on);
+// SFLP gravity vector into the FIFO on or off: only for Stage 3's
+// diagnostics (`diag on`), off from start-up.
+bool setGravityBatch(bool on);
 
 // ST driver context (read/write callbacks bound to our SPI device).
 const stmdev_ctx_t &ctx();

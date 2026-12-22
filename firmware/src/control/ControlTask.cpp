@@ -17,8 +17,8 @@
 #include "est/GravityFilter.h"
 #include "imu/FifoDecoder.h"
 #include "imu/Lsm6dsv16x.h"
-#include "util/Half.h"
 #include "util/Snapshot.h"
+#include "util/Hot.h"
 #include "util/SpscRing.h"
 #include "util/Wrap.h"
 
@@ -32,7 +32,7 @@ constexpr float kDegToRad           = 0.017453292519943f;
 // the ODR (so INTERNAL_FREQ_FINE scales both). Checked with `imu`.
 constexpr float kTsTicksPerSecond   = 46080.0f;
 
-enum class ReqKind : uint8_t { GameVector, WhoAmI, Zero, PeakStart, StartDrivers, TestCurrent, ResetTiming, Balance, SetParam, BlendParam, Drive, GyroZero, RefreshDrivers };
+enum class ReqKind : uint8_t { Diag, WhoAmI, Zero, PeakStart, StartDrivers, TestCurrent, ResetTiming, Balance, SetParam, BlendParam, Drive, GyroZero, RefreshDrivers };
 struct Request {
     ReqKind kind;
     uint32_t arg;
@@ -91,6 +91,7 @@ struct State {
     ControlTask::Snapshot snap{};
     FifoDecoder decoder;
     uint32_t pairsThisDrain = 0;
+    uint32_t spiUs          = 0;  // time in FIFO reads this cycle
     bool overrunLatched     = false;
     uint32_t lastSentUs     = 0;
 
@@ -102,6 +103,8 @@ struct State {
     uint32_t noImuCycles = 0;
     Balance balance;
     ParamBlend blend;
+    BatteryGuard battery;
+    SafetyGate::RunawayCheck runaway;
     uint32_t heardMs[16] = {};
     GyroZero gyroZero;
     float stillS = 0.0f;  // s at rest, for the turn-rate bias
@@ -115,11 +118,14 @@ struct State {
     float thetaC     = 0.0f;
     float hyst       = 0.0f;
     float mount      = 0.0f;   // mounting offset about y, rad
+    float mountC = 1.0f, mountS = 0.0f;  // its cosine and sine (toBody, every sample)
     float nominalDt  = 0.0f;
     float tickS      = 0.0f;
     bool haveTs      = false;
     uint32_t lastTs  = 0;
-    float thetaSflp  = 0.0f;
+    float thetaSflp  = NAN;    // NaN unless diag
+    bool diag        = false;  // Stage 3's diagnostics: filterNoComp and SFLP gravity
+    bool sflpZeroDue = false;  // peak window: take sflp0 at the first gravity sample
 
     // Peak-error window.
     float thetaGyro = 0.0f, thetaGyro0 = 0.0f, noComp0 = 0.0f, sflp0 = 0.0f;
@@ -130,7 +136,7 @@ struct State {
 
     void init(float mountPitch)
     {
-        mount = mountPitch;
+        setMount(mountPitch);
         const float odr = Lsm6dsv16x::kOdrHz * (1.0f + 0.0013f * Lsm6dsv16x::freqFine());
         nominalDt = 1.0f / odr;
         tickS     = 1.0f / (kTsTicksPerSecond * (1.0f + 0.0013f * Lsm6dsv16x::freqFine()));
@@ -147,12 +153,19 @@ struct State {
         filterNoComp.setBias(b);
     }
 
-    // Sensor axes -> body axes (R_sb), then the mounting offset.
-    Vec3 toBody(const float s[3]) const
+    void setMount(float m)
+    {
+        mount  = m;
+        mountC = cosf(m);
+        mountS = sinf(m);
+    }
+
+    // Sensor axes -> body axes (R_sb), then the mounting offset (rotateY).
+    SBR_HOT Vec3 toBody(const float s[3]) const
     {
         float b[3];
         applyAxisMap(kRsb, s, b);
-        return rotateY(Vec3(b[0], b[1], b[2]), mount);
+        return {mountC * b[0] + mountS * b[2], b[1], -mountS * b[0] + mountC * b[2]};
     }
 
     float sampleDt(uint32_t ts)
@@ -179,27 +192,49 @@ struct State {
         const float swing  = fabsf(wrapPi(thetaGyro - thetaGyro0));
         const float comp   = fabsf(wrapPi(filter.theta() - thetaGyro));
         const float noComp = fabsf(wrapPi(filterNoComp.theta() - thetaGyro) - noComp0);
-        const float sflp   = fabsf(wrapPi(thetaSflp - thetaGyro) - sflp0);
+        if (sflpZeroDue && !isnan(thetaSflp)) {
+            sflp0       = wrapPi(thetaSflp - thetaGyro);
+            sflpZeroDue = false;
+        }
+        const float sflp = sflpZeroDue ? 0.0f : fabsf(wrapPi(thetaSflp - thetaGyro) - sflp0);
         if (swing > p.swing) p.swing = swing;
         if (comp > p.comp) p.comp = comp;
         if (noComp > p.noComp) p.noComp = noComp;
         if (sflp > p.sflp) p.sflp = sflp;
     }
 
+    // Stage 3's diagnostics on or off. On: the second filter starts as a copy
+    // of the main one (with compensation off), the SFLP gravity vector goes
+    // into the FIFO and counts once it arrives.
+    void setDiag(bool on)
+    {
+        if (on == diag) return;
+        if (on) {
+            filterNoComp = filter;
+            filterNoComp.setConfig(filterConfig(false));
+        }
+        if (!Lsm6dsv16x::setGravityBatch(on)) ++snap.imu.spiErrors;
+        thetaSflp = NAN;
+        diag      = on;
+        snap.diag = on;
+        if (!on) snap.peak.active = false;  // its no-comp and SFLP errors stop with it
+    }
+
     void startPeak()
     {
+        setDiag(true);
         snap.peak        = {};
         snap.peak.active = true;
         thetaGyro = thetaGyro0 = filter.theta();
-        noComp0 = wrapPi(filterNoComp.theta() - thetaGyro);
-        sflp0   = wrapPi(thetaSflp - thetaGyro);
+        noComp0     = wrapPi(filterNoComp.theta() - thetaGyro);
+        sflpZeroDue = true;
     }
 
     // `zero`: theta = 0 now.
     void zero()
     {
         const float d = filter.theta();
-        mount = wrapPi(mount + d);
+        setMount(wrapPi(mount + d));
         filter.rotateAboutY(d);
         filterNoComp.rotateAboutY(d);
         snap.est.mountPitch = mount;
@@ -219,7 +254,7 @@ struct State {
         e.bias[1]     = filter.bias().y;
         e.bias[2]     = filter.bias().z;
         e.accelTrust  = filter.accelTrust();
-        e.thetaNoComp = filterNoComp.theta();
+        e.thetaNoComp = diag ? filterNoComp.theta() : NAN;
         e.thetaSflp   = thetaSflp;
         e.dt          = dt;
     }
@@ -251,7 +286,7 @@ struct State {
         in.v     = vGround;
         in.vDot  = vDot;
         filter.update(in);
-        filterNoComp.update(in);
+        if (diag) filterNoComp.update(in);
         mode = nextContactMode(mode, filter.theta(), thetaC, hyst);
 
         updatePeak(dt);
@@ -266,18 +301,7 @@ struct State {
         thetaSflp = atan2f(-g.x, g.z);  // same convention as the accelerometer
         ++snap.gravityCount;
     }
-    void onGame(const uint16_t h[3])
-    {
-        // Unit quaternion with w >= 0 sent as x, y, z only.
-        float q[4];
-        q[1]           = halfToFloat(h[0]);
-        q[2]           = halfToFloat(h[1]);
-        q[3]           = halfToFloat(h[2]);
-        const float ww = 1.0f - q[1] * q[1] - q[2] * q[2] - q[3] * q[3];
-        q[0]           = ww > 0.0f ? sqrtf(ww) : 0.0f;
-        applyAxisMapQuat(kRsb, q, snap.quat);
-        ++snap.quatCount;
-    }
+    void onGame(const uint16_t[3]) {}  // the game vector is never batched
     void onBadTag(uint8_t) { ++snap.imu.badTags; }
     void onUnpaired() { ++snap.imu.unpaired; }
 };
@@ -364,6 +388,30 @@ void updateGyroZero(State &s)
 // ours would spoil that.
 bool measuring(const ControlTask::Snapshot &sn) { return sn.link[0].cfg.measuring() || sn.link[1].cfg.measuring(); }
 
+// The battery as the drivers measure it and are set up for (spec §7.7).
+void updateBattery(State &s, float dt)
+{
+    ControlTask::Snapshot &sn = s.snap;
+    float sum = 0.0f;
+    int heard = 0;
+    bool low = false, critical = false;
+    for (const DriverLink &l : sn.link) {
+        if (l.state == LinkState::Offline || l.supplyMv < 1000) continue;
+        sum += l.supplyMv * 1e-3f;
+        ++heard;
+        low |= (l.flags & Minifoc::kFlagBatteryLow) != 0;
+        critical |= (l.flags & Minifoc::kFlagBatteryCritical) != 0;
+    }
+    // The setting from the first driver that says (both should match).
+    const DriverConfig &c = sn.link[isnan(sn.link[0].cfg.param[DriverConfig::Battery]) ? 1 : 0].cfg;
+    const float type = c.param[DriverConfig::Battery], cells = c.param[DriverConfig::Cells];
+    s.battery.update(isnan(type) ? -1 : static_cast<int>(type), isnan(cells) ? 0 : static_cast<int>(cells),
+                     heard ? sum / heard : 0.0f, low, critical, dt);
+    sn.batt         = s.battery.level();
+    sn.battVolts    = s.battery.volts();
+    sn.battStopLeft = s.battery.stopLeft();
+}
+
 // The only place a current frame is built (spec §7.7). One per cycle, 0 A
 // included, so the drivers never time out.
 void sendCurrents(State &s)
@@ -393,10 +441,15 @@ void sendCurrents(State &s)
                                                                                 : s.balance.trim(p)));
     in.lean             = sn.est.lambda;
     in.busOk            = CanBus::usable();
+    updateBattery(s, dt);
+    in.battery          = s.battery.cut(sn.state == RunState::Active, sn.state == RunState::Test, dt);
+    in.runaway          = s.runaway.update(sn.state == RunState::Active && !sn.est.ringMode, sn.phiDot - s.balance.speedRef(),
+                                           kRunawayRadS, kRunawayS, dt);
     const float tiltMax = fminf(kTiltCutoutDeg * kDegToRad, s.thetaC + s.hyst);
     const SafetyGate::Limits lim = {tiltMax, kSideCutoutDeg * kDegToRad};
 
-    if (nowMs() - s.driveMs > s.driveHoldMs) s.driveFwd = s.driveLeft = 0.0f;
+    // An empty battery: it comes to rest before it lets go.
+    if (nowMs() - s.driveMs > s.driveHoldMs || s.battery.holdStill()) s.driveFwd = s.driveLeft = 0.0f;
     if (sn.state == RunState::Active) s.balance.drive(s.driveFwd, s.driveLeft, p, kWheelRadiusM, dt);
 
     // Waiting -> Active. The other gate reasons must already be clear.
@@ -470,13 +523,20 @@ void pushSample(State &s)
 void drainFifo(State &s)
 {
     s.pairsThisDrain = 0;
+    s.spiUs          = 0;
     uint8_t buf[Lsm6dsv16x::kMaxWordsPerRead * kFifoWordBytes];
+    auto now = [] { return static_cast<uint32_t>(esp_timer_get_time()); };
 
-    // Read until the FIFO is empty, so INT1 drops below the watermark and the
-    // next sample gives a fresh rising edge.
+    // Read until INT1 drops (the FIFO is below the watermark), so the next
+    // sample gives a fresh rising edge. INT1 follows the watermark level, so
+    // reading the pin saves asking the IMU again (one SPI transfer, about
+    // 35 us); without INT1 (int1Ok false) it asks the IMU until it's empty.
     for (int pass = 0; pass < kMaxDrainPasses; ++pass) {
         lsm6dsv16x_fifo_status_t st;
-        if (!Lsm6dsv16x::readFifoStatus(st)) {
+        uint32_t t0     = now();
+        const bool stOk = Lsm6dsv16x::readFifoStatus(st);
+        s.spiUs += now() - t0;
+        if (!stOk) {
             ++s.snap.imu.spiErrors;
             return;
         }
@@ -490,13 +550,17 @@ void drainFifo(State &s)
         while (level > 0) {
             const uint16_t n =
                 level < Lsm6dsv16x::kMaxWordsPerRead ? level : Lsm6dsv16x::kMaxWordsPerRead;
-            if (!Lsm6dsv16x::readFifoWords(buf, n)) {
+            t0              = now();
+            const bool wOk  = Lsm6dsv16x::readFifoWords(buf, n);
+            s.spiUs        += now() - t0;
+            if (!wOk) {
                 ++s.snap.imu.spiErrors;
                 return;
             }
             for (uint16_t i = 0; i < n; ++i) s.decoder.feed(&buf[i * kFifoWordBytes], s);
             level = static_cast<uint16_t>(level - n);
         }
+        if (s.snap.int1Ok && gpio_get_level(PIN_IMU_INT1) == 0) break;
     }
     if (s.pairsThisDrain > 2) ++s.snap.imu.late;
 }
@@ -506,8 +570,8 @@ void handleRequests(State &s)
     Request r;
     while (xQueueReceive(gQueue, &r, 0) == pdTRUE) {
         switch (r.kind) {
-            case ReqKind::GameVector:
-                if (!Lsm6dsv16x::setGameVectorBatch(r.arg != 0)) ++s.snap.imu.spiErrors;
+            case ReqKind::Diag:
+                s.setDiag(r.arg != 0);
                 break;
             case ReqKind::WhoAmI:
                 s.whoRemaining = r.arg;
@@ -530,7 +594,8 @@ void handleRequests(State &s)
                 }
                 break;
             case ReqKind::Balance:
-                if (s.snap.state != RunState::Active && s.snap.state != RunState::Test && !measuring(s.snap)) {
+                if (s.snap.state != RunState::Active && s.snap.state != RunState::Test && !measuring(s.snap) &&
+                    !s.battery.holdStill()) {
                     s.snap.state = RunState::Waiting;
                 }
                 break;
@@ -563,6 +628,7 @@ void handleRequests(State &s)
                 break;
             case ReqKind::ResetTiming:
                 s.snap.cycleMaxUs = s.snap.latencyMaxUs = s.snap.gapMaxUs = 0;
+                s.snap.parts = {};
                 break;
         }
     }
@@ -583,7 +649,7 @@ void handleRequests(State &s)
     }
 }
 
-void controlTask(void *)
+SBR_HOT void controlTask(void *)
 {
     // Set before the ISR can fire: at this priority the task may run before
     // xTaskCreatePinnedToCore() has returned the handle.
@@ -620,16 +686,33 @@ void controlTask(void *)
         } else {
             ++s.snap.imu.intTimeouts;
         }
+        auto now = [] { return static_cast<uint32_t>(esp_timer_get_time()); };
         handleRequests(s);
         s.blend.step(s.snap.target, s.snap.params, nowMs());
+        const uint32_t t0 = now();
         drainFifo(s);
+        const uint32_t t1 = now();
         s.noImuCycles = s.pairsThisDrain > 0 ? 0 : s.noImuCycles + 1;
         drainCan(s);
+        const uint32_t t2 = now();
         updateWheels(s);
         correctHeadingDrift(s);
         updateGyroZero(s);
+        const uint32_t t3 = now();
         sendCurrents(s);
-        const uint32_t sentUs = static_cast<uint32_t>(esp_timer_get_time());
+        const uint32_t sentUs = now();
+        if (notified > 0) {
+            // Requests and the blend count with misc, before the IMU read.
+            const uint32_t part[ControlTask::kPartCount] = {wakeUs - intUs, s.spiUs, (t1 - t0) - s.spiUs, t2 - t1,
+                                               (t0 - wakeUs) + (t3 - t2), sentUs - t3};
+            ControlTask::CycleParts &cp = s.snap.parts;
+            ++cp.n;
+            for (int i = 0; i < ControlTask::kPartCount; ++i) {
+                cp.sum[i] += part[i];
+                const uint16_t v = part[i] > 65535 ? 65535 : static_cast<uint16_t>(part[i]);
+                if (v > cp.max[i]) cp.max[i] = v;
+            }
+        }
         if (s.lastSentUs != 0) {
             const uint32_t gap = sentUs - s.lastSentUs;
             if (gap > s.snap.gapMaxUs) s.snap.gapMaxUs = gap > 65535 ? 65535 : static_cast<uint16_t>(gap);
@@ -684,9 +767,9 @@ float ControlTask::robotWheelContactLimit(bool *profileOk)
     return wheelContactLimit(ring, kAxleToRingCentreM, kWheelRadiusM);
 }
 
-bool ControlTask::requestGameVector(bool on)
+bool ControlTask::requestDiag(bool on)
 {
-    return send({ReqKind::GameVector, on ? 1u : 0u, 0});
+    return send({ReqKind::Diag, on ? 1u : 0u, 0});
 }
 
 bool ControlTask::whoAmI(uint32_t n, WhoAmIResult &out)

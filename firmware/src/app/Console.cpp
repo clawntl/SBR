@@ -72,21 +72,28 @@ void cmdImuId(const char *arg)
     Serial.printf(", %lu SPI errors\n", static_cast<unsigned long>(r.spiErrors));
 }
 
-// `stream q` / `stream off` (spec §8.3).
+// `stream e` / `stream off` (spec §8.3).
 void cmdStream(const char *arg)
 {
-    Telemetry::Stream s;
-    if (strcmp(arg, "q") == 0) {
-        s = Telemetry::Stream::Quat;
-    } else if (strcmp(arg, "e") == 0) {
-        s = Telemetry::Stream::Euler;
+    if (strcmp(arg, "e") == 0) {
+        Telemetry::setStream(Telemetry::Stream::Euler);
     } else if (strcmp(arg, "off") == 0) {
-        s = Telemetry::Stream::Off;
+        Telemetry::setStream(Telemetry::Stream::Off);
     } else {
-        Serial.println("usage: stream q|e|off");
+        Serial.println("usage: stream e|off");
+    }
+}
+
+// `diag on|off`: Stage 3's diagnostics (ControlTask::requestDiag).
+void cmdDiag(const char *arg)
+{
+    const bool on = strcmp(arg, "on") == 0;
+    if (!on && strcmp(arg, "off") != 0) {
+        Serial.println("usage: diag on|off");
         return;
     }
-    if (!Telemetry::setStream(s)) Serial.println("stream: control task not running");
+    Serial.println(!ControlTask::requestDiag(on) ? "diag: control task not running"
+                   : on ? "diag: on (no-comp filter, SFLP gravity)" : "diag: off");
 }
 
 // `imu`: sample and cycle rates over 2 s, counters since boot, latest data.
@@ -123,14 +130,17 @@ void cmdImu()
                   sqrtf(b.accel[0] * b.accel[0] + b.accel[1] * b.accel[1] + b.accel[2] * b.accel[2]));
     Serial.printf("  gyro   %+.2f %+.2f %+.2f dps\n", b.gyro[0] * kRadToDeg, b.gyro[1] * kRadToDeg,
                   b.gyro[2] * kRadToDeg);
-    Serial.printf("  SFLP gravity %+.3f %+.3f %+.3f g (%lu samples)\n", b.gravity[0],
-                  b.gravity[1], b.gravity[2], static_cast<unsigned long>(b.gravityCount));
+    if (b.diag) {
+        Serial.printf("  SFLP gravity %+.3f %+.3f %+.3f g (%lu samples)\n", b.gravity[0],
+                      b.gravity[1], b.gravity[2], static_cast<unsigned long>(b.gravityCount));
+    }
     const uint32_t dPairs = c.pairs - a.imu.pairs;
     Serial.printf("  IMU timestamp %.2f ticks/sample (expect 48.00), dt %.1f us, dt glitches %lu\n",
                   dPairs ? static_cast<float>(b.imuTs - a.imuTs) / dPairs : 0.0f,
                   b.est.dt * 1e6f, static_cast<unsigned long>(c.dtGlitches));
 
     const ControlTask::Estimate &e = b.est;
+    // No comp and SFLP only with `diag on`; otherwise nan (stage3_test.py turns it on).
     Serial.printf("EST: theta %+.2f deg (no comp %+.2f, SFLP %+.2f), lean %+.2f deg, %s, %s\n",
                   e.theta * kRadToDeg, e.thetaNoComp * kRadToDeg, e.thetaSflp * kRadToDeg,
                   e.lambda * kRadToDeg, e.ringMode ? "ring mode" : "wheel mode",
@@ -276,7 +286,7 @@ void cmdCanLoop()
 
 const char *const kGateNames[] = {"not enabled", "left driver", "right driver", "IMU stale",
                                   "pose invalid", "tilt", "ring mode", "side lean", "CAN",
-                                  "bad command"};
+                                  "bad command", "runaway", "battery"};
 
 void printGate(uint16_t gate)
 {
@@ -319,13 +329,30 @@ void cmdDrv()
                       l.intervalOk ? "confirmed" : "not set", static_cast<unsigned long>(l.errorCount),
                       l.lastError, static_cast<unsigned long>(l.nackCount), l.lastNack);
     }
-    Serial.printf("state %s, gate ", runStateName(s.state));
+    Serial.printf("battery %s", battLevelName(s.batt));
+    if (s.battVolts > 0.0f) Serial.printf(", %.2f V filtered", s.battVolts);
+    if (s.battStopLeft > 0.0f) Serial.printf(", lets go in %.1f s", s.battStopLeft);
+    Serial.printf("\nstate %s, gate ", runStateName(s.state));
     printGate(s.gate);
+    if (s.state == RunState::Tripped) {
+        Serial.print(" (tripped by: ");
+        printGate(s.tripGate);
+        Serial.print(")");
+    }
     Serial.printf("\ncycle %u us (max %u), INT1 to CAN %u us (max %u), current frames not queued %lu, "
                   "samples dropped %lu\n",
                   s.cycleUs, s.cycleMaxUs, s.latencyUs, s.latencyMaxUs,
                   static_cast<unsigned long>(s.sendFail),
                   static_cast<unsigned long>(s.telemetryDropped));
+    if (s.parts.n > 0) {
+        Serial.printf("cycle parts since `timing` (%lu cycles), mean/max us:",
+                      static_cast<unsigned long>(s.parts.n));
+        for (int i = 0; i < ControlTask::kPartCount; ++i) {
+            Serial.printf(" %s %.0f/%u", ControlTask::cyclePartName(i),
+                          static_cast<double>(s.parts.sum[i]) / s.parts.n, s.parts.max[i]);
+        }
+        Serial.println();
+    }
 }
 
 // `start`: START_FOC on both drivers.
@@ -466,6 +493,8 @@ void handleLine(char *line)
         ControlTask::resetTiming();
     } else if (strcmp(line, "stream") == 0) {
         cmdStream(arg);
+    } else if (strcmp(line, "diag") == 0) {
+        cmdDiag(arg);
     } else if (strcmp(line, "imu") == 0 && *arg == '\0') {
         cmdImu();
     } else if (strcmp(line, "zero") == 0 && *arg == '\0') {
@@ -476,7 +505,7 @@ void handleLine(char *line)
         cmdPeak(arg);
     } else {
         Serial.printf("unknown command: %s%s%s\n", line, *arg ? " " : "", arg);
-        Serial.println("commands: ver, imuid [n], imu, stream q|e|off, zero, gyrozero, peak [start], "
+        Serial.println("commands: ver, imuid [n], imu, stream e|off, diag on|off, zero, gyrozero, peak [start], "
                        "canping, canloop, drv, start, cur <L> <R>, stop, balance, drive <m/s> <deg/s>, get, "
                        "set <key> <value>, save, web, wifi [ap], bin on|off, timing");
     }
@@ -525,11 +554,13 @@ void Console::printBanner()
     Serial.printf("  chip %s rev v%d.%d, %d cores, %lu MHz\n", ESP.getChipModel(),
                   chip.revision / 100, chip.revision % 100, chip.cores,
                   static_cast<unsigned long>(ESP.getCpuFreqMHz()));
-    Serial.printf("  flash %lu MB, PSRAM %lu MB (%lu KB free), heap %lu KB free\n",
+    // Heap: internal RAM only (PSRAM is counted on its own).
+    Serial.printf("  flash %lu MB, PSRAM %lu MB (%lu KB free), heap %lu KB free (least %lu KB)\n",
                   static_cast<unsigned long>(ESP.getFlashChipSize() >> 20),
                   static_cast<unsigned long>(ESP.getPsramSize() >> 20),
                   static_cast<unsigned long>(ESP.getFreePsram() >> 10),
-                  static_cast<unsigned long>(ESP.getFreeHeap() >> 10));
+                  static_cast<unsigned long>(ESP.getFreeHeap() >> 10),
+                  static_cast<unsigned long>(ESP.getMinFreeHeap() >> 10));
     Serial.printf("  reset reason: %s\n", resetReasonName(esp_reset_reason()));
 }
 

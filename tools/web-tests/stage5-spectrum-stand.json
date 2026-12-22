@@ -1,0 +1,19 @@
+{
+  "type": "sbr-test", "format": 1,
+  "name": "Stage 5 gyro spectrum on a stand",
+  "about": "For when there is a stand; stage5-spectrum.json does C-4 on the floor. About 1 minute on a stand (check C-4): spins the wheels with small test currents, slowly up to full speed and back, while recording every control cycle, to find frame resonances in the gyro. The robot must be paused with its motors on.",
+  "steps": [
+    {"say": "Put the robot on a stand: something firm under the rings, one each side, so it stays upright (within about 20 degrees) with both tyres off the floor and free to spin. Keep hands and cables clear of the wheels. Pause it with the motors on (Drive tab), then press Continue."},
+    {"wait": 2, "text": "Starting"},
+    {"record": 34, "name": "spin", "background": true, "text": "Recording"},
+    {"wait": 2, "text": "Still: the noise floor"},
+    {"spin": [0.05, 0.05], "for": 7, "text": "Both wheels forward, slowly up to full speed"},
+    {"spin": [0, 0], "for": 5, "text": "Coasting down"},
+    {"spin": [-0.05, -0.05], "for": 7, "text": "Both wheels backwards"},
+    {"spin": [0, 0], "for": 5, "text": "Coasting down"},
+    {"spin": [0.05, -0.05], "for": 4, "text": "Opposite ways"},
+    {"spin": [0, 0], "for": 5, "text": "Coasting down"},
+    {"saveRecording": "spin"},
+    {"say": "Done.", "button": "Finish"}
+  ]
+}

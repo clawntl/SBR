@@ -1,0 +1,34 @@
+== sbr-stage-5-latency-breakdown-20261222-2005.json.gz: Stage 5 latency breakdown, firmware 0.12.0, 2026-12-22 20:05:23
+C-1  where the cycle time goes (stage5-latency)
+  balancing, 60 s:
+    cycle   min 310, mean 391, 99 % 525, max 539 us (568 samples)   (one cycle per message: reads high)
+    latency min 315, mean 397, 99 % 529, max 544 us (568 samples)   (same)
+    where the time goes, INT1 to the current frame (57947 cycles), mean / max us:
+      wake     9.4 /    82     3 %   INT1 to the task running
+      spi    101.6 /   264    33 %   IMU FIFO reads (SPI)
+      est     87.9 /   307    29 %   estimator (gravity filter)
+      can     26.5 /   181     9 %   CAN frames in, driver links
+      misc    19.1 /   157     6 %   requests, wheels, heading, gyro zero
+      ctl     58.9 /   231    19 %   safety gate, controller, current frame
+      sum of the means 303 us: the mean INT1-to-CAN latency over every cycle (target under 300 us)
+    intTimeouts 0, overruns 0, late 0, spiErrors 0, dtGlitches 0, sendFail 0, dropped 0, longGaps 0
+  paused, 30 s:
+    cycle   min 288, mean 357, 99 % 485, max 490 us (282 samples)   (one cycle per message: reads high)
+    latency min 293, mean 362, 99 % 491, max 497 us (282 samples)   (same)
+    where the time goes, INT1 to the current frame (29005 cycles), mean / max us:
+      wake     9.4 /    80     3 %   INT1 to the task running
+      spi     99.7 /   275    36 %   IMU FIFO reads (SPI)
+      est     81.0 /   304    29 %   estimator (gravity filter)
+      can     21.8 /   161     8 %   CAN frames in, driver links
+      misc    18.6 /   131     7 %   requests, wheels, heading, gyro zero
+      ctl     50.0 /   198    18 %   safety gate, controller, current frame
+      sum of the means 280 us: the mean INT1-to-CAN latency over every cycle (target under 300 us)
+    intTimeouts 0, overruns 0, late 0, spiErrors 0, dtGlitches 0, sendFail 0, dropped 0, longGaps 0
+
+== sbr-stage-5-wi-fi-driving-only-20261222-2007.json.gz: Stage 5 Wi-Fi, driving only, firmware 0.12.0, 2026-12-22 20:07:38
+C-2  gaps between current frames with Wi-Fi in use (stage5-wifi)
+  A no Wi-Fi traffic: not in this file
+  B joined and pinging: not in this file
+  C driving, network gone: 181 s, longest gap 1354 us (under 2083), gaps over 1.5 periods 0, latency max 662 us
+  pass: every gap under 2 periods in the parts run
+

@@ -21,7 +21,7 @@ const host = process.env.SBR_LAN ? true : "localhost";
 const proxy = robot
   ? Object.fromEntries([
       ["/ws", { target: `ws://${robot}`, ws: true }],
-      ...["/capture.csv", "/old", "/firmware", "/driver-firmware"].map((p) => [p, `http://${robot}`]),
+      ...["/capture.csv", "/firmware", "/driver-firmware"].map((p) => [p, `http://${robot}`]),
     ])
   : undefined;
 

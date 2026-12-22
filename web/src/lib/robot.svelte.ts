@@ -70,9 +70,25 @@ export function setPaused(paused: boolean): void {
   log(paused ? "Pause" : "Resume");
 }
 
+// A test's `offline` step: no connection until then (ms since 1970), so the robot has no traffic.
+let offlineUntil = 0;
+/** Closes the connection and keeps it closed for ms, then reconnects (automated tests). */
+export function goOffline(ms: number): void {
+  offlineUntil = Date.now() + ms;
+  log(`Offline for ${Math.round(ms / 1000)} s (test)`);
+  ws?.close();
+}
+
+/** Ends an `offline` step early (a stopped test). */
+export function goOnline(): void {
+  offlineUntil = 0;
+  connect();
+}
+
 function scheduleReconnect(): void {
   if (retryTimer) return;
-  retryTimer = setTimeout(() => { retryTimer = null; connect(); }, retryDelay);
+  const wait = Math.max(retryDelay, offlineUntil - Date.now());
+  retryTimer = setTimeout(() => { retryTimer = null; connect(); }, wait);
   retryDelay = Math.min(retryDelay * 2, 5000);
 }
 
@@ -116,6 +132,7 @@ function receive(msg: Message): void {
 
 export function connect(): void {
   if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+  if (Date.now() < offlineUntil) { scheduleReconnect(); return; }
   triedAt = Date.now();
   ws = new WebSocket(`ws://${location.host}/ws`);
   ws.binaryType = "arraybuffer";

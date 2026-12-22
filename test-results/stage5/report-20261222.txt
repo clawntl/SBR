@@ -1,0 +1,116 @@
+== sbr-stage-5-gyro-spectrum-20261222-1924.json.gz: Stage 5 gyro spectrum, firmware 0.11.0, 2026-12-22 19:24:15
+C-4  gyro spectrum with the wheels turning (stage5-spectrum: on the floor; -stand: on a stand)
+  57600 cycles in 59.8 s; top wheel speed 32 rad/s (5.1 rev/s)
+  spectrum, wheels still:
+    pitch rate: 2.802 deg/s RMS above 3 Hz; peaks 12 Hz (499.4 mdps/sqrtHz), 19 Hz (253.4 mdps/sqrtHz), 31 Hz (165.1 mdps/sqrtHz), 43 Hz (96.7 mdps/sqrtHz), 40 Hz (94.0 mdps/sqrtHz), 47 Hz (83.6 mdps/sqrtHz)
+      above 40 Hz: nothing standing 1.5x over its surroundings
+    yaw rate: 2.145 deg/s RMS above 3 Hz; peaks 28 Hz (59.9 mdps/sqrtHz), 34 Hz (46.1 mdps/sqrtHz), 42 Hz (34.8 mdps/sqrtHz), 47 Hz (33.0 mdps/sqrtHz), 49 Hz (32.2 mdps/sqrtHz), 107 Hz (27.5 mdps/sqrtHz)
+      above 40 Hz: nothing standing 1.5x over its surroundings
+  spectrum, wheels over 13 rad/s:
+    pitch rate: 10.704 deg/s RMS above 3 Hz; peaks 8 Hz (1310.8 mdps/sqrtHz), 16 Hz (646.5 mdps/sqrtHz), 21 Hz (545.6 mdps/sqrtHz), 23 Hz (480.8 mdps/sqrtHz), 27 Hz (348.3 mdps/sqrtHz), 33 Hz (255.7 mdps/sqrtHz)
+      above 40 Hz: 214 Hz (65.4 mdps/sqrtHz, x1.8 its surroundings), 218 Hz (57.7 mdps/sqrtHz, x1.6 its surroundings), 52 Hz (228.6 mdps/sqrtHz, x1.5 its surroundings)
+    yaw rate: 4.073 deg/s RMS above 3 Hz; peaks 8 Hz (1498.1 mdps/sqrtHz), 10 Hz (907.4 mdps/sqrtHz), 14 Hz (836.8 mdps/sqrtHz), 25 Hz (322.8 mdps/sqrtHz), 27 Hz (321.5 mdps/sqrtHz), 22 Hz (309.7 mdps/sqrtHz)
+      above 40 Hz: 219 Hz (31.1 mdps/sqrtHz, x2.2 its surroundings), 444 Hz (16.3 mdps/sqrtHz, x2.1 its surroundings), 462 Hz (13.6 mdps/sqrtHz, x2.0 its surroundings), 381 Hz (14.2 mdps/sqrtHz, x1.8 its surroundings)
+  1 s blocks: wheel speed and the strongest pitch-rate peaks
+      0.0 s      0 rad/s    0.0 rev/s  11 Hz, 27 Hz, 14 Hz
+      1.0 s      0 rad/s    0.0 rev/s  24 Hz, 29 Hz, 22 Hz
+      2.0 s      0 rad/s    0.0 rev/s  21 Hz, 16 Hz, 8 Hz
+      3.0 s      0 rad/s    0.0 rev/s  19 Hz, 22 Hz, 27 Hz
+      4.0 s      0 rad/s    0.0 rev/s  18 Hz, 22 Hz, 15 Hz
+      5.0 s      0 rad/s    0.0 rev/s  19 Hz, 22 Hz, 11 Hz
+      6.0 s      0 rad/s    0.0 rev/s  22 Hz, 15 Hz, 30 Hz
+      7.0 s      0 rad/s    0.0 rev/s  11 Hz, 28 Hz, 25 Hz
+      8.0 s      1 rad/s    0.2 rev/s  15 Hz, 25 Hz, 22 Hz
+      9.0 s     13 rad/s    2.0 rev/s  9 Hz (x4.6), 11 Hz (x5.6), 19 Hz (x9.3)
+     10.0 s     12 rad/s    2.0 rev/s  8 Hz (x4.3), 13 Hz (x6.7), 24 Hz (x12.4)
+     11.0 s      2 rad/s    0.3 rev/s  6 Hz, 8 Hz, 11 Hz
+     12.0 s      1 rad/s    0.2 rev/s  10 Hz, 15 Hz, 20 Hz
+     13.0 s     13 rad/s    2.1 rev/s  9 Hz (x4.6), 12 Hz (x5.9), 16 Hz (x7.8)
+     14.0 s     13 rad/s    2.0 rev/s  15 Hz (x7.5), 19 Hz (x9.3), 45 Hz (x22.4)
+     15.0 s      2 rad/s    0.3 rev/s  7 Hz, 9 Hz, 13 Hz
+     16.0 s      1 rad/s    0.2 rev/s  20 Hz, 14 Hz, 23 Hz
+     17.0 s     17 rad/s    2.8 rev/s  5 Hz (x1.7), 15 Hz (x5.4), 8 Hz (x2.7)
+     18.0 s     21 rad/s    3.4 rev/s  5 Hz (x1.4), 7 Hz (x2.0), 8 Hz (x2.5)
+     19.0 s      3 rad/s    0.4 rev/s  8 Hz, 15 Hz, 18 Hz
+     20.0 s      1 rad/s    0.2 rev/s  11 Hz, 21 Hz, 24 Hz
+     20.9 s     17 rad/s    2.8 rev/s  5 Hz (x1.7), 17 Hz (x6.1), 8 Hz (x2.7)
+     21.9 s     21 rad/s    3.4 rev/s  5 Hz (x1.4), 8 Hz (x2.2), 16 Hz (x4.8)
+     22.9 s      3 rad/s    0.4 rev/s  8 Hz, 11 Hz, 16 Hz
+     23.9 s      1 rad/s    0.2 rev/s  4 Hz, 8 Hz, 19 Hz
+     24.9 s     10 rad/s    1.5 rev/s  5 Hz (x3.0), 8 Hz (x4.9), 14 Hz (x9.1)
+     25.9 s     10 rad/s    1.6 rev/s  5 Hz (x2.9), 19 Hz (x11.4), 9 Hz (x5.7)
+     26.9 s     10 rad/s    1.5 rev/s  8 Hz (x4.9), 15 Hz (x9.8), 11 Hz (x7.4)
+     27.9 s      1 rad/s    0.2 rev/s  10 Hz, 20 Hz, 8 Hz
+     28.9 s      1 rad/s    0.1 rev/s  22 Hz, 7 Hz, 28 Hz
+     29.9 s     10 rad/s    1.5 rev/s  5 Hz (x3.0), 9 Hz (x6.1), 21 Hz (x13.3)
+     30.9 s     11 rad/s    1.7 rev/s  7 Hz (x3.9), 9 Hz (x5.6), 19 Hz (x11.1)
+     31.9 s     10 rad/s    1.6 rev/s  5 Hz (x3.0), 7 Hz (x4.2), 8 Hz (x5.4)
+     32.9 s      1 rad/s    0.2 rev/s  9 Hz, 7 Hz, 20 Hz
+     33.9 s      1 rad/s    0.1 rev/s  12 Hz, 19 Hz, 27 Hz
+     34.9 s      9 rad/s    1.4 rev/s  6 Hz (x4.1), 15 Hz (x11.0), 23 Hz (x17.2)
+     35.9 s      8 rad/s    1.2 rev/s  5 Hz (x3.8), 14 Hz (x11.4), 9 Hz (x7.6)
+     36.9 s      8 rad/s    1.3 rev/s  8 Hz (x5.8), 12 Hz (x9.4), 10 Hz (x7.9)
+     37.9 s      1 rad/s    0.2 rev/s  7 Hz, 12 Hz, 15 Hz
+     38.9 s      1 rad/s    0.1 rev/s  10 Hz, 13 Hz, 20 Hz
+     39.9 s      8 rad/s    1.2 rev/s  6 Hz (x4.6), 8 Hz (x6.9), 10 Hz (x8.5)
+     40.9 s      7 rad/s    1.1 rev/s  4 Hz (x3.3), 9 Hz (x8.3), 7 Hz (x5.8)
+     41.9 s      8 rad/s    1.3 rev/s  5 Hz (x3.5), 8 Hz (x5.6), 10 Hz (x7.7)
+     42.9 s      1 rad/s    0.2 rev/s  8 Hz, 11 Hz, 18 Hz
+     43.9 s      0 rad/s    0.0 rev/s  26 Hz, 11 Hz, 21 Hz
+     44.9 s      0 rad/s    0.0 rev/s  19 Hz, 24 Hz, 33 Hz
+     45.9 s      0 rad/s    0.0 rev/s  15 Hz, 17 Hz, 30 Hz
+     46.9 s      0 rad/s    0.0 rev/s  10 Hz, 15 Hz, 18 Hz
+     47.9 s      0 rad/s    0.0 rev/s  12 Hz, 16 Hz, 31 Hz
+     48.9 s      0 rad/s    0.0 rev/s  16 Hz, 10 Hz, 25 Hz
+     49.9 s      0 rad/s    0.0 rev/s  13 Hz, 23 Hz, 25 Hz
+     50.9 s      0 rad/s    0.0 rev/s  12 Hz, 18 Hz, 24 Hz
+     51.9 s      0 rad/s    0.0 rev/s  18 Hz, 10 Hz, 21 Hz
+     52.9 s      0 rad/s    0.0 rev/s  22 Hz, 19 Hz, 9 Hz
+     53.9 s      0 rad/s    0.0 rev/s  11 Hz, 19 Hz, 16 Hz
+     54.9 s      0 rad/s    0.0 rev/s  25 Hz, 12 Hz, 8 Hz
+     55.9 s      0 rad/s    0.0 rev/s  21 Hz, 22 Hz, 17 Hz
+     56.9 s      0 rad/s    0.0 rev/s  25 Hz, 27 Hz, 13 Hz
+     57.9 s      0 rad/s    0.0 rev/s  13 Hz, 27 Hz, 20 Hz
+     58.9 s      0 rad/s    0.0 rev/s  11 Hz, 15 Hz, 21 Hz
+  (xN: the peak is N times the wheel's turning rate: 1 rotation, 11 the motor's pole pairs, ...)
+
+== sbr-stage-5-timing-20261222-1729.json.gz: Stage 5 timing, firmware 0.11.0, 2026-12-22 17:29:38
+C-1  cycle time and latency (stage5-timing)
+  window 600 s, 5687 telemetry samples (10 per second)
+  cycle   min 0, mean 441, 99 % 570, max 679 us (5687 samples)
+  latency min 0, mean 448, 99 % 576, max 685 us (5687 samples)   target under 300 us
+  maxima since the reset: cycle 679 us, latency 685 us, gap between current frames 1410 us (limit 2083)
+  wake-ups 577041 (expected about 575610); intTimeouts 2, overruns 0, late 0, spiErrors 0, dtGlitches 0, sendFail 0, dropped 0, longGaps 0
+  missed cycles: YES, see the counters above
+  note: it wasn't balancing all the time (balancing, imu-stall)
+  latency maximum grew past 600 us at:
+         2.8 s: 0 -> 607 us
+           2.5 s  Test mark: timing window start
+         4.5 s: 607 -> 609 us
+        10.3 s: 609 -> 611 us
+        47.4 s: 611 -> 613 us
+        77.0 s: 613 -> 657 us
+       121.6 s: 657 -> 662 us
+       337.3 s: 662 -> 666 us
+       518.8 s: 666 -> 685 us
+  recording 'cycles': 57600 cycles in 59.8 s (962.4 per second)
+    cycle   min 294, mean 348, 99 % 536, max 661 us (57600 samples)
+    latency min 299, mean 355, 99 % 543, max 659 us (57600 samples)
+    sample gaps over 1.5 periods: 0; longest 1357 us
+  spectrum, balancing (recording 'cycles'):
+    pitch rate: 1.032 deg/s RMS above 3 Hz; peaks 17 Hz (225.2 mdps/sqrtHz), 13 Hz (221.5 mdps/sqrtHz), 23 Hz (210.0 mdps/sqrtHz), 21 Hz (208.7 mdps/sqrtHz), 10 Hz (185.3 mdps/sqrtHz), 32 Hz (144.3 mdps/sqrtHz)
+      above 40 Hz: nothing standing 1.5x over its surroundings
+    yaw rate: 0.187 deg/s RMS above 3 Hz; peaks 12 Hz (46.9 mdps/sqrtHz), 16 Hz (40.6 mdps/sqrtHz), 23 Hz (23.6 mdps/sqrtHz), 26 Hz (18.0 mdps/sqrtHz), 106 Hz (15.4 mdps/sqrtHz), 110 Hz (14.8 mdps/sqrtHz)
+      above 40 Hz: 200 Hz (5.0 mdps/sqrtHz, x1.5 its surroundings)
+  cycle parts: not in this file (firmware before 0.12.0)
+
+C-3  saving refused while balancing
+  ok: robot said "Pause first"
+
+== sbr-stage-5-wi-fi-20261222-1914.json.gz: Stage 5 Wi-Fi, firmware 0.11.0, 2026-12-22 19:14:39, STOPPED: it stopped balancing
+C-2  gaps between current frames with Wi-Fi in use (stage5-wifi)
+  A no Wi-Fi traffic: 183 s, longest gap 1334 us (under 2083), gaps over 1.5 periods 0, latency max 611 us
+  B joined and pinging: 180 s, longest gap 1392 us (under 2083), gaps over 1.5 periods 0, latency max 647 us
+  C driving, network gone: 36 s, longest gap 1322 us (under 2083), gaps over 1.5 periods 0, latency max 654 us, STOPPED part-way
+  not passed: every gap under 2 periods in the parts run (or a part stopped early)
+

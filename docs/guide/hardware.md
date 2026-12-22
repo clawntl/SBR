@@ -14,7 +14,7 @@ What the robot is made of and how it's wired. Exact values: [implementation-plan
 | 5 V buck | Powers the controller from the battery | Into the Zero's 5V pin |
 | 2 × MiniFOC Mk2 | Motor drivers, current control (FOC) | [BLDC-Driver](https://github.com/clawntl/BLDC-Driver) firmware 1.13.0, node 1 = left, node 2 = right |
 | 2 × GM3506 | Gimbal motors, direct drive | 11 pole pairs, 5.6 Ω line to line |
-| 3S 18650 Li-ion | Battery | Not fitted yet; a current-limited bench supply so far |
+| 3S 18650 Li-ion | Battery | Fitted; the first runs were on a current-limited bench supply |
 | INA226 (later) | Battery monitor | Not fitted; GPIO50/51 kept for it |
 
 Today the controller is on a **protoboard**. A controller PCB will replace it; it also fixes the IMU breakout's
@@ -24,7 +24,7 @@ loose connection (if IMU data drops out the light goes bright red).
 
 | Rail | From | Notes |
 |---|---|---|
-| Battery | 3S 18650 Li-ion, 9.0–12.6 V | Straight to both drivers; current-limited bench supply at 11–12 V so far |
+| Battery | 3S 18650 Li-ion, 9.0–12.6 V | Straight to both drivers; a current-limited bench supply at 11–12 V also works |
 | 5 V | Buck converter on the controller board | Into the Zero's 5V pin. Feeds the CAN transceiver's VCC |
 | 3.3 V | The Zero's regulator | IMU, the transceiver's VIO (logic side) |
 | USB 5 V | VBUS through a Schottky diode | Gives only 4.6–4.7 V at the 5V pin: just above the SIT1051's 4.5 V minimum. Anything using CAN needs the buck powered |

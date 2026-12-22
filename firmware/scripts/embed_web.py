@@ -1,8 +1,6 @@
 """PlatformIO pre-build script: embed the web pages in the firmware.
 
 - the Svelte page in ../web (built by web/build.py, served at /) -> WebNewHtml.h
-- data/index.html (the old page, served at /old while the new one is being
-  ported) -> WebIndexHtml.h
 - web/portal.html (the launcher in a phone's Wi-Fi sign-in window, served at
   /portal) -> WebPortalHtml.h, not gzipped: the robot's name goes in as it is
   served
@@ -97,7 +95,6 @@ def embed(source, symbol, target, label):
 
 
 os.makedirs(out_dir, exist_ok=True)
-embed(os.path.join(project_dir, "data", "index.html"), "WEB_INDEX_HTML", "WebIndexHtml.h", "data/index.html")
 embed(os.path.join(web_dir, "vendor", "opencontroller", "pads.json"), "WEB_PADS_JSON", "WebPadsJson.h",
       "web/vendor/opencontroller/pads.json")
 embed_text(os.path.join(web_dir, "portal.html"), "WEB_PORTAL_HTML", "WebPortalHtml.h", "web/portal.html")

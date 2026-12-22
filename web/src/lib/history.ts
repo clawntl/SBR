@@ -7,7 +7,7 @@ import type { Telemetry } from "./types";
 import { on } from "./robot.svelte";
 
 export const KEYS = ["dev", "rate", "wheel", "lqr", "cl", "cr", "ml", "mr", "batt", "battL", "battR",
-  "yaw", "yref", "hdg", "herr", "perr", "vref", "ycur", "pitch", "gx", "gy", "gz", "ax", "ay", "az"] as const;
+  "yaw", "yref", "hdg", "perr", "vref", "ycur", "pitch", "gx", "gy", "gz", "ax", "ay", "az"] as const;
 export type Key = (typeof KEYS)[number];
 type Values = Record<Key, number>;
 

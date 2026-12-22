@@ -11,11 +11,27 @@
 
 #include "can/DriverLink.h"
 #include "control/Balance.h"
+#include "control/BatteryGuard.h"
 #include "est/GyroZero.h"
 
 struct ControlSample;
 
 namespace ControlTask {
+
+// Where the time of a cycle goes (Stage 5, C-1), since the last timingReset:
+// sum and maximum per part, us. Parts in loop order; the latency is wake + the
+// parts up to and including ctl.
+enum CyclePart : uint8_t { kPartWake, kPartSpi, kPartEst, kPartCan, kPartMisc, kPartCtl, kPartCount };
+struct CycleParts {
+    uint32_t n;                   // cycles woken by INT1 counted
+    uint64_t sum[kPartCount];
+    uint16_t max[kPartCount];
+};
+inline const char *cyclePartName(int i)
+{
+    static const char *const k[kPartCount] = {"wake", "spi", "est", "can", "misc", "ctl"};
+    return i >= 0 && i < kPartCount ? k[i] : "?";
+}
 
 struct ImuCounters {
     uint32_t cycles;       // wake-ups by INT1
@@ -38,8 +54,8 @@ struct Estimate {
     float thetaC;         // wheels touch the floor for |theta| < thetaC
     float bias[3];        // gyro bias, rad/s
     float accelTrust;     // 0..1
-    float thetaNoComp;    // same filter without lever-arm compensation
-    float thetaSflp;      // from the SFLP gravity vector (cross-check only)
+    float thetaNoComp;    // same filter without lever-arm compensation; NaN unless `diag on`
+    float thetaSflp;      // from the SFLP gravity vector (cross-check); NaN unless `diag on`
     float mountPitch;     // mounting offset applied to all IMU vectors, rad
     float dt;             // last sample interval, s
 };
@@ -70,15 +86,17 @@ struct Snapshot {
     uint32_t imuTs;       // IMU timestamp of the latest sample
     float gyro[3];        // body frame, rad/s (mounting offset applied)
     float accel[3];       // body frame, g
-    float gravity[3];     // SFLP gravity vector, body frame, g
+    float gravity[3];     // SFLP gravity vector, body frame, g (`diag on` only)
     uint32_t gravityCount;
-    float quat[4];        // SFLP game rotation (w, x, y, z), body frame (R_sb only)
-    uint32_t quatCount;
+    bool diag;            // Stage 3's diagnostics running (`diag on`, `peak start`)
     Estimate est;
     PeakStats peak;
     RunState state;
     uint16_t gate;        // SafetyGate::Reason bits of the last cycle
     uint16_t tripGate;    // the bits that caused the last trip
+    BattLevel batt;       // BatteryGuard (spec §7.7)
+    float battVolts;      // its filtered voltage, V; 0 if no battery
+    float battStopLeft;   // s until it lets go on an empty battery; 0 if not stopping
     BalanceParams params;  // in use by the controller: target, except during a blend
     BalanceParams target;  // the settings (ParamBlend.h)
     float phiRef, thetaRef, speedRef, turnRef;
@@ -93,6 +111,7 @@ struct Snapshot {
     uint16_t latencyUs, latencyMaxUs;  // INT1 to the current frame queued
     uint16_t gapMaxUs;                 // longest time between two current frames
     uint32_t longGaps;                 // gaps over 1.5 periods, since start
+    CycleParts parts;                  // where the cycle time goes, since timingReset
     GyroZeroStatus gyroZero;
     uint32_t zeroAck;     // id of the last `zero` request done
 };
@@ -118,8 +137,10 @@ float robotWheelContactLimit(bool *profileOk = nullptr);
 // Latest snapshot. False if none yet.
 bool read(Snapshot &out);
 
-// `stream q`: SFLP game rotation vector into the FIFO on or off.
-bool requestGameVector(bool on);
+// `diag on|off`: Stage 3's diagnostics, the gravity filter without lever-arm
+// compensation and the SFLP gravity vector (thetaNoComp, thetaSflp). Off from
+// start-up so they cost the control cycle nothing; `peak start` turns them on.
+bool requestDiag(bool on);
 
 // `imuid n`: n WHO_AM_I reads done by the control task (it owns SPI). Blocks
 // the caller (console) until done or timeout. False on timeout.

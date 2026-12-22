@@ -19,7 +19,7 @@ detail, and to the code.
 | supervisor | 0 | 5 | 50 Hz | Driver links, start requests, re-sending the 1 ms velocity interval, bus-off recovery, the light |
 | web | 0 | 3 (HTTP server 4) | 10 Hz | Page, WebSocket, Wi-Fi |
 | console | 0 | 3 | On USB input | Text commands, queued to control |
-| telemetry | 0 | 2 | Drains the ring buffer | Binary stream over USB, text streams for IMU-Visualiser |
+| telemetry | 0 | 2 | Drains the ring buffer | Binary stream over USB, the `stream e` text stream for Stage 3's test |
 
 **Rules the control task keeps:** no locks, no memory allocation, no printing, no flash writes. Settings are saved
 only while paused, because writing flash stalls both cores.
@@ -341,10 +341,37 @@ The **only** path to the motors. It sends 0 A to both wheels if any of these hol
 - tilted more than 25° from the set point, or leaning more than 30° sideways;
 - on its rings (until ring mode exists);
 - CAN bus off, or a broken (not-a-number) current;
-- a driver is measuring itself (motor identification, sensor alignment).
+- a driver is measuring itself (motor identification, sensor alignment);
+- **runaway** (0.11.0): the wheels more than 60 rad/s off their speed reference for 0.3 s;
+- **battery** (0.11.0): empty for 5 s while balancing, empty when it would start, or critical.
 
-The drivers add their own check: no current frame for 100 ms and they go to 0 A. Battery cutoff and runaway or
-lifted-wheel cut-outs are **not** in yet: see [roadmap](../ROADMAP.md) E-1 and E-2.
+The drivers add their own check: no current frame for 100 ms and they go to 0 A. A lifted wheel on one side and
+bumps are later work (roadmap W-14, W-20).
+
+**Runaway.** With $\dot\varphi$ the mean wheel speed relative to the world and $\dot\varphi_{ref}$ the drive
+reference, it cuts when
+
+$$|\dot\varphi - \dot\varphi_{ref}| > 60\ \text{rad/s} \quad\text{for}\quad 0.3\ \text{s}.$$
+
+60 rad/s is 1.74 m/s with the 29 mm wheels. On the floor the simulated robot (0.4 to 0.9 kg) stays under
+12 rad/s, at full joystick and after a push of 1.5 rad/s of tilt. Picked up while balancing, a free wheel at the
+0.8 A limit gains $3470 \times 0.8 \approx 2800$ rad/s² (spin test), passes 60 rad/s in about 20 ms and the motors
+stop 0.33 s after lifting. Code: `SafetyGate::RunawayCheck`; `Config.h` `kRunawayRadS`, `kRunawayS`.
+
+**Battery.** The drivers measure the pack (INA226, every 100 ms); the controller averages the two and filters it,
+$V_f \leftarrow V_f + (V - V_f)\,\Delta t/\tau$ with $\tau = 2$ s, so the sag while accelerating doesn't count.
+The levels are per cell, times the cell count set on the drivers (Drivers, Power):
+
+| Level | LiPo, LiHV | Li-ion | 3S Li-ion | From | It does |
+|---|---|---|---|---|---|
+| Low | 3.65 V | 3.40 V | 10.2 V | 10 % on the page's charge table | "Battery low: charge it soon" on every page |
+| Empty | 3.30 V | 3.00 V | 9.0 V | The drivers' safe cutoff (their `BATTERY_LOW` flag counts too) | Ignores driving, slows to a stop, holds still 5 s, then 0 A: it lies down on its rings. Won't start |
+| Critical | 3.00 V | 2.50 V | 7.5 V | The drivers' absolute minimum (`BATTERY_CRITICAL`) | 0 A at once |
+
+Each clears 0.05 V per cell above its level, as on the drivers. Empty and critical clear only above the low level:
+a pack recovers a little at rest, and that mustn't start it again. Nothing happens on a DC supply or with no
+battery type set. Balancing draws well under 1 A, so with about 0.2 Ω in the cells and wiring the sag stays under
+0.07 V per cell. Code: `control/BatteryGuard.h`, `util/Battery.h`.
 
 Code: `firmware/src/control/SafetyGate.h`. Spec: [§7.7](../implementation-plan.md#77-safety-gate-forces-0-a-on-both-wheels).
 

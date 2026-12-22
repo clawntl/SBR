@@ -30,20 +30,22 @@ export function batteryText(t: Telemetry): string {
   return (t.battPct >= 0 ? `${t.battPct}% · ` : "") + `${t.batt.toFixed(1)} V`;
 }
 
-/** What the driver boards say powers them, and their own battery warnings. */
+/** What the driver boards say powers them, and the battery warnings (the robot's guard, the drivers' flags). */
 export function batterySource(t: Telemetry): string {
   if (!t.battKnown) return "No reading from the motor drivers";
   if (t.battType < 0) return "Reading the type from the drivers...";
   if (t.battType === 3) return "DC supply";
   const name = battName(t.battType, t.battCells);
   if (name === "not set") return "Battery type not set (Drivers tab)";
-  return name + (t.battFlags & 32 ? ": EMPTY, stop now" : t.battFlags & 16 ? ": low, charge it"
+  const lv = t.battLevel;
+  return name + (lv === "critical" || t.battFlags & 32 ? ": EMPTY, stop now" : lv === "empty" || t.battFlags & 16 ? ": empty, charge it"
+    : lv === "low" ? ": low, charge it soon"
     : t.battFlags & 64 ? ": above full, wrong type?" : t.battPct < 0 ? ": not connected" : "");
 }
 
 export function batteryClass(t: Telemetry): string {
   if (!t.battKnown) return "";
-  if (t.battFlags & 48) return "bad";
+  if (t.battFlags & 48 || t.battLevel === "low" || t.battLevel === "empty" || t.battLevel === "critical") return "bad";
   if (t.battFlags & 64) return "warn";
   if (t.battPct < 0) return "";
   return t.battPct <= 10 ? "bad" : t.battPct <= 25 ? "warn" : "";

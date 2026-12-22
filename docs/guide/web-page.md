@@ -115,9 +115,13 @@ the motor, align the sensor, anti-cogging table, a motor test and the wiring che
 
 ![Log](../images/page-log.webp)
 
-The robot's messages, and **Automated tests**: load a test file from
+The robot's messages, and **Automated tests** (developer mode): load a test file from
 [tools/web-tests](../../tools/web-tests/README.md), press Start and follow the steps; the page saves a results file
-with everything the robot sent.
+with everything the robot sent. The Stage 5 checks: [stage5-checks.md](stage5-checks.md).
+
+The robot's warnings come up as messages on every page, and stay in the log: "Battery low: charge it soon",
+"Battery empty: it stops, then lets go in 5 s. Catch it", "Wheels ran away: motors off". The battery chip at the top
+turns red from low on.
 
 ## Info
 
@@ -160,4 +164,3 @@ top bar (with how many are on it); the chip opens **People**.
   device to connect is the owner and sets a new one.
 - **At most 8 devices**; a ninth sees "SBR is full" and gets in when one leaves.
 - Devices are named from the browser (Windows PC, Android phone, Retroid…); the pen in People renames this one.
-- The old page (`/old`) only watches.

@@ -1,6 +1,6 @@
-// Telemetry task (spec §8.1), core 0. Text streams for IMU-Visualiser
-// (`stream q`, Stage 2; `stream e`, Stage 3)
-// and logging of IMU overruns from core 0 (spec §5.2).
+// Telemetry task (spec §8.1), core 0. The `stream e` text stream (Euler
+// angles, for tools/stage3_test.py) and logging of IMU overruns from core 0
+// (spec §5.2).
 #pragma once
 
 #include <stddef.h>
@@ -8,12 +8,12 @@
 
 namespace Telemetry {
 
-enum class Stream { Off, Quat, Euler };
+enum class Stream { Off, Euler };
 
 void start();
 
-// `stream q|e|off`. Also switches the SFLP game vector in the FIFO (only for q).
-bool setStream(Stream s);
+// `stream e|off`.
+void setStream(Stream s);
 
 // `bin on|off`: binary control samples on the serial port (spec §8.4).
 void setBinary(bool on);

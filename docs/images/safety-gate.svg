@@ -1,52 +1,58 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 520" width="980" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif"><defs><marker id="h-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#0969da"/></marker><marker id="h-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#1a7f37"/></marker><marker id="h-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#bc4c00"/></marker><marker id="h-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#8250df"/></marker><marker id="h-grey" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#57606a"/></marker><marker id="h-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#cf222e"/></marker><marker id="h-yellow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#9a6700"/></marker></defs>
-<rect x="1" y="1" width="978" height="518" rx="14" fill="#ffffff" stroke="#d0d7de"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 560" width="980" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif"><defs><marker id="h-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#0969da"/></marker><marker id="h-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#1a7f37"/></marker><marker id="h-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#bc4c00"/></marker><marker id="h-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#8250df"/></marker><marker id="h-grey" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#57606a"/></marker><marker id="h-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#cf222e"/></marker><marker id="h-yellow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8L9 5L0 9.2z" fill="#9a6700"/></marker></defs>
+<rect x="1" y="1" width="978" height="558" rx="14" fill="#ffffff" stroke="#d0d7de"/>
 <text x="26" y="40" font-size="20" fill="#1f2328" font-weight="700" text-anchor="start">The safety gate</text>
 <text x="26" y="63" font-size="14" fill="#57606a" font-weight="400" text-anchor="start">Every motor current goes through it. Any one of these forces 0 A on both wheels.</text>
-<rect x="30" y="92" width="380" height="30" rx="8" fill="#ffebe9" stroke="#cf222e" stroke-width="1.6"/>
-<text x="46" y="112" font-size="13.5" fill="#1f2328" font-weight="500" text-anchor="start">Not balancing (paused, stop, BOOT)</text>
-<path d="M410 107L520 280" fill="none" stroke="#cf222e" stroke-width="1.2" stroke-linejoin="round"/>
-<rect x="30" y="130" width="380" height="30" rx="8" fill="#ffebe9" stroke="#cf222e" stroke-width="1.6"/>
-<text x="46" y="150" font-size="13.5" fill="#1f2328" font-weight="500" text-anchor="start">Either driver not running</text>
-<path d="M410 145L520 280" fill="none" stroke="#cf222e" stroke-width="1.2" stroke-linejoin="round"/>
-<rect x="30" y="168" width="380" height="30" rx="8" fill="#ffebe9" stroke="#cf222e" stroke-width="1.6"/>
-<text x="46" y="188" font-size="13.5" fill="#1f2328" font-weight="500" text-anchor="start">No IMU data for 3 cycles</text>
-<path d="M410 183L520 280" fill="none" stroke="#cf222e" stroke-width="1.2" stroke-linejoin="round"/>
-<rect x="30" y="206" width="380" height="30" rx="8" fill="#ffebe9" stroke="#cf222e" stroke-width="1.6"/>
-<text x="46" y="226" font-size="13.5" fill="#1f2328" font-weight="500" text-anchor="start">Axle near vertical: tilt can't be read</text>
-<path d="M410 221L520 280" fill="none" stroke="#cf222e" stroke-width="1.2" stroke-linejoin="round"/>
-<rect x="30" y="244" width="380" height="30" rx="8" fill="#ffebe9" stroke="#cf222e" stroke-width="1.6"/>
-<text x="46" y="264" font-size="13.5" fill="#1f2328" font-weight="500" text-anchor="start">Tilt more than 25° from its set point</text>
-<path d="M410 259L520 280" fill="none" stroke="#cf222e" stroke-width="1.2" stroke-linejoin="round"/>
-<rect x="30" y="282" width="380" height="30" rx="8" fill="#ffebe9" stroke="#cf222e" stroke-width="1.6"/>
-<text x="46" y="302" font-size="13.5" fill="#1f2328" font-weight="500" text-anchor="start">On its rings (until ring mode, Stage 9)</text>
-<path d="M410 297L520 280" fill="none" stroke="#cf222e" stroke-width="1.2" stroke-linejoin="round"/>
-<rect x="30" y="320" width="380" height="30" rx="8" fill="#ffebe9" stroke="#cf222e" stroke-width="1.6"/>
-<text x="46" y="340" font-size="13.5" fill="#1f2328" font-weight="500" text-anchor="start">Leaning sideways more than 30°</text>
-<path d="M410 335L520 280" fill="none" stroke="#cf222e" stroke-width="1.2" stroke-linejoin="round"/>
-<rect x="30" y="358" width="380" height="30" rx="8" fill="#ffebe9" stroke="#cf222e" stroke-width="1.6"/>
-<text x="46" y="378" font-size="13.5" fill="#1f2328" font-weight="500" text-anchor="start">CAN bus off</text>
-<path d="M410 373L520 280" fill="none" stroke="#cf222e" stroke-width="1.2" stroke-linejoin="round"/>
-<rect x="30" y="396" width="380" height="30" rx="8" fill="#ffebe9" stroke="#cf222e" stroke-width="1.6"/>
-<text x="46" y="416" font-size="13.5" fill="#1f2328" font-weight="500" text-anchor="start">A current that isn't a number</text>
-<path d="M410 411L520 280" fill="none" stroke="#cf222e" stroke-width="1.2" stroke-linejoin="round"/>
-<rect x="30" y="434" width="380" height="30" rx="8" fill="#ffebe9" stroke="#cf222e" stroke-width="1.6"/>
-<text x="46" y="454" font-size="13.5" fill="#1f2328" font-weight="500" text-anchor="start">A driver measuring itself (anti-cogging, motor ID)</text>
-<path d="M410 449L520 280" fill="none" stroke="#cf222e" stroke-width="1.2" stroke-linejoin="round" marker-end="url(#h-red)"/>
-<rect x="524" y="236" width="160" height="88" rx="10" fill="#ffebe9" stroke="#cf222e" stroke-width="1.6"/>
-<text x="604.0" y="267.0" font-size="15" fill="#cf222e" font-weight="650" text-anchor="middle">Gate</text>
-<text x="604.0" y="285.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">any of these:</text>
-<text x="604.0" y="303.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">0 A to both wheels</text>
-<path d="M684 280L742 280" fill="none" stroke="#cf222e" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-red)"/>
-<rect x="744" y="236" width="210" height="88" rx="10" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.6"/>
-<text x="849.0" y="276.0" font-size="15" fill="#bc4c00" font-weight="650" text-anchor="middle">Drivers</text>
-<text x="849.0" y="294.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">both wheels</text>
-<rect x="744" y="110" width="210" height="92" rx="10" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.6"/>
-<text x="849.0" y="134.0" font-size="15" fill="#1a7f37" font-weight="650" text-anchor="middle">Otherwise</text>
-<text x="849.0" y="152.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">each wheel limited to</text>
-<text x="849.0" y="170.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">the current limit: 0.8 A</text>
-<text x="849.0" y="188.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">to start, never over 2 A</text>
-<path d="M849 202L849 234" fill="none" stroke="#1a7f37" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-green)"/>
-<text x="524" y="372" font-size="13.5" fill="#57606a" font-weight="400" text-anchor="start">Also: a driver goes to 0 A by itself after 100 ms</text>
-<text x="524" y="394" font-size="13.5" fill="#57606a" font-weight="400" text-anchor="start">without a current frame; the robot stops driving</text>
-<text x="524" y="416" font-size="13.5" fill="#57606a" font-weight="400" text-anchor="start">0.35 s after the last drive frame from the page.</text>
+<rect x="30" y="92" width="380" height="28" rx="8" fill="#ffebe9" stroke="#cf222e" stroke-width="1.6"/>
+<text x="46" y="111" font-size="13.5" fill="#1f2328" font-weight="500" text-anchor="start">Not balancing (paused, stop, BOOT)</text>
+<path d="M410 106L520 304" fill="none" stroke="#cf222e" stroke-width="1.2" stroke-linejoin="round"/>
+<rect x="30" y="128" width="380" height="28" rx="8" fill="#ffebe9" stroke="#cf222e" stroke-width="1.6"/>
+<text x="46" y="147" font-size="13.5" fill="#1f2328" font-weight="500" text-anchor="start">Either driver not running</text>
+<path d="M410 142L520 304" fill="none" stroke="#cf222e" stroke-width="1.2" stroke-linejoin="round"/>
+<rect x="30" y="164" width="380" height="28" rx="8" fill="#ffebe9" stroke="#cf222e" stroke-width="1.6"/>
+<text x="46" y="183" font-size="13.5" fill="#1f2328" font-weight="500" text-anchor="start">No IMU data for 3 cycles</text>
+<path d="M410 178L520 304" fill="none" stroke="#cf222e" stroke-width="1.2" stroke-linejoin="round"/>
+<rect x="30" y="200" width="380" height="28" rx="8" fill="#ffebe9" stroke="#cf222e" stroke-width="1.6"/>
+<text x="46" y="219" font-size="13.5" fill="#1f2328" font-weight="500" text-anchor="start">Axle near vertical: tilt can't be read</text>
+<path d="M410 214L520 304" fill="none" stroke="#cf222e" stroke-width="1.2" stroke-linejoin="round"/>
+<rect x="30" y="236" width="380" height="28" rx="8" fill="#ffebe9" stroke="#cf222e" stroke-width="1.6"/>
+<text x="46" y="255" font-size="13.5" fill="#1f2328" font-weight="500" text-anchor="start">Tilt more than 25° from its set point</text>
+<path d="M410 250L520 304" fill="none" stroke="#cf222e" stroke-width="1.2" stroke-linejoin="round"/>
+<rect x="30" y="272" width="380" height="28" rx="8" fill="#ffebe9" stroke="#cf222e" stroke-width="1.6"/>
+<text x="46" y="291" font-size="13.5" fill="#1f2328" font-weight="500" text-anchor="start">On its rings (until ring mode, Stage 9)</text>
+<path d="M410 286L520 304" fill="none" stroke="#cf222e" stroke-width="1.2" stroke-linejoin="round"/>
+<rect x="30" y="308" width="380" height="28" rx="8" fill="#ffebe9" stroke="#cf222e" stroke-width="1.6"/>
+<text x="46" y="327" font-size="13.5" fill="#1f2328" font-weight="500" text-anchor="start">Leaning sideways more than 30°</text>
+<path d="M410 322L520 304" fill="none" stroke="#cf222e" stroke-width="1.2" stroke-linejoin="round"/>
+<rect x="30" y="344" width="380" height="28" rx="8" fill="#ffebe9" stroke="#cf222e" stroke-width="1.6"/>
+<text x="46" y="363" font-size="13.5" fill="#1f2328" font-weight="500" text-anchor="start">CAN bus off</text>
+<path d="M410 358L520 304" fill="none" stroke="#cf222e" stroke-width="1.2" stroke-linejoin="round"/>
+<rect x="30" y="380" width="380" height="28" rx="8" fill="#ffebe9" stroke="#cf222e" stroke-width="1.6"/>
+<text x="46" y="399" font-size="13.5" fill="#1f2328" font-weight="500" text-anchor="start">A current that isn't a number</text>
+<path d="M410 394L520 304" fill="none" stroke="#cf222e" stroke-width="1.2" stroke-linejoin="round"/>
+<rect x="30" y="416" width="380" height="28" rx="8" fill="#ffebe9" stroke="#cf222e" stroke-width="1.6"/>
+<text x="46" y="435" font-size="13.5" fill="#1f2328" font-weight="500" text-anchor="start">A driver measuring itself (anti-cogging, motor ID)</text>
+<path d="M410 430L520 304" fill="none" stroke="#cf222e" stroke-width="1.2" stroke-linejoin="round"/>
+<rect x="30" y="452" width="380" height="28" rx="8" fill="#ffebe9" stroke="#cf222e" stroke-width="1.6"/>
+<text x="46" y="471" font-size="13.5" fill="#1f2328" font-weight="500" text-anchor="start">Runaway: wheels 60 rad/s off their speed for 0.3 s</text>
+<path d="M410 466L520 304" fill="none" stroke="#cf222e" stroke-width="1.2" stroke-linejoin="round"/>
+<rect x="30" y="488" width="380" height="28" rx="8" fill="#ffebe9" stroke="#cf222e" stroke-width="1.6"/>
+<text x="46" y="507" font-size="13.5" fill="#1f2328" font-weight="500" text-anchor="start">Battery empty (after 5 s holding still) or critical</text>
+<path d="M410 502L520 304" fill="none" stroke="#cf222e" stroke-width="1.2" stroke-linejoin="round" marker-end="url(#h-red)"/>
+<rect x="524" y="260" width="160" height="88" rx="10" fill="#ffebe9" stroke="#cf222e" stroke-width="1.6"/>
+<text x="604.0" y="291.0" font-size="15" fill="#cf222e" font-weight="650" text-anchor="middle">Gate</text>
+<text x="604.0" y="309.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">any of these:</text>
+<text x="604.0" y="327.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">0 A to both wheels</text>
+<path d="M684 304L742 304" fill="none" stroke="#cf222e" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-red)"/>
+<rect x="744" y="260" width="210" height="88" rx="10" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.6"/>
+<text x="849.0" y="300.0" font-size="15" fill="#bc4c00" font-weight="650" text-anchor="middle">Drivers</text>
+<text x="849.0" y="318.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">both wheels</text>
+<rect x="744" y="134" width="210" height="92" rx="10" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.6"/>
+<text x="849.0" y="158.0" font-size="15" fill="#1a7f37" font-weight="650" text-anchor="middle">Otherwise</text>
+<text x="849.0" y="176.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">each wheel limited to</text>
+<text x="849.0" y="194.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">the current limit: 0.8 A</text>
+<text x="849.0" y="212.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">to start, never over 2 A</text>
+<path d="M849 226L849 258" fill="none" stroke="#1a7f37" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-green)"/>
+<text x="524" y="396" font-size="13.5" fill="#57606a" font-weight="400" text-anchor="start">Also: a driver goes to 0 A by itself after 100 ms</text>
+<text x="524" y="418" font-size="13.5" fill="#57606a" font-weight="400" text-anchor="start">without a current frame; the robot stops driving</text>
+<text x="524" y="440" font-size="13.5" fill="#57606a" font-weight="400" text-anchor="start">0.35 s after the last drive frame from the page.</text>
 </svg>

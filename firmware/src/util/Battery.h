@@ -1,11 +1,32 @@
 // Rough charge of a battery pack from its voltage at a light load, for the
 // chemistries the drivers know (PARAM_BATTERY_TYPE, spec §4.2). 0 % is the
-// driver's safe cutoff. Only a display: nothing stops the robot on it.
+// driver's safe cutoff. The battery guard (control/BatteryGuard.h) stops the
+// robot on the per-cell levels below.
 #pragma once
 
 namespace Battery {
 
 enum Type { LiPo = 0, LiHv = 1, LiIon = 2, DcSupply = 3, NotSet = 4 };
+
+// Per cell, V (spec §7.7). warn: 10 % on the table in percent(). empty: the
+// drivers' safe cutoff (their BATTERY_LOW flag). critical: their absolute
+// minimum (BATTERY_CRITICAL). BLDC-Driver docs/can-protocol.md, "Battery".
+struct Levels {
+    float warn, empty, critical;
+};
+
+// False if it isn't a battery the drivers know (DC supply, not set).
+inline bool levels(int type, Levels &out)
+{
+    static const Levels kLevels[] = {
+        {3.65f, 3.30f, 3.00f},  // LiPo
+        {3.65f, 3.30f, 3.00f},  // LiHV
+        {3.40f, 3.00f, 2.50f},  // Li-ion
+    };
+    if (type < LiPo || type > LiIon) return false;
+    out = kLevels[type];
+    return true;
+}
 
 // Percent, or -1 if it isn't a battery or isn't connected.
 inline int percent(int type, int cells, float volts)

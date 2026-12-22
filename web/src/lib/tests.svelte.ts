@@ -2,7 +2,7 @@
 // a list of steps of a fixed set of kinds, nothing executable. The results
 // file holds every message from the robot during the test, this page's log,
 // the steps and their results, and the recordings.
-import { robot, send, onAny, isOpen } from "./robot.svelte";
+import { robot, send, onAny, isOpen, goOffline, goOnline } from "./robot.svelte";
 import { log, onLog, toast } from "./log.svelte";
 import { ask } from "./ask.svelte";
 import { settings } from "./settings.svelte";
@@ -14,7 +14,9 @@ type StepDef = Record<string, unknown> & { text?: string; else?: string };
 export interface TestFile { type: "sbr-test"; name?: string; about?: string; steps: StepDef[] }
 interface StepResult { i: number; kind: string; text: string; start: number; end?: number; result?: string; note?: string }
 
-const KINDS = ["say", "wait", "waitFor", "drive", "set", "cmd", "record", "saveRecording", "checkSaveRefused", "mark"] as const;
+const KINDS = ["say", "wait", "waitFor", "offline", "drive", "spin", "set", "cmd", "record", "saveRecording", "checkSaveRefused", "mark"] as const;
+const DRIVE_GAP_MS = 500;
+const SPIN_MAX = 0.5;  // A: the robot's own limit for test currents (kTestCurrentMaxA)
 const CMDS = ["timingReset", "pause", "resume"];
 const kindOf = (s: StepDef) => KINDS.find((k) => k in s);
 
@@ -25,7 +27,9 @@ export function stepText(s: StepDef): string {
     case "say": return String(s.say);
     case "wait": return `Wait ${s.wait} s`;
     case "waitFor": return `Wait until ${s.waitFor}`;
+    case "offline": return `This page offline for ${s.offline} s`;
     case "drive": { const d = s.drive as number[]; return `Drive: turn ${d[0]}, move ${d[1]} for ${s.for} s`; }
+    case "spin": { const d = s.spin as number[]; return `Spin the wheels: ${d[0]} A left, ${d[1]} A right for ${s.for} s`; }
     case "set": return "Set " + Object.entries(s.set as object).map(([a, b]) => `${a} = ${b}`).join(", ");
     case "cmd": return String(s.cmd);
     case "record": return `Record ${s.record} s`;
@@ -87,6 +91,8 @@ export async function startTest(): Promise<void> {
   if (!isOpen()) { toast("Not connected", false); return; }
   if (test.steps.some((s) => "drive" in s) &&
       !await ask("Start the test?", "It drives the robot by itself. Clear the space it needs and stay close enough to catch it. Touching the controls or moving a gamepad stick stops it.", "Start")) return;
+  if (test.steps.some((s) => "spin" in s) &&
+      !await ask("Start the test?", "It spins the wheels by itself, up to full speed. Put the robot on its stand with both wheels off the floor, and keep hands and cables clear of them.", "Start")) return;
   await run(test);
 }
 
@@ -101,12 +107,12 @@ async function run(test: TestFile): Promise<void> {
     recordings: {} as Record<string, string>, restored: {} as Record<string, number>,
   } as Record<string, unknown> & { steps: StepResult[]; events: [number, string][]; messages: [number, unknown][];
     recordings: Record<string, string>; restored: Record<string, number> };
-  const live = { t: null as Telemetry | null };  // the latest telemetry
+  const live = { t: null as Telemetry | null, at: 0 };  // the latest telemetry, and when (ms into the test)
   const notices: [number, string][] = [];
   const changed: Record<string, number> = {};
   const offAny = onAny((m) => {
     R.messages.push([now(), m]);
-    if (m.type === "telemetry") live.t = m as unknown as Telemetry;
+    if (m.type === "telemetry") { live.t = m as unknown as Telemetry; live.at = now(); }
     if (m.type === "notice") notices.push([now(), String(m.text)]);
   });
   const offLog = onLog((text) => R.events.push([now(), text]));
@@ -121,15 +127,41 @@ async function run(test: TestFile): Promise<void> {
       await sleep(Math.min(100, end - performance.now()));
     }
   };
-  const fetchRecording = async (name: string) => {
-    for (let i = 0; !stopWhy && live.t?.cap?.state !== "done"; i++) {
-      if (live.t?.cap?.state === "idle" && i > 20) throw new Error("nothing recorded");
-      ui(`Recording... ${live.t?.cap ? (live.t.cap.n / 960).toFixed(1) : 0} s`);
+  // Only telemetry that came after `since` counts: an old "done" (from the
+  // last recording, or from before a dropped connection) must not fetch the
+  // last recording again (2026-12-22: the second push test saved the first).
+  let recordSince = 0, recordSecs = 0;
+  const startRecording = async (secs: number, trigger: string) => {
+    for (let tries = 0; ; tries++) {
+      while (!stopWhy && !isOpen()) { ui("Waiting for the connection..."); await sleep(250); }
+      const at = now();
+      send({ cmd: "capture", seconds: secs, trigger });
+      const end = performance.now() + 3000;
+      while (!stopWhy && performance.now() < end) {
+        const st = live.at > at ? live.t?.cap?.state : undefined;
+        if (st === "recording" || st === "armed") { recordSince = at; recordSecs = secs; return; }
+        await sleep(100);
+      }
+      if (stopWhy) return;
+      if (tries >= 2) throw new Error("the recording didn't start");
+    }
+  };
+  // The step's own text stays up while it records (it says what to do, such
+  // as "push it now"), with the time left.
+  const fetchRecording = async (name: string, text = "Recording") => {
+    while (!stopWhy && !(isOpen() && live.at > recordSince && live.t?.cap?.state === "done")) {
+      if (live.at > recordSince && live.t?.cap?.state === "idle") throw new Error("nothing recorded");
+      const done = Math.min(1, (live.t?.cap?.n ?? 0) / 960 / (recordSecs || 1));
+      ui(isOpen() ? `${text} (${Math.max(0, Math.ceil(recordSecs * (1 - done)))} s)` : "Waiting for the connection...", done);
       await sleep(200);
     }
     if (stopWhy) return "stopped";
     ui("Fetching the recording...");
-    const r = await fetch("/capture.csv", { cache: "no-store" });
+    let r = await fetch("/capture.csv", { cache: "no-store" });
+    for (let i = 0; r.status === 503 && i < 20 && !stopWhy; i++) {  // still sending one: wait
+      await sleep(1000);
+      r = await fetch("/capture.csv", { cache: "no-store" });
+    }
     if (!r.ok) throw new Error("download failed: " + r.status);
     R.recordings[name] = await r.text();
     return `${R.recordings[name].split("\n").length - 2} samples`;
@@ -137,6 +169,9 @@ async function run(test: TestFile): Promise<void> {
 
   stopWhy = null;
   tests.running = true;
+  // A reload or leaving the page ends the test and loses its results: the browser asks first.
+  const keep = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+  addEventListener("beforeunload", keep);
   tests.results = R.steps;
   log(`Test started: ${test.name || "(no name)"}`);
   for (let i = 0; i < test.steps.length && !stopWhy; i++) {
@@ -153,21 +188,56 @@ async function run(test: TestFile): Promise<void> {
       } else if (kind === "wait") {
         await countdown(+(s.wait as number) || 0, text);
       } else if (kind === "waitFor") {
+        // Only telemetry that came after this step started: after a time
+        // offline, the last one from before would still say balancing.
         const limit = +(s.timeout as number) || 120, end = performance.now() + limit * 1000;
-        while (!stopWhy && live.t?.state !== s.waitFor) {
+        const fresh = () => isOpen() && live.at > step.start;
+        while (!stopWhy && !(fresh() && live.t?.state === s.waitFor)) {
           if (performance.now() > end) throw new Error(`not ${s.waitFor} after ${limit} s`);
-          ui(`${text} (now: ${live.t?.state ?? "no data"})`);
+          ui(`${text} (now: ${fresh() ? live.t?.state : isOpen() ? "waiting for data" : "not connected"})`);
           await sleep(200);
         }
+      } else if (kind === "offline") {
+        const secs = Math.max(1, +(s.offline as number) || 0);
+        goOffline(secs * 1000);
+        await countdown(secs, text);
+        goOnline();
       } else if (kind === "drive") {
-        if (live.t?.state !== "balancing") throw new Error("not balancing");
+        // A short break in balancing (the IMU dropping out for 0.1 s, H-1) is
+        // ridden over and noted; longer than DRIVE_GAP_MS stops the test.
         const c = (v: unknown) => Math.max(-1, Math.min(1, +(v as number) || 0));
         const d = s.drive as unknown[];
+        let since = live.t?.state === "balancing" ? 0 : performance.now(), breaks = 0;
         await countdown(+(s.for as number) || 0, text, () => {
-          if (live.t?.state !== "balancing") stopTest("it stopped balancing");
-          else autoDrive(c(d[0]), c(d[1]), () => stopTest("you took over"));
+          if (live.t?.state === "balancing") {
+            since = 0;
+            autoDrive(c(d[0]), c(d[1]), () => stopTest("you took over"));
+          } else if (!since) {
+            since = performance.now();
+            breaks++;
+          } else if (performance.now() - since > DRIVE_GAP_MS) {
+            stopTest("it stopped balancing");
+          }
         });
         autoStop();
+        if (breaks) step.note = `rode over ${breaks} short break${breaks > 1 ? "s" : ""} in balancing`;
+      } else if (kind === "spin") {
+        // Test currents through the robot's safety gate, which needs it paused
+        // with the motors on; it goes back to 0 A by itself without a repeat.
+        const st = live.t?.state;
+        if (st !== "paused" && st !== "tipped") throw new Error(st === "motors-off" ? "motors off: start them first" : `not paused (${st ?? "no data"})`);
+        const c = (v: unknown) => Math.max(-SPIN_MAX, Math.min(SPIN_MAX, +(v as number) || 0));
+        const d = s.spin as unknown[];
+        let last = 0;
+        try {
+          await countdown(+(s.for as number) || 0, text, () => {
+            if (performance.now() - last < 300) return;
+            last = performance.now();
+            send({ cmd: "drv", op: "test", l: c(d[0]), r: c(d[1]) });
+          });
+        } finally {
+          send({ cmd: "drv", op: "test", l: 0, r: 0 });
+        }
       } else if (kind === "set") {
         for (const [k, v] of Object.entries(s.set as Record<string, number>)) {
           if (!(k in settings.values)) throw new Error("no setting " + k);
@@ -180,10 +250,9 @@ async function run(test: TestFile): Promise<void> {
         send(s.cmd === "pause" || s.cmd === "resume" ? { cmd: "pause", paused: s.cmd === "pause" } : { cmd: s.cmd });
         await sleep(300);
       } else if (kind === "record") {
-        send({ cmd: "capture", seconds: Math.min(60, Math.max(1, Math.round(+(s.record as number)))), trigger: s.trigger === "balance" ? "balance" : "now" });
         ui(text);
-        await sleep(600);
-        if (!s.background) step.note = await fetchRecording(String(s.name || `step${i + 1}`));
+        await startRecording(Math.min(60, Math.max(1, Math.round(+(s.record as number)))), s.trigger === "balance" ? "balance" : "now");
+        if (!s.background) step.note = await fetchRecording(String(s.name || `step${i + 1}`), text);
       } else if (kind === "saveRecording") {
         step.note = await fetchRecording(String(s.saveRecording));
       } else if (kind === "checkSaveRefused") {
@@ -217,6 +286,7 @@ async function run(test: TestFile): Promise<void> {
   R.settingsEnd = { ...settings.values };
   offAny();
   offLog();
+  removeEventListener("beforeunload", keep);
   tests.running = false;
   tests.current = -1;
   tests.hasResults = true;

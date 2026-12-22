@@ -1,0 +1,22 @@
+== sbr-stage-8-driving-20261222-2118.json: Stage 8 driving, firmware 0.12.0 (download fix), 2026-12-22 21:18
+C-9 (worked out from the recordings and the telemetry; stage5_report.py doesn't read Stage 8 files)
+All 26 steps ok; four different recordings. No gap over 0.5 s between telemetry messages in the whole
+run (the first run lost the connection after every recording download): the download fix works.
+  push forward: peak +14.3 cm 0.5 s after the push, tilt peak -9.6 deg; back within 1.1 cm of its
+    target, settled (within 1 cm) 2.1 s after the push. Pass (target: back within 3 cm).
+  push back: the push came 2 s before Continue was pressed, so it's in the telemetry, not the
+    recording. Peak -13.4 cm (perr -4.63 rad); then it stopped 7.2 cm (2.47 rad of wheel) short of
+    its target and stayed there for over 25 s, until the speed steps moved the target. Fail
+    (target: back within 3 cm). Not a fault: standing still it holds 0.1 to 0.15 A, with the sign
+    following the position error, so it rests where kPos x error (0.069 A/rad) balances a steady
+    load (floor slope, cable or friction). Its resting tilt went from -1.0 to +2.0 deg with it,
+    and the accelerometer agrees (ax -0.034 g), so the tilt estimate is right. Over the run the
+    resting tilt went from -1.2 to +2.1 deg, depending on where it stood. The prompt now says to
+    press Continue first.
+  speed steps (0.5 m/s, accel 0.65 m/s^2): forward peak 0.616 m/s (+22 %), back 0.582 m/s (+15 %).
+    Fail (target under 10 %): tuning, the same as the first run. Ended 6.9 cm from where it started.
+  spins (turnMax 180 deg/s): yaw rate peaks +193 / -188 deg/s.
+  heading drift, 5 min standing: +4.9 deg, a straight-line fit +0.97 deg/min. Pass (target under
+    2 deg/min).
+  IMU dropouts: two (3.8 s and 85.8 s in, about 0.1 s each, H-1), ridden over.
+  latency while recording (every cycle): 327 to 344 us mean, max 719 us.

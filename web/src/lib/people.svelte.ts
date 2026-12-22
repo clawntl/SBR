@@ -4,7 +4,7 @@
 // it was remembered as the owner. The robot decides who may do what
 // (firmware/src/app/People.h) and refuses the rest; the page only hides or
 // greys out what this device may not do, and shows who is on it.
-import { gate, on, onConnect, send } from "./robot.svelte";
+import { gate, on, onConnect, send, robot } from "./robot.svelte";
 import { storageGet, storageSet } from "./storage";
 import { HANDHELDS } from "./pad/handheld";
 import { sha256, toHex, fromHex, concat } from "./sha256";
@@ -91,9 +91,20 @@ export const mustSetPassword = (): boolean => !!m() && isOwner() && !m()!.pw;
 gate.drive = () => canDrive();
 gate.pause = () => canPause();
 
+// Hello on every connection, again each 1.5 s until the robot answers with who's who: firmware
+// before 0.11.0 could drop a hello sent the moment the page connected (it then refused everything).
+let helloTimer: ReturnType<typeof setInterval> | null = null;
 onConnect(() => {
   const { kind } = deviceKind();
-  send({ cmd: "hello", id: myId(), name: myName(), kind, key: storageGet(KEY_KEY) ?? "" });
+  const hello = () => send({ cmd: "hello", id: myId(), name: myName(), kind, key: storageGet(KEY_KEY) ?? "" });
+  const at = Date.now();
+  hello();
+  if (helloTimer) clearInterval(helloTimer);
+  let tries = 0;
+  helloTimer = setInterval(() => {
+    if (!robot.connected || people.at >= at || people.full || ++tries > 10) { clearInterval(helloTimer!); helloTimer = null; return; }
+    hello();
+  }, 1500);
 });
 
 let tick: ReturnType<typeof setInterval> | null = null;

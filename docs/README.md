@@ -8,6 +8,7 @@
 | [guide/hardware.md](guide/hardware.md) | See the parts, pins, CAN bus and dimensions |
 | [guide/how-it-works.md](guide/how-it-works.md) | Understand the control loop, estimator, controller (LQR) and safety gate, with the equations |
 | [guide/development.md](guide/development.md) | Build, flash, test, or change the page |
+| [guide/stage5-checks.md](guide/stage5-checks.md) | Run the Stage 5 timing, Wi-Fi and gyro spectrum checks |
 | [gravity-filter.html](gravity-filter.html) | Follow the attitude estimator step by step (open it in a browser) |
 | [implementation-plan.md](implementation-plan.md) | Every technical detail: the spec the firmware is built to |
 | [overview.md](overview.md) | Read the original plan from November 2026 (kept for history; some parts are out of date) |

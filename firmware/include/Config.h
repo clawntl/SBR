@@ -2,7 +2,7 @@
 #pragma once
 
 #define FW_NAME    "SBR controller"
-#define FW_VERSION "0.10.0"
+#define FW_VERSION "0.12.1"
 #define FW_STAGE   8
 
 // The git revision (FW_GIT_REV) is in BuildInfo.h, written by
@@ -72,6 +72,11 @@ constexpr float kTestCurrentMaxA     = 0.5f;  // `cur`
 constexpr uint32_t kTestCurrentMs    = 2000;  // `cur` goes to 0 A without a repeat
 constexpr float kTiltCutoutDeg       = 25.0f;
 constexpr float kSideCutoutDeg       = 30.0f;
+// Runaway cut-out (spec §7.7): wheel speed this far from its reference for
+// this long. 60 rad/s is 1.7 m/s with these wheels: above any push it can
+// still recover from, well below the free top speed (about 138 rad/s).
+constexpr float kRunawayRadS         = 60.0f;
+constexpr float kRunawayS            = 0.3f;
 // Gyro bias about the vertical (heading drift), learned at rest: no rotation
 // above kRestRate for kRestS. Tight enough that holding it by hand doesn't count.
 constexpr float kRestRate            = 0.02f;  // rad/s (1.1 deg/s)

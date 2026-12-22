@@ -97,9 +97,13 @@ it up and hold it still.
 | Creeps forwards | Lower **Balance angle** (Tune). Creeps backwards: raise it |
 | Turns by itself | Pause, let it rest leaning on its ring, then **Tune, IMU, Zero…** and don't touch it for 3 s |
 | Won't start its motors | Driver lights orange: charge the battery. Magenta: set the battery type and cells (Drivers, Power). Or press **Start motors** |
+| Stops by itself and lies down | "Battery empty": charge it; it won't start again until then. "Wheels ran away": it was lifted, or its wheels spun or slipped; stand it up and Resume |
 | Loses its IMU (bright red light) | A known loose connection on the IMU breakout until the controller PCB; reseat it |
 
 ## Battery type
 
 Set it once: **Drivers, Power**, choose the type and number of cells (on a bench supply: **DC supply**), then
 **Set** and **Save & restart**. A wrong type shows the wrong charge and stops at the wrong voltage.
+
+When it gets low (3S Li-ion: 10.2 V) every page says so. When it's empty (9.0 V) the robot stops driving, holds
+still for 5 s and then lets go onto its rings: catch it if you can.

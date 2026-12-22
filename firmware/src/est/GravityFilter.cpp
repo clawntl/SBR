@@ -2,6 +2,8 @@
 
 #include <math.h>
 
+#include "util/Hot.h"
+
 namespace {
 
 constexpr float kTwoPi       = 6.28318530717959f;
@@ -34,7 +36,7 @@ void GravityFilter::reset(const Vec3 &u0)
     init_ = true;
 }
 
-Vec3 GravityFilter::predictedForce(const GravityInput &in) const
+SBR_HOT Vec3 GravityFilter::predictedForce(const GravityInput &in) const
 {
     if (!cfg_.leverArm) return Vec3();
 
@@ -63,7 +65,7 @@ Vec3 GravityFilter::predictedForce(const GravityInput &in) const
     return aRef + cross(alpha_, r) + cross(w_, cross(w_, r));
 }
 
-void GravityFilter::update(const GravityInput &in)
+SBR_HOT void GravityFilter::update(const GravityInput &in)
 {
     if (!init_) {
         // First sample: start from the measured up direction.
@@ -123,13 +125,13 @@ void GravityFilter::rotateAboutY(float angle)
     alpha_ = rotateY(alpha_, angle);
 }
 
-float GravityFilter::theta() const { return atan2f(-u_.x, u_.z); }
+SBR_HOT float GravityFilter::theta() const { return atan2f(-u_.x, u_.z); }
 
-float GravityFilter::lambda() const { return asinf(clampf(u_.y, -1.0f, 1.0f)); }
+SBR_HOT float GravityFilter::lambda() const { return asinf(clampf(u_.y, -1.0f, 1.0f)); }
 
-bool GravityFilter::poseValid() const { return fabsf(u_.y) <= kSin60; }
+SBR_HOT bool GravityFilter::poseValid() const { return fabsf(u_.y) <= kSin60; }
 
-RingSupport ringSupport(float theta, float a, float b)
+SBR_HOT RingSupport ringSupport(float theta, float a, float b)
 {
     const float s = sinf(theta), c = cosf(theta);
     const float k = a * a - b * b;
@@ -199,7 +201,7 @@ RingShape::RingShape(const RingProfile &p, float dC) : a_(p.a), b_(p.b)
     flatLen_ = static_cast<float>(len);
 }
 
-RingSupport RingShape::support(float theta) const
+SBR_HOT RingSupport RingShape::support(float theta) const
 {
     const float t = fabsf(theta);
     if (!flats_ || t >= blendEnd_) return ringSupport(theta, a_, b_);
@@ -233,7 +235,7 @@ float wheelContactLimit(const RingShape &ring, float dC, float rW)
     return lo;
 }
 
-ContactMode nextContactMode(ContactMode current, float theta, float thetaC, float hysteresis)
+SBR_HOT ContactMode nextContactMode(ContactMode current, float theta, float thetaC, float hysteresis)
 {
     const float a = fabsf(theta);
     if (current == ContactMode::Wheel && a > thetaC + hysteresis) return ContactMode::Ring;
@@ -241,7 +243,7 @@ ContactMode nextContactMode(ContactMode current, float theta, float thetaC, floa
     return current;
 }
 
-void GravityFilter::correctTurnRate(float trueRate, float gainDt)
+SBR_HOT void GravityFilter::correctTurnRate(float trueRate, float gainDt)
 {
     const Vec3 db = u_ * ((psiDot() - trueRate) * gainDt);
     b_.x = clampf(b_.x + db.x, -cfg_.biasLimit, cfg_.biasLimit);

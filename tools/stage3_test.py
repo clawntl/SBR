@@ -13,7 +13,8 @@ Run it with PlatformIO's Python (it already has pyserial):
 Options: --port COM17, --tests angle,slide,swing, --warmup 120 (s), --still-std 0.02 (deg)
 
 Close any other serial monitor first (the port can only be opened once).
-Uses only the existing console commands: ver, imu, zero, peak, stream e/off.
+Uses only the existing console commands: ver, imu, zero, peak, stream e/off, diag on/off
+(firmware 0.12.0 on runs the no-comp filter and the SFLP gravity vector only with `diag on`).
 """
 import argparse
 import json
@@ -495,6 +496,10 @@ def main():
     try:
         link.send("stream off")
         time.sleep(0.3)
+        try:  # 0.12.0 on: the no-comp and SFLP angles only run with diag on
+            link.command("diag on", re.compile(r"diag: on"), timeout=2)
+        except TimeoutError:
+            pass  # older firmware: they always run
         results["firmware"] = read_banner(link)
         fw = results["firmware"]
         print(f"Connected on {port}: {fw['name']} {fw['version']} (stage {fw['stage']}), git {fw['git']}")
@@ -531,6 +536,7 @@ def main():
     finally:
         results["finished"] = datetime.now().isoformat(timespec="seconds")
         save()
+        link.send("diag off")
         link.close()
         print(f"\nResults: {paths['md']}\n         {paths['json']}\n         {paths['log']}")
 

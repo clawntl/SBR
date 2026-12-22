@@ -5,6 +5,7 @@
 #include <WiFi.h>
 #include <esp_http_server.h>
 #include <esp_wifi.h>
+#include <freertos/semphr.h>
 #include <lwip/sockets.h>
 #include <new>
 #include <stdarg.h>
@@ -13,7 +14,6 @@
 
 #include "BuildInfo.h"
 #include "Config.h"
-#include "WebIndexHtml.h"
 #include "WebNewHtml.h"
 #include "WebPadsJson.h"
 #include "WebPortalHtml.h"
@@ -182,31 +182,42 @@ void telemetryJson(Text &t, const ControlTask::Snapshot &s, bool running)
         ++heard;
     }
     const float batt = heard ? sum / heard : 0.0f;
-    const bool low   = (flags & (Minifoc::kFlagBatteryLow | Minifoc::kFlagBatteryCritical)) != 0;
+    // Control loop rate: wake-ups by INT1 since the last message (100 ms
+    // apart); kept over a shorter gap (`web json` in between).
+    static uint32_t lastCycles = 0;
+    static int64_t lastUs      = 0;
+    static float hz            = 0.0f;
+    const float gapS = (s.tUs - lastUs) * 1e-6f;
+    if (gapS >= 0.05f) {
+        hz         = lastUs ? (s.imu.cycles - lastCycles) / gapS : 0.0f;
+        lastCycles = s.imu.cycles;
+        lastUs     = s.tUs;
+    }
     // The battery as the drivers are set up for it: from the first that says.
     const bool first = !isnan(s.link[0].cfg.param[DriverConfig::Battery]);
     const DriverConfig &cfg = s.link[first ? 0 : 1].cfg;
     const int type  = isnan(cfg.param[DriverConfig::Battery]) ? -1 : static_cast<int>(cfg.param[DriverConfig::Battery]);
     const int cells = isnan(cfg.param[DriverConfig::Cells]) ? 0 : static_cast<int>(cfg.param[DriverConfig::Cells]);
+    // Only what the page (or a test's results file) reads: keep it that way.
     t.add("{\"type\":\"telemetry\",\"t\":%lu,\"state\":\"%s\",\"paused\":%s,\"tilt\":%.2f,\"rate\":%.2f,"
-          "\"sp\":%.2f,\"dev\":%.2f,\"phi\":%.2f,\"wheel\":%.2f,\"wl\":%.2f,\"wr\":%.2f,\"yaw\":%.2f,"
+          "\"sp\":%.2f,\"dev\":%.2f,\"wheel\":%.2f,\"wl\":%.2f,\"wr\":%.2f,\"yaw\":%.2f,"
           "\"lqr\":%.3f,\"cl\":%.3f,\"cr\":%.3f,\"ml\":%.3f,\"mr\":%.3f,\"perr\":%.3f,\"vref\":%.2f,"
-          "\"hdg\":%.2f,\"herr\":0,\"yref\":%.2f,\"ycur\":%.3f,\"pitch\":%.2f,",
+          "\"hdg\":%.2f,\"yref\":%.2f,\"ycur\":%.3f,\"pitch\":%.2f,",
           static_cast<unsigned long>(millis()), state, paused ? "true" : "false", tilt,
-          s.est.thetaDot * kDeg, sp, tilt - sp, s.phi, s.phiDot, s.link[0].velocity, s.link[1].velocity,
+          s.est.thetaDot * kDeg, sp, tilt - sp, s.phiDot, s.link[0].velocity, s.link[1].velocity,
           s.est.psiDot * kDeg, s.iCmd[0] + s.iCmd[1], s.iCmd[0], s.iCmd[1], s.link[0].iq, s.link[1].iq,
           s.phi - s.phiRef, s.speedRef, s.est.psi * kDeg, s.turnRef * kDeg, 0.5f * (s.iCmd[1] - s.iCmd[0]),
           s.est.lambda * kDeg);
-    t.add("\"gx\":%.2f,\"gy\":%.2f,\"gz\":%.2f,\"ax\":%.3f,\"ay\":%.3f,\"az\":%.3f,\"hz\":962,\"jx\":%.2f,"
-          "\"jy\":%.2f,\"src\":\"%s\",\"batt\":%.2f,\"battL\":%.2f,\"battR\":%.2f,\"battKnown\":%s,"
-          "\"battPct\":%d,\"battMins\":-3,\"battLow\":%s,\"battType\":%d,\"battCells\":%d,\"battFlags\":%u,\"drv\":[",
-          s.gyro[0] * kDeg, s.gyro[1] * kDeg, s.gyro[2] * kDeg, s.accel[0], s.accel[1], s.accel[2],
-          -s.drive[1], s.drive[0], s.drive[0] != 0.0f || s.drive[1] != 0.0f ? "web" : "none",
+    t.add("\"gx\":%.2f,\"gy\":%.2f,\"gz\":%.2f,\"ax\":%.3f,\"ay\":%.3f,\"az\":%.3f,\"hz\":%.0f,"
+          "\"batt\":%.2f,\"battL\":%.2f,\"battR\":%.2f,\"battKnown\":%s,"
+          "\"battPct\":%d,\"battType\":%d,\"battCells\":%d,\"battFlags\":%u,"
+          "\"battLevel\":\"%s\",\"gate\":%u,\"trip\":%u,\"drv\":[",
+          s.gyro[0] * kDeg, s.gyro[1] * kDeg, s.gyro[2] * kDeg, s.accel[0], s.accel[1], s.accel[2], hz,
           batt, volts[0], volts[1], heard ? "true" : "false", Battery::percent(type, cells, batt),
-          low ? "true" : "false", type, cells, flags & 0x70u);
+          type, cells, flags & 0x70u, battLevelName(s.batt), s.gate, s.tripGate);
     for (int i = 0; i < 2; ++i) {
         const DriverLink &l = s.link[i];
-        t.add("%s{\"link\":\"%s\",\"flags\":%u,\"tries\":0,\"iq\":%.3f,\"id\":%.3f}", i ? "," : "",
+        t.add("%s{\"link\":\"%s\",\"flags\":%u,\"iq\":%.3f,\"id\":%.3f}", i ? "," : "",
               kLink[static_cast<int>(l.state)], l.flags, l.iq, l.id);
     }
     static const char *const kCap[] = {"idle", "armed", "recording", "done"};
@@ -217,12 +228,20 @@ void telemetryJson(Text &t, const ControlTask::Snapshot &s, bool running)
     // except the maxima (timingReset).
     t.add(",\"tm\":{\"cyc\":%u,\"cycMax\":%u,\"lat\":%u,\"latMax\":%u,\"gapMax\":%u,\"longGaps\":%lu,"
           "\"cycles\":%lu,\"intTimeouts\":%lu,\"overruns\":%lu,\"late\":%lu,\"spiErrors\":%lu,"
-          "\"dtGlitches\":%lu,\"sendFail\":%lu,\"dropped\":%lu}}",
+          "\"dtGlitches\":%lu,\"sendFail\":%lu,\"dropped\":%lu",
           s.cycleUs, s.cycleMaxUs, s.latencyUs, s.latencyMaxUs, s.gapMaxUs, static_cast<unsigned long>(s.longGaps),
           static_cast<unsigned long>(s.imu.cycles), static_cast<unsigned long>(s.imu.intTimeouts),
           static_cast<unsigned long>(s.imu.overruns), static_cast<unsigned long>(s.imu.late),
           static_cast<unsigned long>(s.imu.spiErrors), static_cast<unsigned long>(s.imu.dtGlitches),
           static_cast<unsigned long>(s.sendFail), static_cast<unsigned long>(s.telemetryDropped));
+    // Where the cycle time goes since timingReset: mean and max per part, us.
+    const ControlTask::CycleParts &p = s.parts;
+    t.add(",\"parts\":{\"n\":%lu", static_cast<unsigned long>(p.n));
+    for (int i = 0; i < ControlTask::kPartCount; ++i) {
+        const double mean = p.n > 0 ? static_cast<double>(p.sum[i]) / p.n : 0.0;
+        t.add(",\"%s\":[%.1f,%u]", ControlTask::cyclePartName(i), mean, p.max[i]);
+    }
+    t.add("}}}");  // parts, tm, the message
 }
 
 // A number, or null if not known.
@@ -286,9 +305,34 @@ struct Client {
     uint32_t okAt;  // last time it had room
     bool closing;
     int8_t dev;     // its device (People.h) once it has said hello, else -1: it may only watch
+    bool greeted;   // has had the settings list and the rest (greetNew)
 };
 
 Client *clientOf(int fd) { return static_cast<Client *>(httpd_sess_get_ctx(gServer, fd)); }
+
+// A connection's Client, made on first need: by greetNew (web task, every
+// 100 ms) or by the page's hello (server task), whichever comes first. The
+// page says hello the moment it connects; before 0.11.0 a hello that beat
+// greetNew was dropped, leaving the page with no device (everything refused)
+// and its old view of who owns.
+SemaphoreHandle_t gClientLock = nullptr;
+volatile bool gCaptureSending = false;  // a recording is being sent (captureTask)
+
+Client *ensureClient(int fd)
+{
+    if (gClientLock == nullptr) return nullptr;
+    xSemaphoreTake(gClientLock, portMAX_DELAY);
+    Client *c = clientOf(fd);
+    if (c == nullptr && (c = new (std::nothrow) Client{millis(), false, -1, false}) != nullptr) {
+        httpd_sess_set_ctx(gServer, fd, c, [](void *p) {  // the connection has closed (server task)
+            auto *gone = static_cast<Client *>(p);
+            if (gone->dev >= 0) Settings::people().closed(gone->dev, millis());
+            delete gone;
+        });
+    }
+    xSemaphoreGive(gClientLock);
+    return c;
+}
 
 void closeClient(int fd, Client *c, const char *why)
 {
@@ -358,17 +402,12 @@ void greetNew(const ControlTask::Snapshot &s)
     if (httpd_get_client_list(gServer, &n, fds) != ESP_OK) return;
     for (size_t i = 0; i < n; ++i) {
         const int fd = fds[i];
-        if (httpd_ws_get_fd_info(gServer, fd) != HTTPD_WS_CLIENT_WEBSOCKET ||
-            clientOf(fd) != nullptr) {
-            continue;
-        }
-        auto *c = new (std::nothrow) Client{millis(), false, -1};
-        if (c == nullptr) continue;
-        httpd_sess_set_ctx(gServer, fd, c, [](void *p) {  // the connection has closed (server task)
-            auto *gone = static_cast<Client *>(p);
-            if (gone->dev >= 0) Settings::people().closed(gone->dev, millis());
-            delete gone;
-        });
+        if (httpd_ws_get_fd_info(gServer, fd) != HTTPD_WS_CLIENT_WEBSOCKET) continue;
+        const Client *known = clientOf(fd);
+        if (known != nullptr && known->greeted) continue;
+        Client *c = ensureClient(fd);
+        if (c == nullptr || c->greeted) continue;
+        c->greeted = true;
         timeval limit = {};
         limit.tv_sec  = kSendMs / 1000;
         setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &limit, sizeof(limit));
@@ -456,6 +495,7 @@ void sendPeople()
 // thing on every connection). No room: it's told, and closed.
 void hello(int fd, Client *c, const char *msg)
 {
+    if (c == nullptr) c = ensureClient(fd);  // it spoke before greetNew saw it
     if (c == nullptr) return;
     char id[40] = "", name[64] = "", key[40] = "";
     WifiText::jsonString(msg, "id", id, sizeof(id));
@@ -464,7 +504,13 @@ void hello(int fd, Client *c, const char *msg)
     const char *k = valueOf(msg, "kind");
     const uint8_t kind = isString(k, "phone") ? People::Phone : isString(k, "handheld") ? People::Handheld : People::Pc;
     People &pp = Settings::people();
-    if (c->dev >= 0) pp.closed(c->dev, millis());  // said hello twice
+    if (c->dev >= 0 && c->dev == pp.byId(id)) {  // the same again (the page asks when it hears nothing): just answer
+        Text t(gBuf, sizeof(gBuf));
+        peopleJson(t, c->dev);
+        sendTo(fd, t);
+        return;
+    }
+    if (c->dev >= 0) pp.closed(c->dev, millis());  // said hello twice, as another device
     c->dev = static_cast<int8_t>(pp.hello(id, name, kind, key, millis()));
     if (c->dev < 0) {
         Text t(gBuf, sizeof(gBuf));
@@ -541,6 +587,28 @@ bool fromOwner(httpd_req_t *req)
 
 // Saves a finished gyro zeroing (the robot is Disabled then, so the flash
 // write can't upset the balance) and tells the pages.
+// Messages for every page (spec §7.7): the battery getting low or empty, and
+// why the motors stopped when it wasn't a fall.
+void safetyNotices(const ControlTask::Snapshot &s)
+{
+    static BattLevel shown = BattLevel::None;
+    static RunState was    = RunState::Disabled;
+    if (s.batt > shown && s.batt >= BattLevel::Low) {
+        const bool active = s.state == RunState::Active;
+        notice(s.batt == BattLevel::Low ? "Battery low: charge it soon"
+               : s.batt == BattLevel::Critical ? "Battery critical: motors off. Charge it now"
+               : active ? "Battery empty: it stops, then lets go in 5 s. Catch it"
+                        : "Battery empty: charge it before balancing",
+               false);
+    }
+    shown = s.batt;
+    if (s.state == RunState::Tripped && was != RunState::Tripped) {
+        if (s.tripGate & SafetyGate::kRunaway) notice("Wheels ran away: motors off", false);
+        else if (s.tripGate & SafetyGate::kBattery) notice("Battery empty: motors off", false);
+    }
+    was = s.state;
+}
+
 void followGyroZero(const ControlTask::Snapshot &s)
 {
     static GyroZeroState last = GyroZeroState::Idle;
@@ -679,6 +747,7 @@ void broadcast(void *)
     }
     greetNew(s);
     followGyroZero(s);
+    if (running) safetyNotices(s);
     People &pp = Settings::people();
     if (gOwnerReset) {
         gOwnerReset = false;
@@ -864,8 +933,10 @@ void handleMessage(int fd, const char *msg)
         }
     } else if (isString(cmd, "pause")) {
         const char *v = valueOf(msg, "paused");
+        ControlTask::Snapshot s;
         if (v && strncmp(v, "false", 5) == 0) {
-            if (!ControlTask::balance()) notice("Not ready", false);
+            if (ControlTask::read(s) && s.batt >= BattLevel::Empty) notice("Battery empty: charge it first", false);
+            else if (!ControlTask::balance()) notice("Not ready", false);
         } else {
             ControlTask::stop();
         }
@@ -906,7 +977,9 @@ void handleMessage(int fd, const char *msg)
         ControlTask::resetTiming();
     } else if (isString(cmd, "capture")) {
         const char *secs = valueOf(msg, "seconds"), *trig = valueOf(msg, "trigger");
-        if (!secs || !Telemetry::captureStart(atoi(secs), trig && isString(trig, "balance"))) {
+        if (gCaptureSending) {
+            notice("Still sending the last recording", false);  // a new one would overwrite it mid-send
+        } else if (!secs || !Telemetry::captureStart(atoi(secs), trig && isString(trig, "balance"))) {
             notice("Can't record that", false);
         }
     } else if (isString(cmd, "captureCancel")) {
@@ -956,21 +1029,47 @@ esp_err_t wsHandler(httpd_req_t *req)
     return err;
 }
 
-// The last recording, as CSV.
+// The last recording, as CSV. 60 s is about 9 MB and takes many seconds: like
+// the controller drawings, a task of its own sends it, so the server's one
+// task stays free for Pause, drive frames and telemetry (a 15 s recording held
+// it for 7 s and the page's connection dropped, 2026-12-22). One at a time; a
+// new recording waits until it's sent (gCaptureSending).
+
+void captureTask(void *arg)
+{
+    auto *req = static_cast<httpd_req_t *>(arg);
+    httpd_resp_set_type(req, "text/csv");
+    httpd_resp_set_hdr(req, "Content-Disposition", "attachment; filename=\"sbr-recording.csv\"");
+    static char buf[4096];  // this task only (one at a time)
+    uint32_t row = 0;
+    bool ok = true;
+    for (size_t n; ok && (n = Telemetry::captureCsv(row, buf, sizeof(buf))) > 0;) {
+        ok = httpd_resp_send_chunk(req, buf, n) == ESP_OK;
+    }
+    if (ok) httpd_resp_send_chunk(req, nullptr, 0);
+    httpd_req_async_handler_complete(req);
+    gCaptureSending = false;
+    vTaskDelete(nullptr);
+}
+
 esp_err_t captureHandler(httpd_req_t *req)
 {
     if (Telemetry::captureStatus().state != Telemetry::CaptureState::Done) {
         httpd_resp_set_status(req, "409 Conflict");
         return httpd_resp_sendstr(req, "No recording finished");
     }
-    httpd_resp_set_type(req, "text/csv");
-    httpd_resp_set_hdr(req, "Content-Disposition", "attachment; filename=\"sbr-recording.csv\"");
-    static char buf[4096];  // HTTP server task only
-    uint32_t row = 0;
-    for (size_t n; (n = Telemetry::captureCsv(row, buf, sizeof(buf))) > 0;) {
-        if (httpd_resp_send_chunk(req, buf, n) != ESP_OK) return ESP_FAIL;
+    if (gCaptureSending) {
+        httpd_resp_set_status(req, "503 Service Unavailable");
+        return httpd_resp_sendstr(req, "Already sending the recording");
     }
-    return httpd_resp_send_chunk(req, nullptr, 0);
+    httpd_req_t *own = nullptr;
+    if (httpd_req_async_handler_begin(req, &own) != ESP_OK) return httpd_resp_send_500(req);
+    gCaptureSending = true;
+    if (xTaskCreatePinnedToCore(captureTask, "capture", 4096, own, 2, nullptr, 0) == pdPASS) return ESP_OK;
+    gCaptureSending = false;
+    httpd_resp_send_500(own);
+    httpd_req_async_handler_complete(own);
+    return ESP_OK;
 }
 
 // A whole page, or "304 Not Modified" if the browser has this very one: it asks
@@ -988,12 +1087,6 @@ esp_err_t sendPage(httpd_req_t *req, const uint8_t *gz, size_t len, const char *
     httpd_resp_set_type(req, "text/html");
     httpd_resp_set_hdr(req, "Content-Encoding", "gzip");
     return httpd_resp_send(req, reinterpret_cast<const char *>(gz), len);
-}
-
-// The old page (data/index.html), at /old until the Svelte page does everything.
-esp_err_t oldPageHandler(httpd_req_t *req)
-{
-    return sendPage(req, WEB_INDEX_HTML_GZ, WEB_INDEX_HTML_GZ_LEN, WEB_INDEX_HTML_ETAG);
 }
 
 // The page (web/, Svelte), at /.
@@ -1173,6 +1266,7 @@ esp_err_t redirectHandler(httpd_req_t *req, httpd_err_code_t)
 
 void webTask(void *)
 {
+    gClientLock = xSemaphoreCreateMutex();
     if (!Wireless::start()) Serial.println("WEB: own network FAILED (a joined network may still work)");
 
     httpd_config_t c   = HTTPD_DEFAULT_CONFIG();
@@ -1186,7 +1280,7 @@ void webTask(void *)
     c.keep_alive_idle     = 5;
     c.keep_alive_interval = 2;
     c.keep_alive_count    = 3;
-    c.max_uri_handlers = 12;  // 8 in use
+    c.max_uri_handlers = 12;  // 7 in use
     if (httpd_start(&gServer, &c) != ESP_OK) {
         Serial.println("WEB: server FAILED");
         vTaskDelete(nullptr);
@@ -1202,11 +1296,6 @@ void webTask(void *)
     page.method      = HTTP_GET;
     page.handler     = newPageHandler;
     httpd_register_uri_handler(gServer, &page);
-    httpd_uri_t oldPage = {};
-    oldPage.uri         = "/old";
-    oldPage.method      = HTTP_GET;
-    oldPage.handler     = oldPageHandler;
-    httpd_register_uri_handler(gServer, &oldPage);
     httpd_uri_t portal = {};
     portal.uri         = "/portal";
     portal.method      = HTTP_GET;

@@ -1,0 +1,29 @@
+{
+  "type": "sbr-test", "format": 1,
+  "name": "Stage 5 gyro spectrum",
+  "about": "About 1.5 minutes on the floor (check C-4): records every control cycle while it stands still, drives back and forth at three speeds and spins on the spot, to find frame resonances in the gyro. Top speed is set to 0.8 m/s and turn rate to 360 deg/s for the test and put back after.",
+  "steps": [
+    {"say": "Put the robot on a flat floor with 1.5 m clear in front and behind and 0.5 m each side. Stand it up so it balances, then press Continue. Hands off, but stay close enough to catch it."},
+    {"waitFor": "balancing", "timeout": 120},
+    {"set": {"vMax": 0.8, "turnMax": 360}},
+    {"record": 60, "name": "floor", "background": true, "text": "Recording"},
+    {"wait": 8, "text": "Standing still, hands off: the noise floor"},
+    {"drive": [0, 0.5], "for": 2, "text": "Forward, half speed"},
+    {"wait": 2, "text": "Stop"},
+    {"drive": [0, -0.5], "for": 2, "text": "Back, half speed"},
+    {"wait": 2, "text": "Stop"},
+    {"drive": [0, 1], "for": 1.5, "text": "Forward, full speed (0.8 m/s)"},
+    {"wait": 2.5, "text": "Stop"},
+    {"drive": [0, -1], "for": 1.5, "text": "Back, full speed"},
+    {"wait": 2.5, "text": "Stop"},
+    {"drive": [1, 0], "for": 3, "text": "Spin on the spot, right"},
+    {"wait": 2, "text": "Stop"},
+    {"drive": [-1, 0], "for": 3, "text": "Spin on the spot, left"},
+    {"wait": 2, "text": "Stop"},
+    {"drive": [0, 0.3], "for": 3, "text": "Forward, slowly"},
+    {"wait": 2, "text": "Stop"},
+    {"drive": [0, -0.3], "for": 3, "text": "Back, slowly"},
+    {"saveRecording": "floor", "text": "Standing still until the recording ends"},
+    {"say": "Done. You can pause it now.", "button": "Finish"}
+  ]
+}

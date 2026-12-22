@@ -1,8 +1,6 @@
 # Robot web page (Svelte)
 
-The page the robot serves on its own Wi-Fi (SBR, at 192.168.4.1). While
-it is being ported, the old page (`firmware/data/index.html`) is at
-**192.168.4.1/old**.
+The page the robot serves on its own Wi-Fi (SBR, at 192.168.4.1).
 
 It must work on a Pixel 6 in portrait and landscape, and on a Retroid Pocket
 G2 (gamepad), with no internet: everything is built into one HTML file.
@@ -18,7 +16,7 @@ Edge, then the phone icon (Ctrl+Shift+M), and pick a size (Pixel 6 is
 
 - **Simulated robot**: answers like the firmware (same messages and
   commands). Resume makes it "balance" after 1.5 s, and the joystick drives
-  it. The old page is at http://localhost:5173/old for comparison.
+  it.
 - **Real robot**: join the SBR Wi-Fi, run **Web page: real robot**, and
   the page on this PC talks to the robot (the PC still serves the page, so
   you don't need to flash to try a change).
@@ -83,8 +81,12 @@ Wi-Fi settings (scan, a wrong password, join, keep its own network on,
 forget, rename, BOOT held: `POST /sim/boot-hold`), and zeroing the IMU (a failed
 one first: `POST /sim/zero-moves`), and several people: the first device setting
 the owner password, a pretend device asking to drive (`POST /sim/fake?name=&kind=&ask=`,
-`/sim/fake-clear`), and a second browser watching, then tuning. `POST /sim/owner-reset`
-is the console's `owner reset`. The simulated robot answers driver commands,
+`/sim/fake-clear`), and a second browser watching, then tuning, and the safety
+messages: the battery running down (`POST /sim/battery?v=8.9` holds it at a
+voltage, no `v` puts it back) and a runaway (`POST /sim/lift`: lifted while it
+balances), a lost hello (`POST /sim/drop-hello`: the page must say it
+again), and the IMU dropping out for 0.15 s (`POST /sim/imu-stall`: a test's drive
+step rides over it). `POST /sim/owner-reset` is the console's `owner reset`. The simulated robot answers driver commands,
 firmware uploads, Wi-Fi commands and the people messages like the robot
 (`sim/people.mjs` is `People.h` in JavaScript: keep them in step).
 
@@ -127,7 +129,7 @@ the robot's first profiles.
 - `sim/`: the simulated robot (dev and preview servers only).
 - `tools/`: screenshots and page tests (`cdp.mjs` drives the browser).
 
-Saved choices (layout, stick side, folded cards, gamepad) use the old page's
-storage keys, so they carry over. Drive feel and profiles (`sbr.driveFeel`,
+Saved choices (layout, stick side, folded cards, gamepad) use the storage keys
+of the old page (removed in 0.12.0), so they carried over. Drive feel and profiles (`sbr.driveFeel`,
 `sbr.driveProfile`, `sbr.driveProfiles`), gamepad bindings (`sbr.padmap.<controller>`), the Tune lock
 (`sbr.tuneLock`) and the look (`sbr.theme`, `sbr.accent`) are the new page's own. Tune profiles are kept on the robot.

@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "can/MinifocProtocol.h"
+#include "util/Hot.h"
 
 struct DriverConfig {
     enum Param : uint8_t { Cells, Battery, PolePairs, Resistance, Inductance, Kv, CurrentLimit,
@@ -73,7 +74,7 @@ struct DriverConfig {
         return f;
     }
 
-    void onFrame(const uint8_t *d, uint8_t len)
+    SBR_HOT void onFrame(const uint8_t *d, uint8_t len)
     {
         using namespace Minifoc;
         switch (d[0]) {

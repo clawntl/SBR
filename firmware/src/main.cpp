@@ -13,6 +13,10 @@
 #include "control/ControlTask.h"
 #include "imu/Lsm6dsv16x.h"
 
+// The full clock (spec §1.1): the board file sets it and Arduino's startup
+// switches to it (the framework's own default is 240 MHz).
+static_assert(F_CPU == 320000000L, "the board file must run the CPU at 320 MHz");
+
 namespace {
 
 // Finds and sets up the IMU, then starts the control task. From then on only
@@ -72,6 +76,10 @@ void setup()
     }
 
     Console::printBanner();
+    if (getCpuFrequencyMhz() != F_CPU / 1000000) {
+        Serial.printf("CPU: WARNING: running at %lu MHz, not %lu\n",
+                      static_cast<unsigned long>(getCpuFrequencyMhz()), static_cast<unsigned long>(F_CPU / 1000000));
+    }
 
     // Tune profiles first: the page lists them even without an IMU.
     Settings::loadProfiles();

@@ -2,17 +2,17 @@
 <rect x="1" y="1" width="978" height="398" rx="14" fill="#ffffff" stroke="#d0d7de"/>
 <text x="26" y="40" font-size="20" fill="#1f2328" font-weight="700" text-anchor="start">One control cycle</text>
 <text x="26" y="63" font-size="14" fill="#57606a" font-weight="400" text-anchor="start">960 cycles a second: 1042 µs each. Times measured on the robot (console: drv).</text>
-<rect x="60" y="104" width="231.1" height="44" fill="#ddf4ff" stroke="#0969da" stroke-width="1.4"/>
-<text x="175.54702495201536" y="131" font-size="13" fill="#0969da" font-weight="650" text-anchor="middle">work</text>
-<rect x="291.1" y="104" width="628.9" height="44" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.4"/>
-<text x="605.5470249520154" y="131" font-size="14" fill="#57606a" font-weight="500" text-anchor="middle">free time, about 760 µs</text>
+<rect x="60" y="104" width="125.5" height="44" fill="#ddf4ff" stroke="#0969da" stroke-width="1.4"/>
+<text x="122.72552783109406" y="131" font-size="13" fill="#0969da" font-weight="650" text-anchor="middle">work</text>
+<rect x="185.5" y="104" width="734.5" height="44" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.4"/>
+<text x="552.725527831094" y="131" font-size="14" fill="#57606a" font-weight="500" text-anchor="middle">free time, about 890 µs</text>
 <path d="M60.0 96V156" stroke="#1f2328" stroke-width="1.3"/>
 <text x="60.0" y="90" font-size="13" fill="#1f2328" font-weight="600" text-anchor="start">0</text>
-<path d="M291.1 96V156" stroke="#1f2328" stroke-width="1.3"/>
-<text x="291.0940499040307" y="90" font-size="13" fill="#1f2328" font-weight="600" text-anchor="middle">≈ 280 µs</text>
+<path d="M185.5 96V156" stroke="#1f2328" stroke-width="1.3"/>
+<text x="185.4510556621881" y="90" font-size="13" fill="#1f2328" font-weight="600" text-anchor="middle">≈ 150 µs</text>
 <path d="M920.0 96V156" stroke="#1f2328" stroke-width="1.3"/>
 <text x="920.0" y="90" font-size="13" fill="#1f2328" font-weight="600" text-anchor="middle">1042 µs</text>
-<path d="M60 148L60 196M291.1 148L920 196" stroke="#d0d7de" stroke-width="1.3" stroke-dasharray="4 3"/>
+<path d="M60 148L60 196M185.5 148L920 196" stroke="#d0d7de" stroke-width="1.3" stroke-dasharray="4 3"/>
 <rect x="60.0" y="200" width="143.3" height="50" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.4"/>
 <text x="131.66666666666669" y="230" font-size="13.5" fill="#1a7f37" font-weight="650" text-anchor="middle">1  read IMU</text>
 <rect x="203.3" y="200" width="143.3" height="50" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.4"/>
@@ -27,7 +27,7 @@
 <text x="848.3333333333334" y="230" font-size="13.5" fill="#bc4c00" font-weight="650" text-anchor="middle">6  send</text>
 <text x="60" y="272" font-size="12.5" fill="#57606a" font-weight="400" text-anchor="start">IMU interrupt</text>
 <text x="920" y="272" font-size="12.5" fill="#57606a" font-weight="400" text-anchor="end">both currents queued on CAN</text>
-<text x="60" y="322" font-size="13.5" fill="#1f2328" font-weight="600" text-anchor="start">Target: under 300 µs from the IMU interrupt to the currents being sent. Typical: about 280 µs.</text>
-<text x="60" y="346" font-size="13.5" fill="#57606a" font-weight="400" text-anchor="start">The worst cases logged so far are longer (a few ms): checking them is part of Stage 5.</text>
+<text x="60" y="322" font-size="13.5" fill="#1f2328" font-weight="600" text-anchor="start">Target: under 300 µs from the IMU interrupt to the currents being sent. Measured: 152 µs on average.</text>
+<text x="60" y="346" font-size="13.5" fill="#57606a" font-weight="400" text-anchor="start">Worst cycle seen balancing: 243 µs (60 s, firmware 0.12.1, its code in internal RAM).</text>
 <text x="60" y="370" font-size="13.5" fill="#57606a" font-weight="400" text-anchor="start" font-style="italic">The zoomed row shows the order of the steps, not how long each one takes.</text>
 </svg>

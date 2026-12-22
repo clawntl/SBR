@@ -1,8 +1,6 @@
-// TEMPORARY tuning page (user's request, 2026-12-12): the EBS-SBR web page,
-// with "Start motors" whenever a driver is idle, a binary joystick and a choice
-// of drive layouts added (data/index.html, embedded in flash by scripts/embed_web.py), on
-// the robot's own access point. Core 0, ESP-IDF's HTTP server with WebSocket.
-// Tuning, Pause/Resume, driving and live readings work; the page's driver, recording, gamepad and WiFi tabs get no answer.
+// The web interface: the page (web/, Svelte, embedded in flash by
+// scripts/embed_web.py) at /, its WebSocket at /ws, OTA, the Wi-Fi sign-in
+// portal. Core 0, ESP-IDF's HTTP server with WebSocket.
 #pragma once
 
 namespace WebInterface {

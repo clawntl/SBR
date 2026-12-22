@@ -58,7 +58,7 @@ void checkNode(const DriverLink &l, Node &n, bool balancing)
                       static_cast<unsigned long>(l.errorCount));
         n.errorCount = l.errorCount;
     }
-    // Report only: the battery cut-out is not agreed yet (spec §7.7).
+    // Logged here; ControlTask's battery guard acts on them (spec §7.7).
     const uint8_t battery = l.flags & (Minifoc::kFlagBatteryLow | Minifoc::kFlagBatteryCritical |
                                        Minifoc::kFlagBatteryMismatch);
     if (battery != n.battery) {

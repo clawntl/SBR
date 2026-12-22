@@ -5,7 +5,9 @@
 #include <cstdio>
 #include <initializer_list>
 
+#include "Config.h"
 #include "control/Balance.h"
+#include "control/SafetyGate.h"
 
 void setUp() {}
 void tearDown() {}
@@ -64,14 +66,15 @@ void test_params_clamped()
 }
 
 // Final |theta| and peak, deg. mb: body mass.
+// maxErr: the largest |phi' - speed reference|, rad/s (the runaway check's input).
 void simulate(float mb, float &endDeg, float &peakDeg, float drive = 0.0f, float start = 0.0873f,
-              float *speedAt2s = nullptr, float *endSpeed = nullptr)
+              float *speedAt2s = nullptr, float *endSpeed = nullptr, float *maxErr = nullptr, float startRate = 0.0f)
 {
     const float r = 0.029f, L = 0.048f, kb = 0.045f, kt = 0.064f, mw = 0.045f, iw = kt / 3470.0f;
     const float fric = 0.027f * kt, h = 1.0f / 9600.0f, g = 9.80665f;
     Balance b;
     BalanceParams p;
-    BalanceInput s{start, 0, 0, 0, 0, 0};
+    BalanceInput s{start, startRate, 0, 0, 0, 0};
     float i = 0, cmd = 0, wheel = 0;
     peakDeg = endDeg = 0;
     for (int n = 0; n < 9600 * 6; ++n) {
@@ -97,6 +100,7 @@ void simulate(float mb, float &endDeg, float &peakDeg, float drive = 0.0f, float
         s.theta += h * s.thetaDot;
         if (speedAt2s && n == 9600 * 2 - 1) *speedAt2s = s.phiDot * r;
         if (endSpeed) *endSpeed = s.phiDot * r;
+        if (maxErr) *maxErr = fmaxf(*maxErr, fabsf(s.phiDot - b.speedRef()));
         const float t = fabsf(s.theta) * 57.29578f;
         if (t > peakDeg) peakDeg = t;
         if (n > 9600 * 5 && t > endDeg) endDeg = t;
@@ -134,6 +138,56 @@ void test_simulated_drive()
     }
 }
 
+// Runaway check (spec §7.7): balancing on the floor, pushed or driving at full
+// joystick, stays well inside its limit.
+void test_runaway_margin_on_the_floor()
+{
+    float worst = 0.0f;
+    for (float m : {0.4f, 0.6f, 0.9f}) {
+        for (float dir : {1.0f, -1.0f}) {
+            float end, peak, err = 0.0f;
+            simulate(m, end, peak, dir, 0.0f, nullptr, nullptr, &err);  // full joystick 2 s
+            worst = fmaxf(worst, err);
+            err = 0.0f;
+            simulate(m, end, peak, 0.0f, 0.0f, nullptr, nullptr, &err, dir * 1.5f);  // a push: 1.5 rad/s of tilt
+            worst = fmaxf(worst, err);
+            TEST_ASSERT_TRUE(peak < 25.0f);  // it recovers from that push
+        }
+    }
+    char msg[80];
+    snprintf(msg, sizeof(msg), "worst speed error %.1f rad/s (limit %.0f)", worst, kRunawayRadS);
+    TEST_MESSAGE(msg);
+    TEST_ASSERT_TRUE(worst < 0.5f * kRunawayRadS);
+}
+
+// Picked up while balancing, held tilted 3 deg forward: the wheels spin up
+// free (spin test: 3470 rad/s^2 per A, top speed 138 rad/s) and the check
+// cuts the motors within half a second.
+void test_runaway_trips_when_lifted()
+{
+    Balance b;
+    BalanceParams p;
+    SafetyGate::RunawayCheck rc;
+    const float dt = 1.0f / 960.0f, top = 138.0f;
+    float w = 0.0f, phi = 0.0f, t = 0.0f;
+    bool tripped = false;
+    for (; t < 2.0f && !tripped; t += dt) {
+        const BalanceInput in{0.0524f, 0.0f, phi, w, 0.0f, 0.0f};
+        float l, r;
+        b.drive(0.0f, 0.0f, p, kWheelRadiusM, dt);
+        b.currents(in, p, l, r);
+        const float i = fminf(fmaxf(0.5f * (l + r), -p.v[P_IMAX]), p.v[P_IMAX]);
+        w += 3470.0f * i * (1.0f - fabsf(w) / top) * dt;  // back-EMF limits the current near top speed
+        phi += w * dt;
+        tripped = rc.update(true, w - b.speedRef(), kRunawayRadS, kRunawayS, dt);
+    }
+    char msg[64];
+    snprintf(msg, sizeof(msg), "tripped after %.2f s at %.0f rad/s", t, w);
+    TEST_MESSAGE(msg);
+    TEST_ASSERT_TRUE(tripped);
+    TEST_ASSERT_TRUE(t < 0.5f);
+}
+
 void test_drive_signs()
 {
     Balance b;
@@ -159,5 +213,7 @@ int main()
     RUN_TEST(test_simulated_robot_balances);
     RUN_TEST(test_simulated_drive);
     RUN_TEST(test_drive_signs);
+    RUN_TEST(test_runaway_margin_on_the_floor);
+    RUN_TEST(test_runaway_trips_when_lifted);
     return UNITY_END();
 }

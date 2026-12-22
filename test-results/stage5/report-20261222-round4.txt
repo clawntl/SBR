@@ -1,0 +1,27 @@
+== sbr-stage-5-latency-breakdown-20261222-2153.json: Stage 5 latency breakdown, firmware 0.12.1, 2026-12-22 21:53:50
+C-1  where the cycle time goes (stage5-latency)
+  balancing, 60 s:
+    cycle   min 145, mean 172, 99 % 231, max 243 us (571 samples)   (one cycle per message: reads high)
+    latency min 151, mean 174, 99 % 233, max 239 us (571 samples)   (same)
+    where the time goes, INT1 to the current frame (57980 cycles), mean / max us:
+      wake     8.2 /    43     5 %   INT1 to the task running
+      spi     62.1 /    94    41 %   IMU FIFO reads (SPI)
+      est     30.0 /    92    20 %   estimator (gravity filter)
+      can     13.3 /    66     9 %   CAN frames in, driver links
+      misc     6.1 /    59     4 %   requests, wheels, heading, gyro zero
+      ctl     32.4 /    97    21 %   safety gate, controller, current frame
+      sum of the means 152 us: the mean INT1-to-CAN latency over every cycle (target under 300 us)
+    intTimeouts 0, overruns 0, late 0, spiErrors 0, dtGlitches 0, sendFail 0, dropped 0, longGaps 0
+  paused, 30 s:
+    cycle   min 143, mean 170, 99 % 223, max 231 us (284 samples)   (one cycle per message: reads high)
+    latency min 146, mean 173, 99 % 223, max 233 us (284 samples)   (same)
+    where the time goes, INT1 to the current frame (29075 cycles), mean / max us:
+      wake     8.2 /    39     5 %   INT1 to the task running
+      spi     62.0 /   103    41 %   IMU FIFO reads (SPI)
+      est     30.2 /    86    20 %   estimator (gravity filter)
+      can     13.3 /    63     9 %   CAN frames in, driver links
+      misc     6.7 /    58     4 %   requests, wheels, heading, gyro zero
+      ctl     30.2 /    92    20 %   safety gate, controller, current frame
+      sum of the means 151 us: the mean INT1-to-CAN latency over every cycle (target under 300 us)
+    intTimeouts 0, overruns 0, late 0, spiErrors 0, dtGlitches 0, sendFail 0, dropped 0, longGaps 0
+

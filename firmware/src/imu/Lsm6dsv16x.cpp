@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "PinConfig.h"
+#include "util/Hot.h"
 #include "util/RunOnCore.h"
 
 namespace {
@@ -29,7 +30,7 @@ int32_t spiWrite(void *, uint8_t reg, const uint8_t *buf, uint16_t len)
     return spi_device_polling_transmit(gDev, &t) == ESP_OK ? 0 : -1;
 }
 
-int32_t spiRead(void *, uint8_t reg, uint8_t *buf, uint16_t len)
+SBR_HOT int32_t spiRead(void *, uint8_t reg, uint8_t *buf, uint16_t len)
 {
     if (gDev == nullptr || len > kMaxTransfer) return -1;
     spi_transaction_t t = {};
@@ -147,12 +148,12 @@ bool Lsm6dsv16x::configure()
     ok &= step(lsm6dsv16x_set_xl_full_scale(c, LSM6DSV16X_8g), "accel +-8 g");
     ok &= step(lsm6dsv16x_set_gy_full_scale(c, LSM6DSV16X_2000dps), "gyro +-2000 dps");
 
-    // 6. SFLP at 480 Hz, gravity vector only in the FIFO.
+    // 6. SFLP at 480 Hz, nothing of it in the FIFO: its gravity vector goes in
+    // only for Stage 3's diagnostics (setGravityBatch, `diag on`).
     ok &= step(lsm6dsv16x_set_sflp_data_rate(c, LSM6DSV16X_SFLP_480Hz), "SFLP 480 Hz");
     ok &= step(lsm6dsv16x_set_sflp_game_rotation(c, PROPERTY_ENABLE), "SFLP enable");
     lsm6dsv16x_fifo_sflp_raw_t sflp = {};
-    sflp.gravity = 1;
-    ok &= step(lsm6dsv16x_set_fifo_sflp_batch(c, sflp), "SFLP gravity batch");
+    ok &= step(lsm6dsv16x_set_fifo_sflp_batch(c, sflp), "SFLP batch off");
 
     // 7, 8. FIFO: accel and gyro at 960 Hz, timestamps, watermark, INT1.
     ok &= step(lsm6dsv16x_set_fifo_xl_batch(c, LSM6DSV16X_XL_BATCHED_AT_960Hz), "FIFO accel");
@@ -174,7 +175,7 @@ bool Lsm6dsv16x::configure()
 
     ok &= step(lsm6dsv16x_get_odr_cal_reg(c, &gFreqFine), "read INTERNAL_FREQ_FINE");
 
-    Serial.printf("IMU: %s: +-8 g, +-2000 dps, 960 Hz HP, SFLP gravity 480 Hz, FIFO wtm %u, "
+    Serial.printf("IMU: %s: +-8 g, +-2000 dps, 960 Hz HP, SFLP 480 Hz (not batched), FIFO wtm %u, "
                   "freq fine %d (ODR %.2f Hz)\n",
                   ok ? "configured" : "configuration FAILED", kFifoWatermarkWords, gFreqFine,
                   kOdrHz * (1.0f + 0.0013f * gFreqFine));
@@ -188,12 +189,23 @@ bool Lsm6dsv16x::acquireBus()
     return gDev != nullptr && spi_device_acquire_bus(gDev, portMAX_DELAY) == ESP_OK;
 }
 
-bool Lsm6dsv16x::readFifoStatus(lsm6dsv16x_fifo_status_t &status)
+// As lsm6dsv16x_get_fifo_status(), without going through ST's driver (in
+// flash): FIFO_STATUS1 and 2 in one read.
+SBR_HOT bool Lsm6dsv16x::readFifoStatus(lsm6dsv16x_fifo_status_t &status)
 {
-    return lsm6dsv16x_get_fifo_status(&gCtx, &status) == 0;
+    uint8_t buf[2];
+    if (spiRead(nullptr, LSM6DSV16X_FIFO_STATUS1, buf, 2) != 0) return false;
+    lsm6dsv16x_fifo_status2_t s2;
+    memcpy(&s2, &buf[1], 1);
+    status.fifo_bdr   = s2.counter_bdr_ia;
+    status.fifo_ovr   = s2.fifo_ovr_ia;
+    status.fifo_full  = s2.fifo_full_ia;
+    status.fifo_th    = s2.fifo_wtm_ia;
+    status.fifo_level = static_cast<uint16_t>((buf[0] | (buf[1] << 8)) & 0x01FF);
+    return true;
 }
 
-bool Lsm6dsv16x::readFifoWords(uint8_t *buf, uint16_t words)
+SBR_HOT bool Lsm6dsv16x::readFifoWords(uint8_t *buf, uint16_t words)
 {
     if (words == 0 || words > kMaxWordsPerRead) return false;
     // FIFO_DATA_OUT_TAG..Z_H is 7 registers; with auto-increment the address
@@ -201,11 +213,10 @@ bool Lsm6dsv16x::readFifoWords(uint8_t *buf, uint16_t words)
     return spiRead(nullptr, LSM6DSV16X_FIFO_DATA_OUT_TAG, buf, words * 7) == 0;
 }
 
-bool Lsm6dsv16x::setGameVectorBatch(bool on)
+bool Lsm6dsv16x::setGravityBatch(bool on)
 {
     lsm6dsv16x_fifo_sflp_raw_t sflp = {};
-    sflp.gravity       = 1;
-    sflp.game_rotation = on ? 1 : 0;
+    sflp.gravity = on ? 1 : 0;
     return lsm6dsv16x_set_fifo_sflp_batch(&gCtx, sflp) == 0;
 }
 

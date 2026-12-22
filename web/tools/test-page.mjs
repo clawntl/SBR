@@ -247,6 +247,41 @@ try {
   check("Pause: robot paused", await until(async () => (await sim()).state === "paused", 1500));
   check("robot card: says Paused", await until(async () => (await robSays()) === "Paused", 1500), await robSays());
 
+  // ---- The robot's safety messages (spec §7.7): battery low, empty (stops, won't start), runaway
+  const toastSays = (re) => page.eval(`[...document.querySelectorAll(".toast")].some((t) => ${re}.test(t.textContent))`);
+  const post = (u) => fetch(`${base}${u}`, { method: "POST" });
+  await page.click(".pausebig button");
+  await until(async () => (await sim()).state === "balancing", 3000);
+  await post("/sim/battery?v=10.1");
+  check("battery low: a message, the chip red", await until(() => toastSays("/Battery low/"), 1500)
+    && await page.eval(`!!document.querySelector(".chip.batt.bad")`));
+  await post("/sim/battery?v=8.9");
+  check("battery empty: says it lets go in 5 s", await until(() => toastSays("/lets go in 5 s/"), 1500));
+  check("battery empty: still balancing for a while", (await sim()).state === "balancing");
+  check("battery empty: motors off after 5 s", await until(async () => (await sim()).state === "tipped", 7000)
+    && await until(() => toastSays("/Battery empty: motors off/"), 1500));
+  await until(async () => (await bigButton()) === "Resume", 1500);
+  await page.click(".pausebig button");
+  check("battery empty: won't start", await until(() => toastSays("/charge it first/"), 1500) && (await sim()).state === "tipped");
+  await post("/sim/battery");
+  await sleep(300);
+  await page.click(".pausebig button");
+  await until(async () => (await sim()).state === "balancing", 3000);
+  await post("/sim/lift");
+  check("runaway: lifted while balancing, motors off and said", await until(async () => (await sim()).state === "tipped", 1500)
+    && await until(() => toastSays("/Wheels ran away/"), 1500));
+  await until(async () => (await bigButton()) === "Resume", 1500);
+  await page.click(".pausebig button");
+  await until(async () => (await sim()).state === "balancing", 3000);
+  await page.click(".pausebig button");
+  await until(async () => (await sim()).state === "paused", 1500);
+
+  // ---- A hello the robot lost (firmware before 0.11.0 could): the page says it again and is the owner
+  await post("/sim/drop-hello");
+  await page.goto(`${base}/#drive`, 300);
+  await sleep(4000);  // the previous load's connection has closed by then
+  check("people: a lost hello is said again, still the owner", (await sim()).people.ownerHere);
+
   // ---- Phone upright: everything on one screen
   await page.device("pixel6");
   await page.goto(`${base}/#drive`);
