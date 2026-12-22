@@ -18,8 +18,8 @@
 <circle cx="454" cy="140" r="24" fill="#fff8c5" stroke="#9a6700" stroke-width="2"/>
 <text x="454" y="146" font-size="17" fill="#9a6700" font-weight="700" text-anchor="middle">4</text>
 <text x="454" y="190" font-size="13" fill="#1f2328" font-weight="600" text-anchor="middle">Motor link</text>
-<circle cx="550" cy="140" r="24" fill="#ddf4ff" stroke="#0969da" stroke-width="2"/>
-<text x="550" y="146" font-size="17" fill="#0969da" font-weight="700" text-anchor="middle">5</text>
+<circle cx="550" cy="140" r="24" fill="#dafbe1" stroke="#1a7f37" stroke-width="2"/>
+<text x="550" y="146" font-size="17" fill="#1a7f37" font-weight="700" text-anchor="middle">5</text>
 <text x="550" y="190" font-size="13" fill="#1f2328" font-weight="600" text-anchor="middle">Timing</text>
 <circle cx="646" cy="140" r="24" fill="#ddf4ff" stroke="#0969da" stroke-width="2"/>
 <text x="646" y="146" font-size="17" fill="#0969da" font-weight="700" text-anchor="middle">6</text>

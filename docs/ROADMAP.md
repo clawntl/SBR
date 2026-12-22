@@ -51,7 +51,8 @@ Last updated: **2026-12-22**, firmware **0.12.1**.
   light goes bright red.
 - **Asked for on 2026-12-22:** W-11 to W-22 (facing lights, driver lights, surfaces, ground detection, turning wobble,
   high-speed control, self-righting, tricks, collisions, motor sound, battery estimate).
-- **Recommended next:** Stage 5's checks are all done (C-1 to C-4, 2026-12-22 on 0.12.1): the user to accept it. For C-9: the push back and the speed-step overshoot
+- **Recommended next:** Stage 5 accepted (2026-12-22, all checks passed on 0.12.1). Open: Stage 6's inertia and
+  centre of mass (needed for Stage 9) once the CAD is remade; the C-9 tuning (push back, speed-step overshoot). For C-9: the push back and the speed-step overshoot
   are tuning (position gain, speed gain); rerun the pushes on a level spot.
 
 ## Stages (S0–S9)
@@ -63,7 +64,7 @@ Last updated: **2026-12-22**, firmware **0.12.1**.
 | S2 | IMU stream | **Done** | 2026-11-25 | 960 Hz, axes checked with IMU-Visualiser |
 | S3 | Gravity filter (our own attitude estimate) | **Accepted** | 2026-12-17 | `test-results/stage3/`; jig error at ±90° 1.3° (C-6). [Explainer](gravity-filter.html) |
 | S4 | MiniFOC link (CAN to both drivers) | **Accepted** | 2026-12-17 | Both drivers work on the robot; bus load not measured (C-7) |
-| S5 | Real-time loop, timing | **In progress** | — | Code in since 0.9.0; checks run 2026-12-22 on 0.11.0 to 0.12.1: C-2, C-3 and C-4 done, C-1 done (10 minutes on 0.12.1: no missed cycles, latency 151 µs mean, 248 µs worst) ([guide](guide/stage5-checks.md), `tools/stage5_report.py`, `test-results/stage5/`) |
+| S5 | Real-time loop, timing | **Done** | 2026-12-22 | Code in since 0.9.0; checks run 2026-12-22 on 0.11.0 to 0.12.1: C-2, C-3 and C-4 done, C-1 done (10 minutes on 0.12.1: no missed cycles, latency 151 µs mean, 248 µs worst) ([guide](guide/stage5-checks.md), `tools/stage5_report.py`, `test-results/stage5/`) |
 | S6 | Measure and design (model, gains) | **In progress** | — | Spin test 2026-12-12, mass and track 2026-12-17, pitch LQR; see W-1 to W-4, W-10 |
 | S7 | First balance on the wheels | **Accepted** | 2026-12-17 | First balance 2026-12-12; gains tuned by hand; no 5-minute recording (C-8) |
 | S8 | Driving and heading hold | **Accepted** | 2026-12-17 | Works in use; measured 2026-12-22 (C-9): push and heading drift pass, speed steps overshoot |
