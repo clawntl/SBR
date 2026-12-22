@@ -1,0 +1,29 @@
+== sbr-stage-5-timing-20261222-2200.json: Stage 5 timing, firmware 0.12.1, 2026-12-22 22:00:47
+C-1  cycle time and latency (stage5-timing)
+  window 600 s, 5732 telemetry samples (10 per second)
+  cycle   min 139, mean 171, 99 % 219, max 243 us (5732 samples)
+  latency min 137, mean 174, 99 % 222, max 245 us (5732 samples)   target under 300 us
+  maxima since the reset: cycle 248 us, latency 248 us, gap between current frames 1138 us (limit 2083)
+  wake-ups 577065 (expected about 575629); intTimeouts 0, overruns 0, late 0, spiErrors 0, dtGlitches 0, sendFail 0, dropped 0, longGaps 0
+  missed cycles: none
+  recording 'cycles': 57600 cycles in 59.8 s (962.4 per second)
+    cycle   min 132, mean 148, 99 % 185, max 239 us (57600 samples)
+    latency min 135, mean 151, 99 % 188, max 233 us (57600 samples)
+    sample gaps over 1.5 periods: 0; longest 1116 us
+  spectrum, balancing (recording 'cycles'):
+    pitch rate: 1.051 deg/s RMS above 3 Hz; peaks 14 Hz (238.5 mdps/sqrtHz), 17 Hz (225.8 mdps/sqrtHz), 19 Hz (208.7 mdps/sqrtHz), 22 Hz (190.2 mdps/sqrtHz), 24 Hz (175.0 mdps/sqrtHz), 29 Hz (134.9 mdps/sqrtHz)
+      above 40 Hz: nothing standing 1.5x over its surroundings
+    yaw rate: 0.202 deg/s RMS above 3 Hz; peaks 13 Hz (56.9 mdps/sqrtHz), 23 Hz (18.9 mdps/sqrtHz), 104 Hz (16.0 mdps/sqrtHz), 108 Hz (15.1 mdps/sqrtHz), 30 Hz (11.9 mdps/sqrtHz), 32 Hz (11.1 mdps/sqrtHz)
+      above 40 Hz: 200 Hz (6.1 mdps/sqrtHz, x1.8 its surroundings)
+  where the time goes, INT1 to the current frame (577661 cycles), mean / max us:
+    wake     8.2 /    55     5 %   INT1 to the task running
+    spi     61.9 /   105    41 %   IMU FIFO reads (SPI)
+    est     29.9 /    99    20 %   estimator (gravity filter)
+    can     13.2 /    75     9 %   CAN frames in, driver links
+    misc     6.0 /    61     4 %   requests, wheels, heading, gyro zero
+    ctl     32.2 /    98    21 %   safety gate, controller, current frame
+    sum of the means 151 us: the mean INT1-to-CAN latency over every cycle (target under 300 us)
+
+C-3  saving refused while balancing
+  ok: robot said "Pause first"
+

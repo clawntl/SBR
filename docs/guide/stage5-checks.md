@@ -3,10 +3,9 @@
 Test files run the Stage 5 checks (roadmap C-1 to C-4) from the page. Each tells you what to do step by step and
 saves a results file at the end.
 
-**Where it stands (2026-12-22, run on 0.11.0 to 0.12.1):** C-2, C-3 and C-4 passed. C-1: no missed cycles
-except two IMU dropouts (the loose breakout). The latency averaged 303–337 µs balancing on 0.12.0, over the 300 µs
-target; 0.12.1 keeps the cycle's code in internal RAM and measured **152 µs** balancing, worst part under 100 µs
-(roadmap D-10). Results: [test-results/stage5](../../test-results/stage5/).
+**Where it stands (2026-12-22, run on 0.11.0 to 0.12.1):** all four checks passed. C-1, 10 minutes on 0.12.1: no
+missed cycles, latency 151 µs on average and 248 µs at worst, against the 300 µs target. 0.12.0 averaged 303–337 µs;
+0.12.1 keeps the cycle's code in internal RAM (roadmap D-10). Results: [test-results/stage5](../../test-results/stage5/).
 
 ## Before you start
 
