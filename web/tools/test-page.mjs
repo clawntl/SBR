@@ -3,7 +3,8 @@
 // themes, the app bar upright), a gamepad
 // driving from another tab, the Controller dialog (bindings, deadzones), a driver setting saved on the boards, both
 // firmware updates (with made-up images the simulated robot accepts), and the
-// Wi-Fi settings (scan, join, keep its own network, forget, rename, BOOT held).
+// Wi-Fi settings (scan, join, keep its own network, forget, rename, BOOT held), and several
+// people (the owner password, asking and allowing, a second browser watching and tuning).
 //
 //   python web/build.py --dev           (in another terminal; or --preview)
 //   node web/tools/test-page.mjs [http://localhost:5173]
@@ -29,6 +30,9 @@ const FAKE_PAD = `
   window.__pad = { id: "Test pad (STANDARD GAMEPAD)", index: 0, connected: true, axes: [0, 0, 0, 0],
                    buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
   navigator.getGamepads = () => [window.__pad];`;
+// Every load starts clean, but keeps this browser's device id and owner key: it stays the owner.
+const KEEP_ME = `(() => { const k = ["sbr.id", "sbr.ownerKey"].map((x) => [x, localStorage.getItem(x)]); localStorage.clear();
+  for (const [x, v] of k) if (v !== null) localStorage.setItem(x, v); })();`;
 const ERRORS = `window.__errs = []; addEventListener("error", (e) => __errs.push(e.message));
   addEventListener("unhandledrejection", (e) => __errs.push(String(e.reason)));`;
 
@@ -54,10 +58,31 @@ const putFile = (card, bytes, name, fill) => page.eval(`(() => {
   inp.files = dt.files; inp.dispatchEvent(new Event("change", { bubbles: true })); })()`);
 
 try {
-  await page.init(`localStorage.clear(); ${ERRORS}`);
+  await fetch(`${base}/sim/owner-reset`, { method: "POST" });  // a fresh install: the first device is the owner
+  await page.init(`${KEEP_ME} ${ERRORS}`);
   await page.device("desktop");
   await page.goto(`${base}/#drive`);
   await sleep(800);
+
+  // ---- The first device sets the owner password; the dialog can't be skipped
+  const DLG_TITLE = `document.querySelector('[role="dialog"]')?.getAttribute("aria-label") ?? ""`;
+  check("people: first device asked to set a password", (await page.eval(DLG_TITLE)) === "Set an owner password");
+  await page.eval(`dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))`);
+  await sleep(200);
+  check("people: Escape doesn't skip it, no Cancel", (await page.eval(DLG_TITLE)) === "Set an owner password"
+    && !(await page.eval(`[...document.querySelectorAll('[role="dialog"] button')].some((b) => b.textContent.trim() === "Cancel")`)));
+  const pw2 = (a, b) => page.eval(`(() => { const [x, y] = document.querySelectorAll('[role="dialog"] input[type=password]');
+    x.value = ${JSON.stringify(a)}; y.value = ${JSON.stringify(b)}; for (const i of [x, y]) i.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+  const setBtn = `[...document.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent.includes("Set password"))`;
+  await pw2("secret1", "secret2");
+  await sleep(100);
+  check("people: two that differ can't be set", await page.eval(`${setBtn}.disabled && document.body.innerText.includes("The two don't match.")`));
+  await pw2("secret1", "secret1");
+  await sleep(100);
+  await page.eval(`${setBtn}.click()`);
+  check("people: password set, this device remembered", await until(async () => (await sim()).people.pw && !(await page.eval(DLG_TITLE)), 2000)
+    && /^[0-9a-f]{32}$/.test(await page.eval(`localStorage.getItem("sbr.ownerKey")`)));
+  check("people: one device: no people chip", await page.eval(`!document.querySelector(".ppl")`));
 
   // ---- Resume / Pause
   if ((await sim()).state !== "paused") { await page.click(".pausebig button"); await sleep(500); }
@@ -834,11 +859,98 @@ try {
   }
   await until(async () => (await sim()).state === "balancing", 3000);  // waiting to be stood up first: changes still allowed then
   await sleep(300);
-  check("wifi: no changes while it runs", await page.eval(`[...document.querySelectorAll(".settings button")].filter((b) => b.textContent.includes("Change")).every((b) => b.disabled)`)
+  check("wifi: no changes while it runs", await page.eval(`[...document.querySelectorAll(".settings > div:first-child > .card:first-child button")].filter((b) => b.textContent.includes("Change")).every((b) => b.disabled)`)
     && (await text()).includes("Pause to change Wi-Fi."));
   await page.eval(`document.querySelector(".settings .lockcover button").click()`);  // the cover's Pause
   check("wifi: the cover's Pause pauses, and the cover goes", await until(async () => (await sim()).state === "paused", 2000)
     && await until(() => page.eval(`!document.querySelector(".lockcover")`), 1000));
+
+  // ---- Several people: another device asks to drive; the owner allows it and takes it back
+  const ppl = async () => (await sim()).people;
+  await tab("Drive");
+  await fetch(`${base}/sim/fake?name=Pixel%206&kind=phone&ask=drive`, { method: "POST" });
+  check("people: the ask shows as a banner, and a dot on the chip", await until(() => page.eval(`!!document.querySelector(".pbanner")
+    && document.querySelector(".pbanner").innerText.includes("Pixel 6 asks to drive") && !!document.querySelector(".ppl .ask")`), 2000));
+  const chipText = await page.eval(`[".w", ".n"].map((c) => document.querySelector(".ppl " + c).textContent).join(" ")`);
+  check("people: the chip says owner, 2 on it", chipText === "Owner 2", chipText);
+  await press("Allow", `document.querySelector(".pbanner")`);
+  check("people: allowed: Pixel 6 drives", await until(async () => (await ppl()).driver === "Pixel 6", 2000));
+  check("people: the owner's Drive shows who drives, no controls", await until(() => page.eval(`!!document.querySelector(".watchcard") && !document.querySelector(".stick, .slider")
+    && document.querySelector(".watchcard").innerText.includes("Pixel 6 is driving.")`), 2000));
+  await press("Take back");
+  const owner = (await ppl()).owner;
+  check("people: taken back", await until(async () => (await ppl()).driver === owner, 2000)
+    && await until(() => page.eval(`!document.querySelector(".watchcard")`), 1000));  // its controls back (whichever layout)
+  // The People dialog: the owner's Tune switch
+  await page.eval(`document.querySelector(".ppl").click()`);
+  await sleep(300);
+  check("people: dialog lists both, with the roles explained", await page.eval(`document.querySelectorAll('[role="dialog"] .prow').length === 2
+    && document.querySelector('[role="dialog"]').innerText.includes("Sees everything. Can't change or pause it.")`));
+  await page.eval(`document.querySelector('[role="dialog"] .pt.tun').click()`);
+  check("people: Tune switch: Pixel 6 tunes", await until(async () => (await ppl()).tuner === "Pixel 6", 2000));
+  await page.eval(`document.querySelector('[role="dialog"] .pt.tun').click()`);
+  check("people: and switched off", await until(async () => (await ppl()).tuner === null, 2000));
+  await press("Done", `document.querySelector('[role="dialog"]')`);
+  await fetch(`${base}/sim/fake-clear`, { method: "POST" });
+
+  // ---- A second browser: watching. Sees everything, changes nothing; then the owner lets it tune
+  const other = await launch();
+  try {
+    const B = other.page;
+    await B.init(`${KEEP_ME} ${ERRORS}`);
+    await B.device("desktop");
+    await B.goto(`${base}/#drivers`);
+    await sleep(1000);
+    const bEval = (s) => B.eval(s);
+    const bPress = (text, scope = "document") => B.eval(`(() => {
+      const b = [...(${scope}).querySelectorAll("button")].find((b) => b.textContent.trim().startsWith(${JSON.stringify(text)}) && b.offsetParent);
+      if (b) b.click(); return !!b; })()`);
+    check("watching: chip, no Pause", await bEval(`document.querySelector(".ppl")?.innerText.includes("Watching") && !document.querySelector(".appbar .pill")`));
+    check("watching: Drivers cards view only", await bEval(`[...document.querySelectorAll(".card.vonly h3")].map((h) => h.textContent).join() === "Settings,Set-up"`));
+    await bEval(`[...document.querySelectorAll("button.li")].find((b) => b.textContent.includes("Power")).click()`);
+    await sleep(300);
+    check("watching: Power dialog opens read-only (no Set)", await bEval(`(() => { const d = document.querySelector('[role="dialog"]');
+      return !!d && d.innerText.includes("View only: the owner changes this.") && ![...d.querySelectorAll("button")].some((b) => b.textContent.trim() === "Set" && b.offsetParent); })()`));
+    await bPress("Cancel", `document.querySelector('[role="dialog"]')`);
+    const bTab = (name) => B.eval(`[...document.querySelectorAll(".tab")].find((b) => b.textContent.trim() === ${JSON.stringify(name)}).click()`);
+    await bTab("Drive");
+    await sleep(300);
+    check("watching: Drive shows who drives, Ask to drive", await bEval(`!document.querySelector(".stick") && document.querySelector(".watchcard")?.innerText.includes("${owner} is driving.")
+      && !document.querySelector(".pausebig")?.offsetParent`));
+    await bTab("Updates");
+    await sleep(300);
+    check("watching: firmware uploads view only", await bEval(`document.querySelectorAll(".card.vonly").length === 2`));
+    const up = await fetch(`${base}/firmware`, { method: "POST", body: new Uint8Array(16), headers: { "X-SBR-Id": "0".repeat(32) } });
+    check("people: an upload without the owner's id is refused", up.status === 403);
+    await bTab("Tune");
+    await sleep(400);
+    check("watching: Tune settings view only, sliders off", await bEval(`document.querySelector(".a-set").classList.contains("vonly")
+      && document.querySelector(".a-set input[type=range]").disabled`));
+    await bPress("Ask to tune");
+    check("watching: Ask to tune reaches the robot", await until(async () => (await ppl()).ask?.what === "tune", 2000));
+    check("people: the owner sees it", await until(() => page.eval(`document.querySelector(".pbanner")?.innerText.includes(" asks to tune")`), 2000));
+    await press("Allow", `document.querySelector(".pbanner")`);
+    check("tuning: allowed", await until(async () => !!(await ppl()).tuner, 2000)
+      && await until(() => bEval(`!document.querySelector(".a-set").classList.contains("vonly") && !document.querySelector(".a-set input[type=range]").disabled`), 2000));
+    check("tuning: Pause back, Tune settings (⋯) hidden", await bEval(`!!document.querySelector(".appbar .pill") && !document.querySelector('.a-set [aria-label="Tune settings"]')`));
+    const vals = async () => JSON.stringify((await sim()).values);
+    const v0 = await vals();
+    await bEval(`(() => { const r = document.querySelector(".a-set input[type=range]"); r.value = String(+r.value + 1); r.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+    check("tuning: a slider changes the robot", await until(async () => (await vals()) !== v0, 2000));
+    check("tuning: the save bar says the owner saves; no Save", await until(() => bEval(`(() => { const s = document.querySelector(".savebar.show");
+      return !!s && s.innerText.includes("The owner saves") && ![...s.querySelectorAll("button")].some((b) => /^Save/.test(b.textContent.trim())); })()`), 2000));
+    await bPress("Revert", `document.querySelector(".savebar")`);
+    check("tuning: Revert puts it back", await until(async () => (await vals()) === v0, 2000));
+    await B.eval(`document.querySelector(".ppl").click()`);
+    await sleep(200);
+    await bPress("Stop tuning", `document.querySelector('[role="dialog"]')`);
+    check("tuning: stopped: watching again", await until(async () => (await ppl()).tuner === null, 2000));
+    const bErrs = await bEval("JSON.stringify(__errs)");
+    check("watching: no script errors", bErrs === "[]", bErrs);
+  } finally {
+    await other.close();
+  }
+  check("people: the other browser gone: chip goes", await until(() => page.eval(`!document.querySelector(".ppl")`), 3000));
 
   const errs = await page.eval("JSON.stringify(__errs)");
   check("no script errors", errs === "[]", errs);

@@ -13,6 +13,7 @@
   import * as dw from "../lib/drawings";
   import ChartCard from "./tune/ChartCard.svelte";
   import SettingsCard from "./tune/SettingsCard.svelte";
+  import { canChange, canTune, canPause } from "../lib/people.svelte";
 
   const t = $derived(robot.telemetry);
   const g = $derived(robot.gyro);
@@ -107,7 +108,7 @@
         <span class="chip {batteryClass(t)}" title={batterySource(t)}><Icon name={t.battType === 3 ? "plug" : "batt"} />{batteryText(t)}</span>
       {/if}
       {#if gaveUp}
-        <button type="button" class="btn sm primary" disabled={!robot.connected}
+        <button type="button" class="btn sm primary" disabled={!robot.connected || !canPause()}
                 onclick={() => { send({ cmd: "motorRetry" }); log("Start motors"); }}><Icon name="power" />Start motors</button>
       {/if}
     </div>
@@ -115,10 +116,10 @@
 
   <ChartCard />
 
-  <Card class="a-rec flexcol" title="Record"
+  <Card class="a-rec flexcol" title="Record" view={!canTune()}
         help="Tilt, rates, heading, wheels, set points, currents and timing, for the CSV file. Downloading needs a normal browser, not the Wi-Fi sign-in window.">
     <div class="recmain">
-      <button type="button" class="recbtn" class:busy={capBusy} disabled={!robot.connected} onclick={record}
+      <button type="button" class="recbtn" class:busy={capBusy} disabled={!robot.connected || !canTune()} onclick={record}
               title={capBusy ? "Cancel the recording" : "Record"} aria-label={capBusy ? "Cancel the recording" : "Record"}>
         <svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16.5" pathLength="100" style:stroke-dasharray="{recPct} 100" /></svg><i></i></button>
       <div class="rectext">
@@ -127,21 +128,21 @@
           {:else if cap?.state === "recording"}Recording {capSecs(cap.n)} of {capSecs(cap.max)} s
           {:else}Ready{/if}
         </div>
-        <button type="button" class="pill" disabled={capBusy} onclick={() => (recDlg = true)} title="Length and start">
+        <button type="button" class="pill" disabled={capBusy || !canTune()} onclick={() => (recDlg = true)} title="Length and start">
           <Icon name="gear" /><span>{rec.secs} s · {rec.trigger === "balance" ? "when it balances" : "now"}</span></button>
       </div>
     </div>
     <div class="cardfoot">
       <span>{cap?.state === "done" && cap.n ? `Last: ${capSecs(cap.n)} s · ${cap.n.toLocaleString("en")} rows` : "No recording yet"}</span>
       <span class="spacer"></span>
-      <a class="btn sm" class:disabled={cap?.state !== "done" || !cap.n} href="/capture.csv" download><Icon name="down" />CSV</a>
+      <a class="btn sm view" class:disabled={cap?.state !== "done" || !cap.n} href="/capture.csv" download><Icon name="down" />CSV</a>
     </div>
   </Card>
 
-  <Card class="a-imu flexcol" title="IMU">
+  <Card class="a-imu flexcol" title="IMU" view={!canChange()}>
     {#snippet head()}
       <span class="spacer"></span>
-      <button type="button" class="btn sm" disabled={!robot.connected} onclick={openZero}>Zero...</button>
+      <button type="button" class="btn sm" disabled={!robot.connected || !canChange()} onclick={openZero}>Zero...</button>
     {/snippet}
     <div class="imu">
       {@html dw.axes()}

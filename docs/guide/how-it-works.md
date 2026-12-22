@@ -397,6 +397,32 @@ stick (x right, y forward). Sent again every 100 ms while held; after 350 ms wit
 Everything else on the WebSocket is JSON: telemetry 10 times a second, settings, notices, the log, driver data, and
 commands from the page (pause, resume, settings, Wi-Fi, driver set-up).
 
+**Several people** (`app/People.h`): every page says `hello` first with its device id (random, 128 bits, kept in the
+browser), name, kind and, if it was remembered, its key. The robot answers each page with its own view (`people`:
+who it is, who owns, drives and tunes, who asks, the list) and checks every command against the sender's role
+before acting on it:
+
+| Needs | Commands |
+|---|---|
+| Anyone | `hello`, `people` (ask, cancel, sign in, rename) |
+| Driver, tuner or owner | `pause`, `motorRetry` |
+| Tuner or owner | `set`, `load`, `capture`, `captureCancel`, `profileValues`, profile `use` |
+| Driver | drive frames |
+| Owner | everything else, and the firmware uploads (header `X-SBR-Id`) |
+
+The owner password is never sent. The robot keeps a random salt $s$ (16 bytes) and
+
+$$H = \mathrm{SHA256}(s \,\|\, \text{password})$$
+
+which the page makes when the password is set. To sign in, the page gets a fresh nonce $n$ (16 bytes, replaced after
+every try) and sends
+
+$$\text{proof} = \mathrm{SHA256}(n \,\|\, H)$$
+
+so a proof seen on the air can't be used again. Five wrong tries lock signing in for 30 s. A remembered device holds a
+random 16-byte key; the robot keeps only its SHA-256. Both live in NVS (`owner`, 508 bytes), written only while the
+motors are off. Limits: 8 devices, 8 remembered, names of 1–24 bytes, 30 s before a departed owner can be replaced.
+
 **USB telemetry** (`bin on`): frames `[0xA5 0x5A][u8 length][u8 type][payload][CRC-16/CCITT]`. Type 1 is one control
 cycle (68 bytes): time, $\theta$, $\dot\theta$, $\lambda$, $\psi$, $\dot\psi$, $\varphi$, $\dot\varphi$, both shaft
 speeds, mode, $\theta_{ref}$, $\varphi_{ref}$, both commanded and both measured currents, state, gate reason bits,

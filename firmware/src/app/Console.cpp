@@ -166,6 +166,25 @@ void cmdWifi(const char *arg)
     Serial.println("wifi ap: back to its own network");
 }
 
+// Who owns the robot (spec §8.1, Several people). `owner reset`: no
+// password, nothing remembered; the next device to sign in is the owner and
+// sets a new one. Over USB only, so someone has the robot in hand.
+void cmdOwner(const char *arg)
+{
+    const People &pp = Settings::people();
+    if (*arg == '\0') {
+        Serial.printf("owner: password %s, %d device(s) remembered, %d on the page\n", pp.hasPassword() ? "set" : "not set",
+                      pp.stored().n, pp.presentCount());
+        if (pp.owner() >= 0) Serial.printf("owner: %s%s\n", pp.device(pp.owner()).name, pp.ownerGoneMs(millis()) >= 0 ? " (gone)" : "");
+        return;
+    }
+    if (strcmp(arg, "reset") != 0) {
+        Serial.println("owner [reset]");
+        return;
+    }
+    WebInterface::ownerReset();
+}
+
 void cmdZero()
 {
     constexpr float kRadToDeg = 57.29578f;
@@ -439,6 +458,8 @@ void handleLine(char *line)
         WebInterface::print(strcmp(arg, "json") == 0);
     } else if (strcmp(line, "wifi") == 0) {
         cmdWifi(arg);
+    } else if (strcmp(line, "owner") == 0) {
+        cmdOwner(arg);
     } else if (strcmp(line, "bin") == 0) {
         cmdBin(arg);
     } else if (strcmp(line, "timing") == 0 && *arg == '\0') {

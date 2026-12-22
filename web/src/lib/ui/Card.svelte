@@ -3,7 +3,10 @@
      an (i) button shows the explanation in a tooltip under it; a tap anywhere
      else, or scrolling, closes it. One tooltip at a time. With lock, while it
      balances, the card's contents are greyed and blurred under that note and a
-     Pause button: settings the robot only changes while paused. -->
+     Pause button: settings the robot only changes while paused. With view
+     (another device is the owner), a View only tag and its controls greyed
+     out (not those with class view, such as a group picker); lists still open
+     their dialogs, which are read-only too. -->
 <script module lang="ts">
   let closeOpen: (() => void) | null = null;
 </script>
@@ -15,10 +18,10 @@
   import Icon from "./Icon.svelte";
 
   let {
-    title = "", sub = "", help = "", foldKey = "", open = true, class: cls = "", id, lock = "",
+    title = "", sub = "", help = "", foldKey = "", open = true, class: cls = "", id, lock = "", view = false,
     head, children,
   }: {
-    title?: string; sub?: string; help?: string; foldKey?: string; open?: boolean; class?: string; id?: string; lock?: string;
+    title?: string; sub?: string; help?: string; foldKey?: string; open?: boolean; class?: string; id?: string; lock?: string; view?: boolean;
     head?: Snippet; children: Snippet;
   } = $props();
 
@@ -52,7 +55,7 @@
   });
   $effect(() => () => { if (closeOpen === hideTip) closeOpen = null; });
   const shown = $derived(foldKey ? isOpen(foldKey, open) : true);
-  const locked = $derived(!!lock && robot.telemetry?.state === "balancing");
+  const locked = $derived(!!lock && !view && robot.telemetry?.state === "balancing");
 
   function headClick(e: MouseEvent) {
     if (!foldKey) return;
@@ -61,7 +64,7 @@
   }
 </script>
 
-<section class="card {cls}" class:fold={!!foldKey} class:open={shown} class:locked {id}>
+<section class="card {cls}" class:fold={!!foldKey} class:open={shown} class:locked class:vonly={view} {id}>
   {#if title || head || help}
     <!-- The heading button is the keyboard way to fold; the whole heading is the bigger target. -->
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions, a11y_no_static_element_interactions -->
@@ -73,6 +76,7 @@
           <h3>{title}</h3>
         {/if}
       {/if}
+      {#if view}<span class="votag" title="Only the owner can change this"><Icon name="eye" />View only</span>{/if}
       {#if sub}<span class="sub">{sub}</span>{/if}
       {#if help && shown}
         <button type="button" class="info" class:on={!!tip} title="What is this?" aria-label="Help: {title}" aria-expanded={!!tip}
@@ -124,6 +128,11 @@
   .lic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .lbox b { font-size: 15px; font-weight: 650; line-height: 1.35; text-wrap: balance; }
   .lbox .btn { min-width: 132px; justify-content: center; border-radius: 999px; }
+  /* View only: read, not changed */
+  .votag { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 99px; font-size: 12px; font-weight: 650;
+    color: var(--accent); background: var(--accent-dim); border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); white-space: nowrap; }
+  .votag :global(svg.i) { width: 14px; height: 14px; }
+  .card.vonly :global(:is(input, select, textarea, .seg, .sl, .switch, .iconbtn, .btn:not(.info):not(.askt)):not(.view)) { opacity: .45; pointer-events: none; }
   .tip { position: fixed; z-index: 40; background: var(--surface-2); border: 1px solid var(--line-2); border-radius: var(--r-sm);
     padding: 10px 12px; font-size: 13px; line-height: 1.45; color: var(--text); box-shadow: 0 10px 30px var(--shadow); }
   .tip::before { content: ""; position: absolute; top: -6px; left: calc(var(--ax) - 6px); width: 10px; height: 10px; background: var(--surface-2);

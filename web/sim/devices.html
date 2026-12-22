@@ -77,7 +77,7 @@
     { name: "PC, 16:9", px: [1920, 1080], scale: () => +$("pcScale").value, bars: PC_BARS, kind: "pc" },
     { name: "PC, 21:9", px: [2560, 1080], scale: () => +$("pcScale").value, bars: PC_BARS, kind: "pc" },
   ];
-  const PAGES = [["/", "The page"], ["/mockup/", "Mockup (proposed design)"], ["/mockup/?pad#drive", "Mockup: Controller dialog"], ["/mockup/?pads", "Mockup: controller drawings"], ["/mockup/portal.html?stay", "Mockup: Wi-Fi sign-in launcher (Android)"], ["/mockup/portal.html?apple", "Mockup: Wi-Fi sign-in launcher (Apple)"], ["/old", "Old page"]];
+  const PAGES = [["/", "The page"], ["/mockup/", "Mockup (proposed design)"], ["/mockup/?pad#drive", "Mockup: Controller dialog"], ["/mockup/?pads", "Mockup: controller drawings"], ["/mockup/?who=owner", "Mockup: people, the owner (someone asks to drive)"], ["/mockup/?who=driver", "Mockup: people, driving"], ["/mockup/?who=tuner#tune", "Mockup: people, tuning"], ["/mockup/?who=watch#tune", "Mockup: people, watching"], ["/mockup/?who=left", "Mockup: people, the owner has left"], ["/mockup/?who=signin", "Mockup: people, nobody is the owner yet"], ["/mockup/?who=first", "Mockup: people, the first device sets the password"], ["/mockup/?who=owner#settings", "Mockup: people, the Owner card in Settings"], ["/mockup/?who=full", "Mockup: people, robot full"], ["/mockup/portal.html?stay", "Mockup: Wi-Fi sign-in launcher (Android)"], ["/mockup/portal.html?apple", "Mockup: Wi-Fi sign-in launcher (Apple)"], ["/old", "Old page"]];
   const $ = (id) => document.getElementById(id);
   const params = new URLSearchParams(location.search);
   // Any other page asked for in ?url= is added to the list.

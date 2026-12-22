@@ -19,6 +19,9 @@ light on the controller cycles slowly through the colours: the motors haven't st
 2. The phone offers to **sign in to the network**: tap it and it hands you over to the browser. Or open
    **`http://192.168.4.1`** yourself.
 3. The page loads from the robot; nothing needs the internet.
+4. The first time (and after `owner reset`), the first phone or PC on it is the **owner** and sets an owner password.
+   Other devices watch until the owner lets them drive or tune, or sign in with the password once the owner has left
+   ([Several people](web-page.md#several-people)).
 
 The robot can also join your home network (**Settings**, Wi-Fi). It then keeps its own network on too, and on your
 network it's at `http://sbr-xxxx.local/`. Wi-Fi is 2.4 GHz only.

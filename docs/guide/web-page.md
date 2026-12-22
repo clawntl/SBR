@@ -131,5 +131,33 @@ drawing.
 
 ![Settings](../images/page-settings.webp)
 
-**Wi-Fi** (join a network, rename its own network, keep it on while joined), **Theme**, and **Advanced**
-(developer mode).
+**Wi-Fi** (join a network, rename its own network, keep it on while joined), **Owner** (the owner password, and
+the devices remembered as the owner, each with Forget), **Theme**, and **Advanced** (developer mode).
+
+## Several people
+
+![People: one device tuning, one asking to drive](../images/page-people.webp)
+
+With one phone or PC on the robot, nothing here shows. With more, each device has a role, shown on a chip in the
+top bar (with how many are on it); the chip opens **People**.
+
+| Role | Can | How it gets it |
+|---|---|---|
+| **Owner** | Change everything | Needs the owner password; one at a time |
+| **Driving** | Drive and pause | The owner, or a device the owner lets drive; one at a time |
+| **Tuning** | Change the tune settings and pause; not save | A device the owner lets tune; one at a time |
+| **Watching** | See everything; not change it, not pause | Everyone else |
+
+- **Asking**: a watching device taps **Ask to drive** (Drive tab, or People) or **Ask to tune** (Tune). The owner
+  gets a banner with **No** and **Allow**, on every tab. In People the owner can also switch **Drive** and **Tune**
+  on and off for any device, and take driving back.
+- **Watching** devices see every tab. Cards they can't change say **View only** and grey their controls out; lists
+  still open their dialogs, read-only. On Drive they see who is driving in place of the controls.
+- **The owner password**: the first device after a fresh install is the owner and sets it straight away (at least 6
+  characters). A device becomes the owner with it, or by itself if it was remembered (**Remember this device**).
+  Only when nobody is the owner, or the owner has been gone 30 s: then a banner offers **Take control**.
+- **Forgot the password?** Take the batteries out, connect USB, and type `owner reset` in the console: the next
+  device to connect is the owner and sets a new one.
+- **At most 8 devices**; a ninth sees "SBR is full" and gets in when one leaves.
+- Devices are named from the browser (Windows PC, Android phone, Retroid…); the pen in People renames this one.
+- The old page (`/old`) only watches.

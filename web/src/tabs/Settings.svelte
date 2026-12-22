@@ -1,6 +1,7 @@
 <!-- Settings tab: Wi-Fi (its own network, joining another; covered with a
      Pause button while it balances: the firmware refuses changes then), the
-     theme and colour, and developer mode (Advanced). Rows that open a dialog,
+     owner (password, remembered devices), the theme and colour, and developer
+     mode (Advanced). Rows that open a dialog,
      as on the Drivers tab. -->
 <script lang="ts">
   import { robot, send } from "../lib/robot.svelte";
@@ -12,12 +13,14 @@
   import Icon from "../lib/ui/Icon.svelte";
   import { look, THEMES, ACCENTS, setTheme, setAccent } from "../lib/theme.svelte";
   import { dev, setDev } from "../lib/dev.svelte";
+  import { known, canChange } from "../lib/people.svelte";
+  import OwnerCard from "./people/OwnerCard.svelte";
 
   const w = $derived(robot.wifi);
   const t = $derived(robot.telemetry);
   // As the firmware: only refused while balancing (waiting to be stood up, it stops first).
   const balancing = $derived(t?.state === "balancing");
-  const can = $derived(robot.connected && !!w && !balancing);
+  const can = $derived(robot.connected && !!w && !balancing && canChange());
   // This page came over the robot's own network (not a joined one).
   const onOwn = location.hostname === "192.168.4.1";
 
@@ -115,7 +118,7 @@
 
 <div class="settings">
   <div>
-  <Card title="Wi-Fi" help={HELP} class="flexcol" lock="Pause to change Wi-Fi.">
+  <Card title="Wi-Fi" help={HELP} class="flexcol" lock="Pause to change Wi-Fi." view={!canChange()}>
     {#if !w}
       <p class="muted">{robot.connected ? "This firmware has no Wi-Fi settings: update it (Updates)." : "Not connected."}</p>
     {:else}
@@ -157,6 +160,7 @@
       {#if w.fail}<p class="callout bad">{w.fail}</p>{/if}
     {/if}
   </Card>
+  {#if known()}<OwnerCard />{/if}
   </div>
 
   <div>

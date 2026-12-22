@@ -77,6 +77,10 @@ void setup()
     Settings::loadProfiles();
     Serial.printf("SETTINGS: tune profile %s (%d stored)\n", Settings::profiles().current().name,
                   Settings::profiles().count());
+    Settings::loadPeople();
+    Serial.printf("SETTINGS: owner password %s, %d device(s) remembered\n",
+                  Settings::people().hasPassword() ? "set" : "not set (the first device to connect is the owner)",
+                  Settings::people().stored().n);
 
     // IMU and CAN both install their interrupts on core 1 (spec §8.2 rule 1).
     // CAN first: the control task uses it from its first cycle.

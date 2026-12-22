@@ -1,6 +1,7 @@
 <!-- Drivers tab: the two motor driver boards around a drawing of the robot,
      their settings and set-up as lists; each row opens a dialog with a
-     drawing of what it does (mockup 2026-12-17). Firmware: Updates tab. -->
+     drawing of what it does (mockup 2026-12-17). Firmware: Updates tab.
+     Another device the owner: view only, and the dialogs read-only. -->
 <script lang="ts">
   import { robot } from "../lib/robot.svelte";
   import { copyText, battName, steady } from "../lib/format";
@@ -18,10 +19,12 @@
   import Icon from "../lib/ui/Icon.svelte";
   import Modal from "../lib/ui/Modal.svelte";
   import { dev } from "../lib/dev.svelte";
+  import { canChange } from "../lib/people.svelte";
 
   const m = $derived(robot.drivers);
   const balancing = $derived(robot.telemetry?.state === "balancing");
-  const off = $derived(!robot.connected || !m || !!drv.busy || balancing);
+  const view = $derived(!canChange());
+  const off = $derived(!robot.connected || !m || !!drv.busy || balancing || view);
   const notes = $derived(m ? pairNotes(m).filter((n) => !n.startsWith("Not saved")) : []);
   const unsaved = $derived(!!m?.drv.some((d) => d.cfg !== null && d.cfg & 8));
 
@@ -99,7 +102,7 @@
   <div class="job">
     <div class="row">
       <b class="grow">{m?.upd.busy ? `${SIDES[m.upd.node - 1] ?? "Node " + m.upd.node} firmware: ${m.upd.text}` : drv.job.text || drv.busy}</b>
-      {#if !m?.upd.busy}<button type="button" class="btn danger sm" onclick={abort}>Stop</button>{/if}
+      {#if !m?.upd.busy && !view}<button type="button" class="btn danger sm" onclick={abort}>Stop</button>{/if}
     </div>
     <div class="bar-track"><div class="bar-fill" style:width="{m?.upd.busy ? m.upd.pct : drv.job.pct}%"></div></div>
   </div>
@@ -130,7 +133,7 @@
   </Card>
 
   <div class="drv2">
-    <Card title="Settings" class="flexcol" lock="Pause to change the drivers' settings.">
+    <Card title="Settings" class="flexcol" lock="Pause to change the drivers' settings." {view}>
       {#snippet head()}<span class="spacer"></span>
         <button type="button" class="iconbtn" title="More" aria-label="More" onclick={() => open("boards")}><Icon name="more" /></button>{/snippet}
       <div class="lst">
@@ -165,7 +168,7 @@
       </div>
     </Card>
 
-    <Card title="Set-up" class="flexcol" lock="Pause to run the set-up.">
+    <Card title="Set-up" class="flexcol" lock="Pause to run the set-up." {view}>
       <div class="lst">
         <button type="button" class="li" onclick={() => open("identify")}>{@html dw.thIdentify()}
           <span class="tx"><div class="tt">Identify motor</div></span><span class="chev"></span></button>
@@ -184,7 +187,7 @@
   </div>
 
   {#if dlg === "power"}
-    <Modal title="Power" onclose={close}>
+    <Modal title="Power" {view} onclose={close}>
       <div bind:this={body}>
         {@html dw.batt(f.battType, f.cells)}
         <div class="r2"><span class="lab">Battery</span><Seg label="Battery" value={f.battType} onchange={(v) => (f.battType = v)} options={BATTS} /></div>
@@ -198,7 +201,7 @@
       {#snippet actions()}{@render setFoot(setPower)}{/snippet}
     </Modal>
   {:else if dlg === "motor"}
-    <Modal title="Motor" onclose={close}>
+    <Modal title="Motor" {view} onclose={close}>
       <div bind:this={body}>
         {@html dw.motor(f.pp, f.kv, f.r, f.lMh)}
         <div class="fields">
@@ -213,7 +216,7 @@
       {#snippet actions()}{@render setFoot(setMotor)}{/snippet}
     </Modal>
   {:else if dlg === "loop"}
-    <Modal title="Current loop" onclose={close}>
+    <Modal title="Current loop" {view} onclose={close}>
       <div bind:this={body}>
         {@html dw.loop(f.tfMs)}
         <div class="fields">
@@ -227,7 +230,7 @@
       {#snippet actions()}{@render setFoot(setLoop)}{/snippet}
     </Modal>
   {:else if dlg === "cogmode"}
-    <Modal title="Anti-cogging" onclose={close}>
+    <Modal title="Anti-cogging" {view} onclose={close}>
       <div bind:this={body}>
         {@html dw.cog()}
         <div class="r2"><span class="lab">Mode</span><Seg label="Mode" value={f.cog} onchange={(v) => (f.cog = v)} options={COGS} /></div>
@@ -237,7 +240,7 @@
       {#snippet actions()}{@render setFoot(setCog)}{/snippet}
     </Modal>
   {:else if dlg === "identify"}
-    <Modal title="Identify motor" onclose={close}>
+    <Modal title="Identify motor" {view} onclose={close}>
       {@html dw.lifted()}
       <p class="lead">Measures each motor and sets the current loop to suit. Up to 1 A and 25 rad/s, about 20 s a board.{unsaved ? " Unsaved changes are lost." : ""}</p>
       {@render applyTo()}
@@ -248,7 +251,7 @@
       {/snippet}
     </Modal>
   {:else if dlg === "align"}
-    <Modal title="Align sensor" onclose={close}>
+    <Modal title="Align sensor" {view} onclose={close}>
       {@html dw.lifted()}
       <p class="lead">The wheel turns a little and the board restarts twice.</p>
       {@render applyTo()}
@@ -267,7 +270,7 @@
       {/snippet}
     </Modal>
   {:else if dlg === "cog"}
-    <Modal title="Anti-cogging table" onclose={close}>
+    <Modal title="Anti-cogging table" {view} onclose={close}>
       {@html dw.cog()}
       <table class="det"><tbody>
         {#each m.drv as d, i (i)}<tr><th>{SIDES[i]}</th><td>{cogText(d)}</td></tr>{/each}
@@ -283,7 +286,7 @@
       {/snippet}
     </Modal>
   {:else if dlg === "test"}
-    <Modal title="Motor test" done onclose={close}>
+    <Modal title="Motor test" done {view} onclose={close}>
       {@html dw.lifted()}
       {@render isLifted("The robot is propped upright with the wheels off the ground")}
       <div class="r2"><span class="lab">Wheel</span><Seg label="Wheel" value={drv.target} onchange={retarget} options={TARGETS} /></div>
@@ -291,7 +294,7 @@
         <div class="sl grow"><input id="ta" type="range" min="0.03" max="0.5" step="0.01" bind:value={amps} /><b>{(+amps).toFixed(2)} A</b></div></div>
       <div class="holds">
         {#each [[-1, "◀ Hold: back"], [1, "Hold: forwards ▶"]] as [sign, label] (sign)}
-          <button type="button" class="btn hold" class:on={holding === +sign} disabled={!lifted || !robot.connected || balancing || !!drv.busy}
+          <button type="button" class="btn hold" class:on={holding === +sign} disabled={!lifted || !robot.connected || balancing || !!drv.busy || view}
                   onpointerdown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); holding = +sign; testHold(+sign, amps); }}
                   onpointerup={() => { holding = 0; testRelease(); }} onpointercancel={() => { holding = 0; testRelease(); }}
                   onlostpointercapture={() => { holding = 0; testRelease(); }}
@@ -305,7 +308,7 @@
       {/snippet}
     </Modal>
   {:else if dlg === "wiring"}
-    <Modal title="Wiring" done onclose={close}>
+    <Modal title="Wiring" done {view} onclose={close}>
       {@html dw.top([m.drv[0].node, m.drv[1].node])}
       <p class="fine center">Seen from above. Green: forwards.</p>
       <div class="r2"><span class="lab">Sides</span>
@@ -337,7 +340,7 @@
       {#snippet actions()}{#if dev.on}<button type="button" class="btn" onclick={copyReport}><Icon name="copy" />Copy report</button>{/if}{/snippet}
     </Modal>
   {:else if dlg === "boards"}
-    <Modal title="Boards" done onclose={close}>
+    <Modal title="Boards" done {view} onclose={close}>
       <div class="lst">
         <div class="li"><span class="tx"><div class="tt">Read again</div></span>
           <button type="button" class="btn sm" disabled={off} onclick={() => { refresh(); toast("Reading"); }}><Icon name="refresh" />Read</button></div>

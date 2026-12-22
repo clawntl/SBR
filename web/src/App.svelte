@@ -1,5 +1,5 @@
-<!-- The page: app bar (connection, tabs, state, battery, Pause), the tab, and
-     on a phone held upright a tab bar at the bottom. -->
+<!-- The page: app bar (connection, tabs, state, battery, people, Pause), the
+     tab, and on a phone held upright a tab bar at the bottom. -->
 <script lang="ts">
   import { robot, send, setPaused } from "./lib/robot.svelte";
   import { log } from "./lib/log.svelte";
@@ -19,6 +19,9 @@
   import { drive, setDock } from "./lib/drive.svelte";
   import { padDialog } from "./lib/pad/input.svelte";
   import PadDialog from "./lib/pad/PadDialog.svelte";
+  import { shown as peopleShown, canPause, canDrive } from "./lib/people.svelte";
+  import PeopleChip from "./tabs/people/PeopleChip.svelte";
+  import PeopleLayer from "./tabs/people/PeopleLayer.svelte";
 
   const TABS = [
     { id: "drive", label: "Drive" }, { id: "tune", label: "Tune" }, { id: "drivers", label: "Drivers" },
@@ -36,7 +39,7 @@
 
   // The touch controls pinned on the other tabs (on its side: see app.css). A
   // gamepad drives on every tab anyway.
-  const docked = $derived(drive.docked && tab !== "drive" && !drive.padActive);
+  const docked = $derived(drive.docked && tab !== "drive" && !drive.padActive && canDrive());
   $effect(() => {
     const b = document.body.classList;
     b.toggle("docked", docked);
@@ -94,7 +97,8 @@
   {#if t?.battKnown}
     <span class="chip batt {batteryClass(t)}" title={batterySource(t)}><Icon name={t.battType === 3 ? "plug" : "batt"} /><span class="bt">{#if t.battPct >= 0}<b>{t.battPct}%</b><span class="sep">·</span>{/if}<span class="volts">{t.batt.toFixed(1)} V</span></span></span>
   {/if}
-  {#if drive.layout !== "stick" && !drive.padActive && (docked || tab === "drive")}
+  {#if peopleShown()}<PeopleChip />{/if}
+  {#if drive.layout !== "stick" && !drive.padActive && canDrive() && (docked || tab === "drive")}
     <!-- The sliders' pin (the stick has its own, in its corner) -->
     <button type="button" class="iconbtn barpin" class:on={drive.docked} title="Keep the controls on every tab" aria-label="Keep the controls on every tab"
             aria-pressed={drive.docked} onclick={() => setDock(!drive.docked)}><Icon name="pin" /></button>
@@ -102,11 +106,11 @@
   {#if canFull}
     <button type="button" class="iconbtn fullbtn" class:on={full} title="Full screen" aria-label="Full screen" onclick={toggleFull}><Icon name="full" /></button>
   {/if}
-  <button type="button" class="pill" class:resume={gaveUp || (t?.paused ?? true)} disabled={!robot.connected || !t} onclick={pill}
+  {#if canPause()}<button type="button" class="pill" class:resume={gaveUp || (t?.paused ?? true)} disabled={!robot.connected || !t} onclick={pill}
           title={gaveUp ? "Start motors" : t?.paused ?? true ? "Resume" : "Pause"}>
     <Icon name={gaveUp ? "power" : t?.paused ?? true ? "play" : "pause"} />
     <span>{gaveUp ? "Start motors" : t?.paused ?? true ? "Resume" : "Pause"}</span>
-  </button>
+  </button>{/if}
 </header>
 
 <main>
@@ -129,6 +133,7 @@
 </nav>
 
 {#if padDialog.open}<PadDialog />{/if}
+<PeopleLayer />
 <Toast />
 <Ask />
 

@@ -4,7 +4,7 @@ The one place that says **what is done, what is next, and what is only an idea**
 assistants alike: every item has a stable ID, one status word from the list below, and a link to where the detail
 lives. The technical spec for each stage is [implementation-plan.md §10](implementation-plan.md#10-stages).
 
-Last updated: **2026-12-22**, firmware **0.9.16**.
+Last updated: **2026-12-22**, firmware **0.10.0**.
 
 ![Stages 0 to 9 and where the project is](images/stages.svg)
 
@@ -122,6 +122,7 @@ The formal tests that were skipped or haven't been run. Test files for the page'
 | W-22 | Better battery estimate; later the INA226 on the main supply | Power | **Not started** | Asked 2026-12-22. Now: correct the voltage for its sag under load (drivers' input current), a Li-ion discharge curve, counting charge. With H-4: the whole robot's current and energy, time left, a warning before the drivers stop (E-1) |
 | W-23 | Tune profiles kept on the robot (Normal, Safe and your own; switch while balancing, gains blended over 0.5 s), lock, Tune settings dialog | Page, firmware | **Checks open** | Asked 2026-12-22; 0.9.15. Unit tests and page tests pass on the simulated robot; to try on the robot: switching while it balances, and the first start making Normal from the saved settings |
 | W-24 | Clearer IMU Zero dialog: live checks (paused, resting on its ring, still), a 3 s count on the drawing, offsets before and after, why it failed with Try again | Page | **Checks open** | Asked 2026-12-22; 0.9.16. Page tests pass on the simulated robot; to try on the robot: the resting check (15° or more) and a failure said in the dialog |
+| W-25 | Several people at once: owner (with the owner password), driver, tuner, watching; asking and allowing; take control when the owner has gone; 8 devices | Page, firmware | **Checks open** | From P-1, asked 2026-12-22 (protocol change agreed); 0.10.0, branch `multi-user`. Unit tests (13) and page tests pass on the simulated robot; to try on the robot: two phones and a PC together, the first start asking for a password, `owner reset` over USB |
 
 ## Hardware (H)
 
@@ -180,7 +181,7 @@ Ideas the user wants kept. Not planned; each needs the user's go-ahead.
 
 | ID | Idea | Notes |
 |---|---|---|
-| P-1 | Several people at once: one owner, one driver, others watching | Needs a protocol change; confirm again before starting |
+| P-1 | Several people at once: one owner, one driver, others watching | Taken up as W-25 (2026-12-22) |
 | P-2 | Gamepad extras: adaptive triggers, touchpad, speakers, lights, rumble patterns, mic mute | |
 | P-3 | Drive by tilting a motion controller or the phone | |
 | P-4 | Square stick corners (full speed at the diagonals) | Offered, not asked for |
@@ -193,6 +194,7 @@ One version per commit; the full list is `git log`. Dates are when the version w
 
 | Version | Date | What changed |
 |---|---|---|
+| 0.10.0 | 2026-12-22 | Several people at once (W-25): owner, driving, tuning and watching roles enforced by the robot; owner password (set by the first device, cleared with `owner reset` over USB) and remembered devices; asking and allowing; view-only cards and dialogs; up to 8 devices (its own network takes 8 too) |
 | 0.9.16 | 2026-12-22 | IMU Zero dialog (W-24): live checks (paused, resting on its ring, still), a 3 s count, the gyro offsets before and after, and why it failed with Try again |
 | 0.9.15 | 2026-12-22 | Tune profiles on the robot (W-23): Normal and Safe, Save as, rename, copy, delete, lock, gains blended on a switch; Tune settings dialog; a slider change after Revert is no longer lost |
 | 0.9.14 | 2026-12-18 | A trigger's false full press (reported twice) no longer drives |

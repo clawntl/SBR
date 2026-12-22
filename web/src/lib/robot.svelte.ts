@@ -25,8 +25,19 @@ let retryTimer: ReturnType<typeof setTimeout> | null = null;
 let lastState = "";
 
 /** Call `fn` for every message of this type; returns a function that stops it. */
-/** Notices starting with this aren't shown as a toast (a dialog shows them itself); still logged. */
+/** Notices starting with this (or with any of several, split by |) aren't shown as a toast (a dialog shows them itself); still logged. */
 export const quiet = { prefix: "" };
+
+/** What this device may do (people.svelte.ts sets them): a page that only
+ *  watches sends no drive frames, and its Pause buttons say why not. */
+export const gate = { drive: (): boolean => true, pause: (): boolean => true };
+
+const connectHooks = new Set<() => void>();
+/** Called on every new connection, before anything else is sent (people.svelte.ts says hello). */
+export function onConnect(fn: () => void): () => void {
+  connectHooks.add(fn);
+  return () => connectHooks.delete(fn);
+}
 
 export function on(type: string, fn: Handler): () => void {
   let set = handlers.get(type);
@@ -49,11 +60,12 @@ export function send(obj: object): void {
 }
 
 export function sendBinary(data: ArrayBuffer | ArrayBufferView<ArrayBuffer>): void {
-  if (isOpen()) ws!.send(data);
+  if (isOpen() && gate.drive()) ws!.send(data);
 }
 
 /** Pause or resume, from any button. */
 export function setPaused(paused: boolean): void {
+  if (!gate.pause()) { toast("Only the owner, the driver or the tuner can pause it", false); return; }
   send({ cmd: "pause", paused });
   log(paused ? "Pause" : "Resume");
 }
@@ -93,7 +105,7 @@ function receive(msg: Message): void {
       break;
     case "notice": {
       const n = msg as unknown as Notice;
-      if (!quiet.prefix || !n.text.startsWith(quiet.prefix)) toast(n.text, n.ok);
+      if (!quiet.prefix || !quiet.prefix.split("|").some((p) => n.text.startsWith(p))) toast(n.text, n.ok);
       appendLog(n.text, "robot", n.ok ? "" : "warn");
       break;
     }
@@ -111,6 +123,7 @@ export function connect(): void {
     retryDelay = 500;
     lastMsg = Date.now();
     robot.connected = true;
+    connectHooks.forEach((fn) => fn());
     log("Connected");
   };
   ws.onclose = () => {

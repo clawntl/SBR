@@ -10,4 +10,7 @@ void start();
 // Console `web`: network name, password, address. json: also print the
 // messages the page gets.
 void print(bool json);
+// Console `owner reset`: no owner password, nothing remembered (spec §8.1,
+// Several people). Done by the web task within 0.1 s.
+void ownerReset();
 }

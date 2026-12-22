@@ -11,8 +11,10 @@
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { acceptWebSocket } from "./ws.mjs";
+import { People, needOf } from "./people.mjs";
 
 const r2 = (x, n = 2) => Number(x.toFixed(n));
+const randomHex = () => [...Array(32)].map(() => "0123456789abcdef"[Math.floor(Math.random() * 16)]).join("");
 // Networks the simulated robot can see (and their passwords, to join them).
 const SIM_NETS = [
   { ssid: "HomeNet", rssi: -52, ch: 6, secure: true, pass: "homepassword" },
@@ -90,6 +92,9 @@ class Robot {
     this.upd = { node: 0, busy: false, ok: false, pct: 0, text: "" };
     this.wifiReset();
     this.clients = new Set();
+    this.people = new People();     // several people (firmware/src/app/People.h)
+    this.peopleSent = -1;
+    this.fakes = [];                // pretend devices for tests and pictures (/sim/fake)
     this.frames = 0;  // joystick frames received (for the page tests)
     this.settingsChanged = false;
     this.beat = 0;
@@ -436,9 +441,14 @@ class Robot {
   }
 
   sendAll(msg) { const s = JSON.stringify(msg); for (const c of this.clients) c.send(s); }
+  sendPeople() {
+    this.peopleSent = this.people.version;
+    for (const c of this.clients) if (c.dev && this.people.devs.includes(c.dev)) c.send(JSON.stringify(this.people.msg(c.dev)));
+  }
   notice(text, ok) { this.sendAll({ type: "notice", text, ok }); }
 
   broadcast() {
+    if (this.people.version !== this.peopleSent) this.sendPeople();
     if (!this.clients.size) return;
     if (++this.beat >= 3) { this.beat = 0; this.sendAll(this.driversMsg()); }
     if (this.settingsChanged) { this.settingsChanged = false; this.sendAll(this.settings()); }
@@ -450,13 +460,64 @@ class Robot {
     for (const m of [this.info(), { type: "schema", params: this.schema }, this.settings(), { type: "gyro", ...this.gyroMsg() }, this.wifiMsg()]) {
       conn.send(JSON.stringify(m));
     }
-    conn.onClose = () => this.clients.delete(conn);
-    conn.onText = (t) => { try { this.command(JSON.parse(t)); } catch { /* the firmware ignores junk too */ } };
+    conn.dev = null;  // until it says hello: watching
+    conn.onClose = () => { this.clients.delete(conn); this.people.closed(conn.dev); this.sendPeople(); };
+    conn.onText = (t) => {
+      let m;
+      try { m = JSON.parse(t); } catch { return; /* the firmware ignores junk too */ }
+      this.fromPage(conn, m);
+      if (this.people.version !== this.peopleSent) this.sendPeople();
+    };
     conn.onBinary = (b) => {
       if (b.length !== 5 || b[0] !== 0x01) return;
+      if (!this.people.allowed(conn.dev, "drive")) return;  // only the driver
       this.frames++;
       this.drive = { x: b.readInt16LE(1) / 32767, y: b.readInt16LE(3) / 32767, until: Date.now() + 350 };
     };
+  }
+
+  // A message from a page: hello and people for anyone; the rest as its role allows (WebInterface.cpp handleMessage).
+  fromPage(conn, m) {
+    const pp = this.people, to = (text, ok) => conn.send(JSON.stringify({ type: "notice", text, ok }));
+    if (m.cmd === "hello") {
+      if (conn.dev) pp.closed(conn.dev);
+      conn.dev = pp.hello(m.id, m.name, m.kind, m.key);
+      if (!conn.dev) { conn.send(JSON.stringify({ type: "people", full: true, max: 8 })); conn.close(); }
+      return;
+    }
+    if (m.cmd === "people") {
+      const d = conn.dev;
+      let why = null, key = "";
+      switch (m.op) {
+        case "ask": why = pp.askFor(d, m.what); break;
+        case "cancel": pp.cancel(d); break;
+        case "answer": why = pp.answer(d, m.yes === true); break;
+        case "give": why = pp.give(d, m.n, m.what, m.on === true); break;
+        case "stop": pp.stop(d, m.what); break;
+        case "signIn": ({ why, key = "" } = pp.signIn(d, m.proof, m.remember === true)); break;
+        case "setPw": ({ why, key = "" } = pp.setPassword(d, m.hash, m.remember === true)); if (!why) to("Owner password set", true); break;
+        case "forget": why = pp.forget(d, m.n); break;
+        case "name": why = pp.rename(d, m.name); break;
+        default: why = "Not understood";
+      }
+      if (why) to(why, false);
+      if (key) conn.send(JSON.stringify({ type: "ownerKey", key }));
+      return;
+    }
+    const need = needOf(m);
+    if (!pp.allowed(conn.dev, need)) { to(People.refusal(need), false); return; }
+    this.command(m);
+  }
+
+  // A pretend device (no page): for the page tests and the docs' pictures.
+  fake(name, kind, ask) {
+    const conn = { fake: true, send() {}, close() {} };
+    conn.dev = this.people.hello(randomHex(), name, kind, "");
+    if (!conn.dev) return false;
+    this.fakes.push(conn);
+    if (ask) this.people.askFor(conn.dev, ask);
+    this.sendPeople();
+    return true;
   }
 
   // Null if the motors are off (stopping anything but balancing), else why not.
@@ -606,7 +667,22 @@ export function simRobot(repo) {
         res.end(JSON.stringify({ state: robot.state, values: robot.values, frames: robot.frames, fw: robot.fw,
           boards: robot.boards.map(({ node, link, cfg, lim, batt, cells, fw }) => ({ node, link, cfg, lim, batt, cells, fw })),
           drive: { x: d.x, y: d.y, ageMs: Date.now() - (d.until - 350), held: Date.now() < d.until },
-          wifi: robot.wifiMsg(), profile: robot.profiles[robot.use].name, profiles: robot.profiles }));
+          wifi: robot.wifiMsg(), profile: robot.profiles[robot.use].name, profiles: robot.profiles,
+          people: { pw: !!robot.people.pwHash, owner: robot.people.owner?.name ?? null, driver: robot.people.driver?.name ?? null,
+            tuner: robot.people.tuner?.name ?? null, ask: robot.people.ask ? { name: robot.people.ask.dev.name, what: robot.people.ask.what } : null,
+            list: robot.people.devs.filter((d) => robot.people.listed(d)).map((d) => d.name), remembered: robot.people.remembered.length } }));
+      } else if (url === "/sim/fake" && req.method === "POST") {  // a pretend device: ?name=Pixel%206&kind=phone[&ask=drive]
+        const q = new URL(req.url, "http://x").searchParams;
+        res.end(robot.fake(q.get("name") ?? "Phone", q.get("kind") ?? "phone", q.get("ask")) ? "ok" : "full");
+      } else if (url === "/sim/fake-clear" && req.method === "POST") {  // the pretend devices leave
+        for (const c of robot.fakes) robot.people.closed(c.dev);
+        robot.fakes = [];
+        robot.sendPeople();
+        res.end("ok");
+      } else if (url === "/sim/owner-reset" && req.method === "POST") {  // console `owner reset`
+        robot.people.reset();
+        robot.sendPeople();
+        res.end("ok");
       } else if (url === "/sim/zero-moves" && req.method === "POST") {  // the next IMU zeroing fails: it moved
         robot.gyro.moves = true;
         res.end("ok");
@@ -630,6 +706,8 @@ export function simRobot(repo) {
         req.on("end", () => {
           const body = Buffer.concat(parts);
           const fail = (why) => { res.statusCode = 400; res.end(why); };
+          const dev = robot.people.devs.find((d) => d.id === req.headers["x-sbr-id"]);
+          if (!robot.people.allowed(dev, "own")) { res.statusCode = 403; res.end("Only the owner can update it"); return; }
           if (robot.state === "balancing") return fail("Pause first");
           if (url === "/firmware") {
             const v = /@SBR-FW:([0-9.]+)@/.exec(body.toString("latin1"))?.[1];

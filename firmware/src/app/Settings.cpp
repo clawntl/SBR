@@ -1,6 +1,7 @@
 #include "app/Settings.h"
 
 #include <Preferences.h>
+#include <esp_random.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -14,6 +15,9 @@ uint8_t gStoredBlob[ProfileList::kBlobSize];  // what NVS holds, to skip writing
 size_t gStoredSize = 0;
 bool gUnstored     = false;
 constexpr const char *kProfiles = "profiles";
+constexpr const char *kOwner    = "owner";
+void fillRandom(uint8_t *out, size_t n) { esp_fill_random(out, n); }  // the radio is on: true random
+People gPeople(fillRandom);
 
 // NVS keys of a slider's limits: the setting's key and ".lo" or ".hi". Stored
 // only where they differ from the defaults.
@@ -130,6 +134,28 @@ bool Settings::storeProfiles()
 }
 
 void Settings::markUnstored() { gUnstored = true; }
+
+void Settings::loadPeople()
+{
+    static People::Stored s;
+    Preferences p;
+    if (p.begin(kNamespace, true)) {
+        if (p.isKey(kOwner) && p.getBytes(kOwner, &s, sizeof(s)) == sizeof(s)) gPeople.load(s);
+        p.end();
+    }
+}
+
+People &Settings::people() { return gPeople; }
+
+bool Settings::storePeople()
+{
+    Preferences p;
+    if (!p.begin(kNamespace, false)) return false;
+    const bool ok = p.putBytes(kOwner, &gPeople.stored(), sizeof(People::Stored)) == sizeof(People::Stored);
+    p.end();
+    if (ok) gPeople.markStored();
+    return ok;
+}
 bool Settings::unstored() { return gUnstored; }
 
 BalanceLimits Settings::loadLimits()

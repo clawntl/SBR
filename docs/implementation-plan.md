@@ -500,7 +500,31 @@ Runaway (in mode W), lifted-wheel and battery cut-outs are **not** included unti
 - **Sign-in redirect**: on its own network, unknown addresses go to `http://192.168.4.1/portal` (the phone's "Sign in to network"); on a joined network, to `/`. `/portal` (`web/portal.html`, with the robot's Wi-Fi name filled in) hands over to the browser: inside Android's sign-in window a link out (Android then offers "Continue anyway via browser"), inside Apple's sign-in sheet the steps (Cancel, Use Without Internet, Safari); in a browser it goes straight on to `/` (user, 2026-12-18).
 - **A phone that drops off** (2026-12-18): its connection stays open for minutes, and sends to it block the one task that answers everybody. So live messages only go to a page with room for them, one message can hold the server up for 1 s at most, and a page that has taken nothing for 3 s is closed (it connects again by itself). Quiet dead connections close after about 11 s (TCP keep-alive); up to 10 connections, and the sign-in check's are closed once answered.
 - **Opening the page again**: the browser asks whether its copy is still the robot's (ETag), and gets the 115 KB only if not (2026-12-18).
+- **Devices on its own network**: up to 8 at once (`WiFi.softAP(…, 8)`; 4 before 0.10.0), the same as the page's limit below.
 - **Cores**: all Wi-Fi calls run in the `web` task (core 0). Arduino's network event task is on core 0 too (`ARDUINO_EVENT_RUNNING_CORE=0` in the board file; the stock board has 1). The Wi-Fi driver, lwIP and `esp_timer` tasks are on core 0 in this framework's build.
+
+**Several people** (user, 2026-12-22; `app/People.h`, `util/Sha256.h`, `app/WebInterface.cpp`, the page's `lib/people.svelte.ts` and `tabs/people/`; tests `test/test_people`, and the page tests):
+
+With one device nothing changes: it is the owner and nothing about people shows. With more, each has a role, the robot enforces it, and the page hides or greys out what a device may not do.
+
+| Role | May | Who |
+|---|---|---|
+| Owner | Everything: settings, saving, Drivers, Updates, Wi-Fi, IMU zero, tests, the people | One. Needs the owner password (below) |
+| Driving | Drive (binary frames) and Pause/Resume | One at a time; the owner unless it lets another |
+| Tuning | Change the tune settings (`set`, `load` = Revert, profile `use`, recording) and Pause; not save | One at a time, only when the owner gives it |
+| Watching | See everything, change nothing, not even Pause | Everybody else |
+
+- **A device** is one browser: a random 128-bit id kept in its `localStorage` (`sbr.id`), so its tabs are one device and a reload keeps its role. The robot shows the others only its short number (1–250) and name, never the id. Names come from the browser (Windows PC, Mac, Android phone, iPhone, Retroid…), can be changed (1–24 bytes, no control characters, quotes or backslashes), and are made unique ("Phone 2").
+- **Limit**: 8 devices (`kMaxDevices`); a 9th page gets `{"type":"people","full":true,"max":8}` and is closed. It tries again by itself, as after any drop.
+- **Asking**: a watcher asks to drive or to tune; the owner gets a banner (No, Allow), or gives and takes back either with the Drive and Tune switches in People. One request at a time; a new one replaces it. A driver or tuner that leaves loses the role (driving goes back to the owner).
+- **The owner leaving**: its slot and role wait for it. After 30 s (`kGoneMs`) another device may take control: with the password, or by itself if it was remembered. Until then nobody else can change anything, and nobody drives (no drive frames come, so it stops driving and keeps balancing).
+- **Owner password**: the first device after a fresh install (or after `owner reset`) is the owner and must set one before anything else (at least 6 characters). The robot keeps a random 16-byte salt and H = SHA-256(salt ‖ password); the page makes H, so the password never leaves the browser. To sign in, the robot gives each device a 16-byte nonce; the page sends proof = SHA-256(nonce ‖ H), and the nonce is replaced after every try, so a proof is good once. Five wrong tries lock signing in for 30 s (`kMaxTries`, `kLockMs`). Plain http on the robot's own network: this keeps the password out of the air, not a determined attacker on that network (who can watch and change the page).
+- **Remembered devices**: "Remember this device" makes a random 16-byte key, sent once to that page (`{"type":"ownerKey"}`, kept as `sbr.ownerKey`); the robot keeps only SHA-256(key) and the name. Up to 8; the oldest goes. A remembered device sends its key in `hello` and becomes the owner by itself whenever it could take control. The owner forgets them in Settings, Owner.
+- **Forgotten password**: `owner reset` on the USB console (batteries out, as for any console use): no password, nothing remembered; the next device to connect is the owner and sets a new one. No BOOT-button way: the button is too small to reach on the protoboard (user, 2026-12-22).
+- **Kept** in NVS as one blob (`owner`, format 1, 508 bytes: format, hasPw, n, spare, salt[16], H[32], then 8 × (SHA-256(key)[32], name[25])). Written only in `Disabled` (rule 2); a change while it balances is kept in RAM and written once it stops.
+- **Enforced** in `handleMessage`: `hello` and `people` from anyone; `pause`, `motorRetry` need the driver, tuner or owner; `set`, `load`, `capture`, `captureCancel`, `profileValues` and profile `use` the tuner or owner; every other command the owner. Drive frames only from the driver. A refused command gets a notice to that page only ("Only the owner can change that"). Uploads (`/firmware`, `/driver-firmware`) need the header `X-SBR-Id` of the owner present, else 403.
+- **Old page** (`/old`): it sends no `hello`, so it only watches.
+- **Messages**: the page sends `{"cmd":"hello","id","name","kind":"pc"|"phone"|"handheld","key"}` first on every connection, and `{"cmd":"people","op":…}` with `ask`/`cancel` (`what`: `drive`|`tune`), `answer` (`yes`), `give` (`n`, `what`, `on`), `stop` (`what`), `signIn` (`proof`, `remember`), `setPw` (`hash` = H in hex, `remember`), `forget` (`n`: index in the remembered list), `name` (`name`). Each page gets its own view on every change: `{"type":"people","me","owner","gone"` (ms the owner has been away, or −1)`,"driver","tuner","ask","askWhat","pw","salt","nonce","lock"` (ms left)`,"list":[{"n","name","kind"}]}`, plus `"remembered":[{"name","me"}]` for the owner only. Numbers are the devices' `n`; 0 means nobody.
 
 ### 8.2 Rules (the web page depends on them)
 
@@ -530,6 +554,7 @@ Runaway (in mode W), lifted-wheel and battery cut-outs are **not** included unti
 | `balance` | 7 | `Waiting`, then `Active` once held upright; also after a trip |
 | `web [json]` | 7 | WiFi name, password and address of the tuning page (and its messages) |
 | `wifi [ap]` | 7 | Wi-Fi state (§8.1, Wi-Fi). `ap`: forget the joined network, its own network back to the defaults. Not while balancing |
+| `owner [reset]` | 8 | Who owns the page (§8.1, Several people). `reset`: no owner password, no remembered devices; the next device to connect is the owner and sets one |
 | `timing` | 5 | Restart the cycle time and latency maxima shown by `drv` |
 | `drv` | 4 | Driver link states, flags, supply |
 | `start` | 4 | Start FOC on both drivers |

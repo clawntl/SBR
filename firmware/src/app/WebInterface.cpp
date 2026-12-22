@@ -43,6 +43,7 @@ httpd_handle_t gServer = nullptr;
 DNSServer gDns;
 volatile bool gWorkQueued = false;
 volatile bool gSettingsChanged = false;
+volatile bool gOwnerReset      = false;  // console `owner reset`, done in the server task
 
 // Appends to a fixed buffer; what doesn't fit is cut (and the page ignores it).
 struct Text {
@@ -268,6 +269,10 @@ void driversJson(Text &t, const ControlTask::Snapshot &s)
           u.busy ? "true" : "false", u.ok ? "true" : "false", u.percent, u.text);
 }
 
+const char *valueOf(const char *msg, const char *key);
+bool isString(const char *v, const char *want);
+bool isTrue(const char *msg, const char *key);
+
 // One open page (its session context, freed by the server when it closes).
 //
 // A phone that drops off the Wi-Fi leaves its connection open, and lwIP keeps
@@ -280,6 +285,7 @@ void driversJson(Text &t, const ControlTask::Snapshot &s)
 struct Client {
     uint32_t okAt;  // last time it had room
     bool closing;
+    int8_t dev;     // its device (People.h) once it has said hello, else -1: it may only watch
 };
 
 Client *clientOf(int fd) { return static_cast<Client *>(httpd_sess_get_ctx(gServer, fd)); }
@@ -356,9 +362,13 @@ void greetNew(const ControlTask::Snapshot &s)
             clientOf(fd) != nullptr) {
             continue;
         }
-        auto *c = new (std::nothrow) Client{millis(), false};
+        auto *c = new (std::nothrow) Client{millis(), false, -1};
         if (c == nullptr) continue;
-        httpd_sess_set_ctx(gServer, fd, c, [](void *p) { delete static_cast<Client *>(p); });
+        httpd_sess_set_ctx(gServer, fd, c, [](void *p) {  // the connection has closed (server task)
+            auto *gone = static_cast<Client *>(p);
+            if (gone->dev >= 0) Settings::people().closed(gone->dev, millis());
+            delete gone;
+        });
         timeval limit = {};
         limit.tv_sec  = kSendMs / 1000;
         setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &limit, sizeof(limit));
@@ -377,6 +387,156 @@ void notice(const char *text, bool ok)
     Text t(buf, sizeof(buf));
     t.add("{\"type\":\"notice\",\"text\":\"%s\",\"ok\":%s}", text, ok ? "true" : "false");
     sendAll(t);
+}
+
+// To one page only (a refusal, a wrong password).
+void noticeTo(int fd, const char *text, bool ok)
+{
+    char buf[160];
+    Text t(buf, sizeof(buf));
+    t.add("{\"type\":\"notice\",\"text\":\"%s\",\"ok\":%s}", text, ok ? "true" : "false");
+    sendTo(fd, t);
+}
+
+// ---- Several people (People.h; spec §8.1, Several people)
+
+const char *kindName(uint8_t k) { return k == People::Phone ? "phone" : k == People::Handheld ? "handheld" : "pc"; }
+
+// What this device sees: everyone by number and name (never their ids), who
+// owns, drives and tunes, a question waiting, and what it needs to sign in.
+void peopleJson(Text &t, int d)
+{
+    const People &pp = Settings::people();
+    const uint32_t now = millis();
+    const auto num = [&pp](int i) { return i >= 0 ? pp.device(i).num : 0; };
+    char salt[33], nonce[33];
+    People::toHex(pp.stored().salt, 16, salt);
+    People::toHex(pp.device(d).nonce, 16, nonce);
+    t.add("{\"type\":\"people\",\"me\":%u,\"owner\":%u,\"gone\":%ld,\"driver\":%u,\"tuner\":%u,"
+          "\"ask\":%u,\"askWhat\":\"%s\",\"pw\":%s,\"salt\":\"%s\",\"nonce\":\"%s\",\"lock\":%lu,\"list\":[",
+          num(d), num(pp.owner()), static_cast<long>(pp.ownerGoneMs(now)), num(pp.driver()), num(pp.tuner()), num(pp.askDev()),
+          pp.askWhat() == People::Ask::Tune ? "tune" : "drive", pp.hasPassword() ? "true" : "false", salt, nonce,
+          static_cast<unsigned long>(pp.lockLeftMs(now)));
+    bool first = true;
+    for (int i = 0; i < People::kMaxDevices; ++i) {
+        if (!pp.listed(i)) continue;
+        t.add("%s{\"n\":%u,\"name\":\"%s\",\"kind\":\"%s\"}", first ? "" : ",", pp.device(i).num, Esc(pp.device(i).name).s,
+              kindName(pp.device(i).kind));
+        first = false;
+    }
+    t.add("]");
+    if (d == pp.owner()) {  // the remembered devices, for the Owner card
+        t.add(",\"remembered\":[");
+        for (int i = 0; i < pp.stored().n; ++i) {
+            t.add("%s{\"name\":\"%s\",\"me\":%s}", i ? "," : "", Esc(pp.stored().r[i].name).s,
+                  pp.device(d).remembered == i ? "true" : "false");
+        }
+        t.add("]");
+    }
+    t.add("}");
+}
+
+// Every page that has said hello gets its own view.
+void sendPeople()
+{
+    int fds[kMaxSockets];
+    size_t n = kMaxSockets;
+    if (httpd_get_client_list(gServer, &n, fds) != ESP_OK) return;
+    for (size_t i = 0; i < n; ++i) {
+        if (httpd_ws_get_fd_info(gServer, fds[i]) != HTTPD_WS_CLIENT_WEBSOCKET) continue;
+        const Client *c = clientOf(fds[i]);
+        if (c == nullptr || c->closing || c->dev < 0) continue;
+        Text t(gBuf, sizeof(gBuf));
+        peopleJson(t, c->dev);
+        sendTo(fds[i], t);
+    }
+}
+
+// {"cmd":"hello","id","name","kind","key"}: the page says who it is (first
+// thing on every connection). No room: it's told, and closed.
+void hello(int fd, Client *c, const char *msg)
+{
+    if (c == nullptr) return;
+    char id[40] = "", name[64] = "", key[40] = "";
+    WifiText::jsonString(msg, "id", id, sizeof(id));
+    WifiText::jsonString(msg, "name", name, sizeof(name));
+    WifiText::jsonString(msg, "key", key, sizeof(key));
+    const char *k = valueOf(msg, "kind");
+    const uint8_t kind = isString(k, "phone") ? People::Phone : isString(k, "handheld") ? People::Handheld : People::Pc;
+    People &pp = Settings::people();
+    if (c->dev >= 0) pp.closed(c->dev, millis());  // said hello twice
+    c->dev = static_cast<int8_t>(pp.hello(id, name, kind, key, millis()));
+    if (c->dev < 0) {
+        Text t(gBuf, sizeof(gBuf));
+        t.add("{\"type\":\"people\",\"full\":true,\"max\":%d}", People::kMaxDevices);
+        sendTo(fd, t);
+        closeClient(fd, c, "full");
+    }
+}
+
+// {"cmd":"people","op":...}: asking, answering, giving, signing in.
+void peopleCommand(int fd, int dev, const char *msg)
+{
+    People &pp = Settings::people();
+    const char *op = valueOf(msg, "op"), *w = valueOf(msg, "what");
+    const People::Ask what = isString(w, "drive") ? People::Ask::Drive : isString(w, "tune") ? People::Ask::Tune : People::Ask::None;
+    const char *nv = valueOf(msg, "n");
+    const int n    = nv ? atoi(nv) : -1;
+    char text[80] = "", key[33] = "";
+    const char *why = nullptr;
+    if (isString(op, "ask")) {
+        why = pp.ask(dev, what);
+    } else if (isString(op, "cancel")) {
+        pp.cancel(dev);
+    } else if (isString(op, "answer")) {
+        why = pp.answer(dev, isTrue(msg, "yes"));
+    } else if (isString(op, "give")) {
+        why = n > 0 && n < 256 ? pp.give(dev, static_cast<uint8_t>(n), what, isTrue(msg, "on")) : "Not understood";
+    } else if (isString(op, "stop")) {
+        pp.stop(dev, what);
+    } else if (isString(op, "signIn")) {
+        WifiText::jsonString(msg, "proof", text, sizeof(text));
+        why = pp.signIn(dev, text, isTrue(msg, "remember"), key, millis());
+    } else if (isString(op, "setPw")) {
+        WifiText::jsonString(msg, "hash", text, sizeof(text));
+        why = pp.setPassword(dev, text, isTrue(msg, "remember"), key);
+        if (why == nullptr) noticeTo(fd, "Owner password set", true);
+    } else if (isString(op, "forget")) {
+        why = pp.forget(dev, n);
+    } else if (isString(op, "name")) {
+        WifiText::jsonString(msg, "name", text, sizeof(text));
+        why = pp.rename(dev, text);
+    } else {
+        why = "Not understood";
+    }
+    if (why != nullptr) noticeTo(fd, why, false);
+    if (key[0] != '\0') {  // remembered: the page keeps the key
+        Text t(gBuf, sizeof(gBuf));
+        t.add("{\"type\":\"ownerKey\",\"key\":\"%s\"}", key);
+        sendTo(fd, t);
+    }
+}
+
+// What a command needs (the rest: the owner). Watching: nothing.
+People::Need needOf(const char *cmd, const char *msg)
+{
+    using N = People::Need;
+    if (isString(cmd, "pause") || isString(cmd, "motorRetry")) return N::Pause;
+    if (isString(cmd, "set") || isString(cmd, "load") || isString(cmd, "capture") || isString(cmd, "captureCancel") ||
+        isString(cmd, "profileValues")) {
+        return N::Tune;
+    }
+    if (isString(cmd, "profile") && isString(valueOf(msg, "op"), "use")) return N::Tune;
+    return N::Own;
+}
+
+// An upload (robot or driver firmware) from the owner's page: it sends its id.
+bool fromOwner(httpd_req_t *req)
+{
+    char id[40] = "";
+    if (httpd_req_get_hdr_value_str(req, "X-SBR-Id", id, sizeof(id)) != ESP_OK) return false;
+    People &pp = Settings::people();
+    return pp.allowed(pp.byId(id), People::Need::Own);
 }
 
 // Saves a finished gyro zeroing (the robot is Disabled then, so the flash
@@ -519,6 +679,19 @@ void broadcast(void *)
     }
     greetNew(s);
     followGyroZero(s);
+    People &pp = Settings::people();
+    if (gOwnerReset) {
+        gOwnerReset = false;
+        pp.reset();
+        Serial.println("OWNER: password and remembered devices cleared; the next device to sign in is the owner");
+    }
+    // The password or the remembered devices changed: kept once the motors are off
+    if (pp.unstored() && (!running || s.state == RunState::Disabled)) Settings::storePeople();
+    static uint32_t peopleSent = 0xFFFFFFFF;
+    if (pp.version() != peopleSent) {
+        peopleSent = pp.version();
+        sendPeople();
+    }
     static uint32_t wifiSent = 0;
     if (const uint32_t v = Wireless::version(); v != wifiSent) {
         wifiSent = v;
@@ -660,9 +833,24 @@ void profileCommand(const char *msg)
     if (apply) applyParams(pl.current().p);
 }
 
-void handleMessage(const char *msg)
+void handleMessage(int fd, const char *msg)
 {
     const char *cmd = valueOf(msg, "cmd");
+    Client *c       = clientOf(fd);
+    const int dev   = c != nullptr ? c->dev : -1;
+    if (isString(cmd, "hello")) {
+        hello(fd, c, msg);
+        return;
+    }
+    if (isString(cmd, "people")) {
+        peopleCommand(fd, dev, msg);
+        return;
+    }
+    const People::Need need = needOf(cmd, msg);
+    if (!Settings::people().allowed(dev, need)) {
+        noticeTo(fd, People::refusal(need), false);
+        return;
+    }
     if (cmd && strncmp(cmd, "\"wifi", 5) == 0) {
         wifiCommand(msg, cmd);
     } else if (isString(cmd, "set")) {
@@ -737,9 +925,11 @@ void handleMessage(const char *msg)
 // Joystick, binary: 0x01, int16 x (right), int16 y (forward), little-endian,
 // 32767 = full. Re-sent every 100 ms while held: let go, or lose the
 // connection, and the robot stops.
-void handleBinary(const uint8_t *d, size_t len)
+void handleBinary(int fd, const uint8_t *d, size_t len)
 {
     if (len != 5 || d[0] != 0x01) return;
+    const Client *c = clientOf(fd);
+    if (c == nullptr || !Settings::people().allowed(c->dev, People::Need::Drive)) return;  // only the driver
     const auto axis = [](const uint8_t *p) {
         return static_cast<int16_t>(p[0] | (p[1] << 8)) / 32767.0f;
     };
@@ -759,9 +949,9 @@ esp_err_t wsHandler(httpd_req_t *req)
     if (f.len > 0) err = httpd_ws_recv_frame(req, &f, f.len);
     if (err == ESP_OK && f.type == HTTPD_WS_TYPE_TEXT) {
         buf[f.len] = '\0';
-        handleMessage(reinterpret_cast<char *>(buf));
+        handleMessage(httpd_req_to_sockfd(req), reinterpret_cast<char *>(buf));
     } else if (err == ESP_OK && f.type == HTTPD_WS_TYPE_BINARY) {
-        handleBinary(buf, f.len);
+        handleBinary(httpd_req_to_sockfd(req), buf, f.len);
     }
     return err;
 }
@@ -850,6 +1040,7 @@ esp_err_t driverFirmwareHandler(httpd_req_t *req)
     httpd_query_key_value(query, "node", value, sizeof(value));
     const int node = atoi(value);
     if (node < 1 || node > 15) return answer("400 Bad Request", "Which board?");
+    if (!fromOwner(req)) return answer("403 Forbidden", "Only the owner can update it");
     if (const char *why = motorsOn()) return answer("409 Conflict", why);
     uint8_t *data = DriverUpdate::allocate(req->content_len);
     if (data == nullptr) return answer("400 Bad Request", "Not possible now, or not an update image (wrong size)");
@@ -877,6 +1068,12 @@ esp_err_t firmwareHandler(httpd_req_t *req)
         httpd_resp_sendstr(req, why);
         return ESP_FAIL;  // closes the connection: the rest of the upload isn't read
     };
+    if (!fromOwner(req)) {
+        httpd_resp_set_status(req, "403 Forbidden");
+        httpd_resp_set_type(req, "text/plain");
+        httpd_resp_sendstr(req, "Only the owner can update it");
+        return ESP_FAIL;
+    }
     // Without an IMU nothing drives, and an update may be just what it needs.
     if (const char *on = motorsOn(); on != nullptr && on != kNoImu) return fail(on);
     if (DriverUpdate::busy()) return fail("wait for the driver firmware update");
@@ -1069,6 +1266,8 @@ void WebInterface::start()
 {
     xTaskCreatePinnedToCore(webTask, "web", 6144, nullptr, 3, nullptr, 0);
 }
+
+void WebInterface::ownerReset() { gOwnerReset = true; }
 
 void WebInterface::print(bool json)
 {

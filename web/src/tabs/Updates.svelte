@@ -10,6 +10,7 @@
   import Seg from "../lib/ui/Seg.svelte";
   import Drop from "../lib/ui/Drop.svelte";
   import Icon from "../lib/ui/Icon.svelte";
+  import { canChange } from "../lib/people.svelte";
 
   const info = $derived(robot.info);
   const mb = (b: number) => (b / 1048576).toFixed(2);
@@ -58,10 +59,11 @@
     ? boards.map((i) => { const why = imageProblem(image!, i); return why && `${SIDES[i]} board: ${why}`; }).filter(Boolean) : []);
   const inBootloader = $derived(robot.drivers?.drv.map((d, i) => (d.inbl ? i : -1)).filter((i) => i >= 0) ?? []);
   const balancing = $derived(robot.telemetry?.state === "balancing");
+  const own = $derived(canChange());
 </script>
 
 <div class="grid2 updates">
-  <Card title="Robot firmware" class="flexcol" lock="Pause to update."
+  <Card title="Robot firmware" class="flexcol" lock="Pause to update." view={!own}
         help="Choose .pio/build/s31zero/firmware.bin from the firmware build (not firmware.factory.bin). Settings are kept. If the new firmware doesn't run for 10 seconds, the robot goes back to this one by itself.">
     <div class="ver">
       <span class="big">{info?.fw ?? (ota.phase === "run" ? ota.from : "-")}</span>
@@ -69,7 +71,7 @@
     </div>
 
     {#if ota.phase === "idle"}
-      <Drop label="Choose firmware.bin" hint="or drop it here" accept=".bin" onfile={chooseFirmware} />
+      <Drop label="Choose firmware.bin" hint="or drop it here" accept=".bin" onfile={chooseFirmware} disabled={!own} />
     {:else if ota.phase === "file"}
       {#if ota.image}
         <div class="arrow"><span class="from">{info?.fw ?? "?"}</span><span>→</span><span class="to">{ota.image.version}</span>
@@ -82,7 +84,7 @@
         {/each}
       </ul>
       <div class="row">
-        <button type="button" class="btn primary" disabled={blocked || !robot.connected} onclick={install}>
+        <button type="button" class="btn primary" disabled={blocked || !robot.connected || !own} onclick={install}>
           <Icon name="updates" />{cmp === 0 ? "Reinstall" : "Install"} {ota.image?.version ?? ""}</button>
         <button type="button" class="btn ghost" onclick={cancelFirmware}>Cancel</button>
       </div>
@@ -121,7 +123,7 @@
     {/if}
   </Card>
 
-  <Card title="Motor driver firmware" class="flexcol" lock="Pause to update."
+  <Card title="Motor driver firmware" class="flexcol" lock="Pause to update." view={!own}
         help="The update image from the BLDC-Driver build, like minifoc_mk2-1.13.0.bin (not firmware.bin or the -full one). About 15 s per board. A board that stops halfway waits in its bootloader: update it again.">
     {#if robot.drivers}
       <div class="lst">
@@ -145,12 +147,12 @@
     {/if}
     <div class="gap"></div>
     <Drop compact label={image ? `${image.file.name}` : "Choose a driver image"} hint={image ? `version ${image.version}` : "minifoc_mk2-x.y.z.bin"}
-          accept=".bin" onfile={chooseImage} disabled={!!drv.busy} />
+          accept=".bin" onfile={chooseImage} disabled={!!drv.busy || !own} />
     {#if problems.length}<div class="callout bad gap">{problems.join(". ")}.</div>{/if}
     <div class="cardfoot foot">
       <Seg label="Boards" value={fwTarget} onchange={(v) => (fwTarget = v)} disabled={!!drv.busy} options={TARGETS} />
       <span class="spacer"></span>
-      <button type="button" class="btn primary" disabled={!image || !!problems.length || !!drv.busy || balancing || !robot.connected}
+      <button type="button" class="btn primary" disabled={!image || !!problems.length || !!drv.busy || balancing || !robot.connected || !own}
               title={balancing ? "Pause first" : ""} onclick={() => image && updateFirmware(image, boards)}>
         {image ? `Update to ${image.version}` : "Update"}</button>
     </div>

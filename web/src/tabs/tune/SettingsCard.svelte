@@ -5,7 +5,9 @@
      dialog: the drawing large, what it does, its range, Use the default.
      Above the groups: the tune profile in use and the lock (user, 2026-12-22).
      Unsaved changes show as a dot on their group and a bar beside the
-     setting. The ⋯ button opens Tune settings (TuneSettings.svelte). -->
+     setting. The ⋯ button opens Tune settings (TuneSettings.svelte).
+     Another device the owner: view only, with Ask to tune; the tuner changes
+     them and picks the profile, and only the owner saves (people.svelte.ts). -->
 <script lang="ts">
   import Card from "../../lib/ui/Card.svelte";
   import Seg from "../../lib/ui/Seg.svelte";
@@ -23,6 +25,7 @@
     setLimits, defaultLimits, exportFile, planImport, applyImport, type Setting, type ImportPlan,
     canChange, useProfile, saveAs, nameProblem, setLocked, profileOf, PROFILES_MAX,
   } from "../../lib/settings.svelte";
+  import { canTune, isOwner, askingFor, ask as askRole, cancelAsk, people } from "../../lib/people.svelte";
 
   // Groups in the firmware's order, Limits last.
   const ORDER = ["Balance", "Heading", "Driving", "Limits"];
@@ -39,7 +42,11 @@
   // Groups with unsaved changes (a dot on their tab)
   const marked = $derived(new Set(settings.list.filter((p) => changed(p)).map((p) => p.group)));
   const L = $derived(settings.locked);
-  const off = $derived(!robot.connected || L);
+  const tunes = $derived(canTune());
+  const own = $derived(isOwner());
+  const off = $derived(!robot.connected || L || !tunes);
+  // Watching with an owner here: Ask to tune (or Cancel)
+  const askable = $derived(!tunes && !!people.msg?.owner && people.msg.gone < 0);
 
   // ---- Tune profiles: pick (asks first if that drops unsaved changes), Save as
   async function pickProfile(el: HTMLSelectElement) {
@@ -166,11 +173,17 @@
   const limitsMoved = $derived(settings.list.some((p) => p.min !== p.defMin || p.max !== p.defMax));
 </script>
 
-<Card class="a-set" title="Settings">
+<Card class="a-set" title="Settings" view={!tunes}>
   {#snippet head()}
+    {#if askable}
+      {#if askingFor() === "tune"}<button type="button" class="btn sm askt" onclick={cancelAsk}>Asked… Cancel</button>
+      {:else}<button type="button" class="btn sm askt" onclick={() => askRole("tune")}>Ask to tune</button>{/if}
+    {/if}
     <span class="spacer"></span>
-    <button type="button" class="iconbtn" title="Tune settings: profiles, files, resets" aria-label="Tune settings"
-            onclick={() => (optionsOpen = true)}><Icon name="more" /></button>
+    {#if own}
+      <button type="button" class="iconbtn" title="Tune settings: profiles, files, resets" aria-label="Tune settings"
+              onclick={() => (optionsOpen = true)}><Icon name="more" /></button>
+    {/if}
     <input bind:this={fileInput} type="file" accept=".json,application/json" hidden onchange={importChosen} />
   {/snippet}
 
@@ -179,7 +192,7 @@
   {:else}
     {#if settings.profiles.length}
       <div class="tprof">
-        <select class="sel" aria-label="Tune profile" disabled={!robot.connected} value={settings.profile}
+        <select class="sel" aria-label="Tune profile" disabled={!robot.connected || !tunes} value={settings.profile}
                 onchange={(e) => pickProfile(e.currentTarget)}>
           {#each settings.profiles as p (p.name)}
             <option value={p.name}>{p.name}{p.name === settings.profile && settings.dirty ? " (edited)" : ""}</option>
@@ -191,7 +204,7 @@
       </div>
     {/if}
     <Seg label="Group" value={shownGroup} onchange={(g) => { group = g; storageSet("sbr.group", g); }}
-         options={groups.map((g) => ({ value: g, label: g, mark: marked.has(g) }))} class="groups" />
+         options={groups.map((g) => ({ value: g, label: g, mark: marked.has(g) }))} class="groups view" />
     <div class="params" class:locked={L}>
       {#each rows as p (p.key)}
         {@const v = settings.values[p.key] ?? p.default}
@@ -236,9 +249,10 @@
 <div class="savebar" class:show={settings.dirty && robot.connected} role="status">
   <!-- A phone upright: "2 unsaved", so three buttons fit -->
   <span>{unsaved > 0 ? `${unsaved} unsaved` : "Unsaved"}<span class="long">{unsaved > 0 ? ` change${unsaved === 1 ? "" : "s"}` : " changes"}</span></span>
-  <button type="button" class="btn ghost" onclick={revert}>Revert</button>
-  {#if settings.profiles.length}<button type="button" class="btn" onclick={openSaveAs}>Save as…</button>{/if}
-  {#if canChange(settings.profile)}
+  {#if tunes}<button type="button" class="btn ghost" onclick={revert}>Revert</button>{/if}
+  {#if !own}<span class="tnote">The owner saves</span>{/if}
+  {#if own && settings.profiles.length}<button type="button" class="btn" onclick={openSaveAs}>Save as…</button>{/if}
+  {#if own && canChange(settings.profile)}
     <button type="button" class="btn primary" title={balancing ? "Pause first: saving stalls the controller for a moment" : ""}
             onclick={() => (balancing ? toast("Pause first: saving stalls the controller for a moment", false) : save())}>Save</button>
   {/if}
@@ -428,6 +442,7 @@
   .savebar.show { transform: translate(-50%, 0); visibility: visible; }
   @media (max-width: 480px) { .savebar .long { display: none; } }
   .savebar .btn { height: 36px; border-radius: 99px; }
+  .tnote { color: var(--muted); font-size: 13px; white-space: nowrap; }
   h4 { font-size: 14px; margin: 14px 0 6px; }
   .imp { width: 100%; border-collapse: collapse; font-size: 14px; }
   .imp td { padding: 5px 6px; border-top: 1px solid var(--line); vertical-align: top; }

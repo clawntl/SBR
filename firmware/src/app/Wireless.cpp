@@ -153,7 +153,8 @@ void startMdns()
 
 bool startAp()
 {
-    const bool ok = WiFi.softAP(gCfg.apName, gCfg.apPass);
+    // Up to 8 phones (the default is 4): as many as the page lets on (People.h).
+    const bool ok = WiFi.softAP(gCfg.apName, gCfg.apPass, 1, 0, 8);
     esp_wifi_set_bandwidth(WIFI_IF_AP, WIFI_BW20);
     const esp_err_t err = esp_wifi_set_protocol(WIFI_IF_AP, kProtocols);
     if (err != ESP_OK) Serial.printf("WIFI: WiFi 6 not available (%s)\n", esp_err_to_name(err));

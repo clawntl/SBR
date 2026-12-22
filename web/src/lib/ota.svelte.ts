@@ -6,6 +6,7 @@
 import { robot } from "./robot.svelte";
 import { drv } from "./drivers.svelte";
 import { log } from "./log.svelte";
+import { ownerHeader } from "./people.svelte";
 
 export type Step = "send" | "restart" | "reconnect" | "check";
 export const STEPS: Step[] = ["send", "restart", "reconnect", "check"];
@@ -114,6 +115,7 @@ export async function install(): Promise<void> {
     };
     x.onerror = () => { fail("The connection was lost while sending. The old firmware still runs."); resolve(false); };
     x.open("POST", "/firmware");
+    for (const [k, v] of Object.entries(ownerHeader())) x.setRequestHeader(k, v);  // the robot takes only the owner's
     x.send(img.file);
   });
   if (!ok) return;

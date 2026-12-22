@@ -14,7 +14,7 @@ lands on its rings, and the plan is for it to roll on them and stand itself back
 - **Balances and drives** on its wheels (since 2026-12-12); ring mode is next.
 - **960 Hz** control loop on an ESP32-S31: its own attitude filter and an LQR balance controller.
 - **Two gimbal motors** on MiniFOC drivers over CAN.
-- **Driven from its own web page** over Wi-Fi: phone, PC or a handheld's gamepad, nothing to install.
+- **Driven from its own web page** over Wi-Fi: phone, PC or a handheld's gamepad, several at once (one owner), nothing to install.
 - **546 g**, about 16 cm tall, rings 140 × 156 mm, 3S 18650 battery.
 
 ## Documentation

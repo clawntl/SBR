@@ -81,14 +81,22 @@ dialog (bindings, deadzones), a driver setting
 saved on the boards, both firmware updates with made-up images, and the
 Wi-Fi settings (scan, a wrong password, join, keep its own network on,
 forget, rename, BOOT held: `POST /sim/boot-hold`), and zeroing the IMU (a failed
-one first: `POST /sim/zero-moves`). The simulated robot answers
-driver commands, firmware uploads and Wi-Fi commands like the robot.
+one first: `POST /sim/zero-moves`), and several people: the first device setting
+the owner password, a pretend device asking to drive (`POST /sim/fake?name=&kind=&ask=`,
+`/sim/fake-clear`), and a second browser watching, then tuning. `POST /sim/owner-reset`
+is the console's `owner reset`. The simulated robot answers driver commands,
+firmware uploads, Wi-Fi commands and the people messages like the robot
+(`sim/people.mjs` is `People.h` in JavaScript: keep them in step).
+
+The test browser keeps its device id and owner key across reloads (it stays
+the owner). Run it against a freshly started simulated robot: some checks expect
+the robot's first profiles.
 
 ## Layout
 
 - `src/App.svelte`: app bar, tabs (bottom bar on a phone upright).
 - `src/tabs/`: one component per tab: Drive, Tune (`tune/`), Drivers, Updates,
-  Log, Info, Settings (Wi-Fi).
+  Log, Info, Settings (Wi-Fi, owner).
 - `src/lib/robot.svelte.ts`: the WebSocket to the robot (`/ws`), reconnects,
   and the latest `info` and `telemetry` as reactive state; notices.
 - `src/lib/drive.svelte.ts`: touch stick, sliders and gamepad to drive frames;
@@ -106,6 +114,12 @@ driver commands, firmware uploads and Wi-Fi commands like the robot.
   (Settings, This screen); the colours themselves are in `src/app.css`.
 - `src/lib/drivers.svelte.ts`, `ota.svelte.ts`, `tests.svelte.ts`,
   `settings.svelte.ts`: the Drivers, Updates, test-file and settings logic.
+- `src/lib/people.svelte.ts`: several people: this device's id, name and owner
+  key, its role from the robot's `people` message, what it may do (the tabs ask
+  `canChange`, `canTune`, `canDrive`, `canPause`), asking, signing in
+  (`sha256.ts`). `src/tabs/people/`: the app bar chip, the banner, the People,
+  sign-in and password dialogs, the Owner card (Settings) and the Watching card
+  (Drive). A card or dialog with `view` is read-only.
 - `src/lib/ui/`: shared components (card, segmented control, dialog, chart,
   icons, toast). A sub-menu is a dialog (`Modal.svelte`), not a pop-down menu.
 - `src/tabs/tune/figures.ts`: the small drawings beside the Tune sliders.

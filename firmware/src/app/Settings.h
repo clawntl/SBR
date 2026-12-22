@@ -1,11 +1,12 @@
 // Persistent settings in NVS (spec §3): the mounting offset stored by `zero`,
-// the gyro bias, the tune profiles and the slider limits.
+// the gyro bias, the tune profiles, the slider limits and who owns the robot.
 //
 // NVS writes stall both cores (spec §8.2 rule 2): callers refuse them unless
 // the balance state is Disabled. There is no balance state before Stage 5, so
 // the robot is always Disabled until then.
 #pragma once
 
+#include "app/People.h"
 #include "app/ProfileList.h"
 #include "control/BalanceParams.h"
 #include "est/Vec3.h"
@@ -41,5 +42,12 @@ bool unstored();
 BalanceLimits loadLimits();
 bool saveLimits(const BalanceLimits &l);
 bool balanceDirty(const BalanceParams &p, const BalanceLimits &l);
+
+// Several people (People.h): the owner password and the remembered devices,
+// one blob in NVS ("owner"). people(): the HTTP server task only (and the
+// console's `owner reset`, through WebInterface). storePeople: once Disabled.
+void loadPeople();
+People &people();
+bool storePeople();
 
 }  // namespace Settings

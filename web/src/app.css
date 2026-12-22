@@ -16,6 +16,7 @@
   --run-shade: rgba(79, 163, 255, .10); --rec-shade: rgba(255, 92, 92, .12);
   --c1: #4fa3ff; --c2: #f0b429; --c3: #3ecf6e; --c4: #c38bff; --c5: #ff7a59; --c6: #2dd4bf; --c7: #f472b6; --c8: #a3e635;
   --r: 14px; --r-sm: 10px; --bar: 56px; --nav: 0px;
+  --tune: #b18cff;
 }
 /* Light: for daylight. Darker colours so they read on white. */
 :root[data-theme="light"] {
@@ -32,6 +33,7 @@
   --ok-ring: rgba(24, 145, 74, .18); --grid: #e1e5eb; --axis: #c6cdd7;
   --run-shade: rgba(31, 111, 209, .08); --rec-shade: rgba(212, 47, 47, .08);
   --c1: #1f6fd1; --c2: #c27c00; --c3: #18914a; --c4: #8a4fd6; --c5: #d9480f; --c6: #0f8a7e; --c7: #c2255c; --c8: #5c940d;
+  --tune: #7048e8;
 }
 /* OLED: true black, so the unlit pixels are off. */
 :root[data-theme="oled"] {
@@ -288,3 +290,13 @@ table.det thead th { color: var(--text); font-weight: 700; text-align: right; }
   body.docked .logg > .card { margin-bottom: 10px; }
   body.docked .logg .log { height: 60vh; flex: none; }
 }
+
+/* Several people (tabs/people/): a device's icon and the role tags */
+.pdev { flex: none; width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line); color: var(--muted); }
+.pdev svg.i { width: 22px; height: 22px; }
+.role { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 99px; font-size: 12.5px; font-weight: 650; white-space: nowrap;
+  border: 1px solid var(--line-2); color: var(--muted); }
+.role svg.i { width: 14px; height: 14px; }
+.role.own { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); background: var(--accent-dim); }
+.role.drv { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); background: color-mix(in srgb, var(--ok) 12%, var(--bg)); }
+.role.tun { color: var(--tune); border-color: color-mix(in srgb, var(--tune) 45%, var(--line)); background: color-mix(in srgb, var(--tune) 12%, var(--bg)); }

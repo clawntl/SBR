@@ -560,11 +560,12 @@
     :root { --bar: 52px; --nav: 64px; }
     .tabs { display: none; }
     .brand .name { font-size: 15px; }
-    .mock, .appbar .fullbtn, .chip.batt .sep { display: none; }
+    .mock, .chip.batt .sep { display: none; }
+    .stop { width: 44px; padding: 0; justify-content: center; flex: none; }  /* icon only, as the page */
+    .stop span { display: none; }
     .chip.batt { padding: 2px 10px; height: auto; min-height: 34px; }
     .chip.batt .bt { display: flex; flex-direction: column; line-height: 1.1; }
     .chip.batt .volts { font-size: 10.5px; color: var(--muted); font-weight: 600; }
-    body.on-drive .appbar .fullbtn { display: inline-grid; }  /* Drive has no Pause in the bar: room for it */
     .appbar { gap: 8px; } .chips { gap: 6px; }
     .tune .stats { grid-template-columns: repeat(4, auto); gap: 6px; }
     .stat { padding: 6px 8px; } .stat .v { font-size: 17px; } .stat .k { font-size: 11px; }
@@ -1041,6 +1042,127 @@
     display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   @media (max-width: 500px) { .act { gap: 8px; } .act .an { flex-basis: 84px; } .bind { padding: 0 8px; } }
   @media (max-height: 600px) { .act { min-height: 40px; padding: 5px 0; } .pv { margin: 8px 0 8px; } }
+  /* ---------- Several people (proposal 2026-12-22): owner, driver, watching. None of it shows with one device. ---------- */
+  .chip.ppl { cursor: pointer; position: relative; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; }
+  .chip.ppl:hover { border-color: var(--line-2); }
+  .chip.ppl.own svg { color: var(--accent); }
+  .chip.ppl.drv { color: var(--ok); } .chip.ppl.watch { color: var(--accent); } .chip.ppl.gone { color: var(--warn); }
+  .chip.ppl .n { color: var(--muted); font-weight: 600; }
+  .chip.ppl .ask { position: absolute; top: -3px; right: -3px; width: 11px; height: 11px; border-radius: 50%; background: var(--accent);
+    border: 2px solid var(--bg); animation: askp 1.6s ease-in-out infinite; }
+  @keyframes askp { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 25%, transparent); } }
+  body.watch .stop, body.watch .pausebig, body.watch .drive .controls { display: none !important; }
+  /* A question or news for this device: floats under the app bar on every tab, never moves the page */
+  .pbanner { position: fixed; z-index: 9; top: calc(var(--bar) + 10px); left: 50%; transform: translate(-50%, -8px); opacity: 0; pointer-events: none;
+    width: min(560px, calc(100% - 20px)); display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 12px; border-radius: 16px;
+    background: var(--surface-2); border: 1px solid var(--accent); box-shadow: 0 14px 40px rgba(0, 0, 0, .45); transition: opacity .2s, transform .2s; }
+  .pbanner.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  .pbanner.warn { border-color: var(--warn-line); }
+  .pbanner .pdev { flex: none; }
+  .pbanner .tx { flex: 1; min-width: 0; font-size: 14px; line-height: 1.3; text-wrap: balance; }
+  .pbanner .tx b { font-weight: 650; }
+  .pbanner .btns { display: flex; gap: 8px; flex: none; }
+  .pdev { flex: none; width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line); color: var(--muted); }
+  .pdev svg.i { width: 22px; height: 22px; }
+  /* The people dialog */
+  .plist { display: grid; border-top: 1px solid var(--line); }
+  .prow2 { display: flex; align-items: center; gap: 8px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); min-height: 62px; flex-wrap: wrap; }
+  .prow2 .who { flex: 1 1 120px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .prow2 .who b { font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .prow2 .who b .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .prow2 .who > span { font-size: 12.5px; color: var(--muted); }
+  .prow2.me .pdev { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+  .prow2.asks { background: linear-gradient(90deg, var(--accent-dim), transparent 80%); margin: 0 -12px; padding-left: 12px; padding-right: 12px; border-radius: 12px; border-bottom-color: transparent; }
+  .prow2.asks .who > span { color: var(--accent); font-weight: 600; }
+  .prow2.left .pdev, .prow2.left .who b { opacity: .55; }
+  .prow2.left .who > span { color: var(--warn); }
+  .prow2 .acts { display: flex; gap: 8px; align-items: center; margin-left: auto; }
+  .prow2 .pen { flex: none; width: 28px; height: 28px; border: 0; background: none; color: var(--muted); cursor: pointer; display: inline-grid; place-items: center; border-radius: 8px; }
+  .prow2 .pen:hover { color: var(--text); background: var(--surface-2); }
+  .prow2 .pen svg.i { width: 15px; height: 15px; }
+  .roles { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex: none; }
+  .role { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 99px; font-size: 12.5px; font-weight: 650; white-space: nowrap;
+    border: 1px solid var(--line-2); color: var(--muted); }
+  .role svg.i { width: 14px; height: 14px; }
+  .role.own { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); background: var(--accent-dim); }
+  .role.drv { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); background: color-mix(in srgb, var(--ok) 12%, var(--bg)); }
+  .role.tun { color: var(--tune); border-color: color-mix(in srgb, var(--tune) 45%, var(--line)); background: color-mix(in srgb, var(--tune) 12%, var(--bg)); }
+  :root { --tune: #b18cff; } :root[data-theme="light"] { --tune: #7048e8; }
+  .chip.ppl.tun { color: var(--tune); }
+  /* The owner's switches on each row: drive, tune */
+  .perm { display: flex; gap: 6px; }
+  .pt { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 11px; border-radius: 99px; font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer;
+    background: none; color: var(--muted); border: 1px dashed var(--line-2); }
+  .pt svg.i { width: 14px; height: 14px; }
+  .pt:hover { color: var(--text); border-style: solid; }
+  .pt.drv.on { color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 45%, var(--line)); background: color-mix(in srgb, var(--ok) 12%, var(--bg)); }
+  .pt.tun.on { color: var(--tune); border: 1px solid color-mix(in srgb, var(--tune) 45%, var(--line)); background: color-mix(in srgb, var(--tune) 12%, var(--bg)); }
+  .askt { margin-left: 8px; }
+  /* Tuning: the tune settings change, saving stays the owner's */
+  body.tuner #sbSave, body.tuner .savebar .btn:not(.ghost), body.tuner .a-set > header .iconbtn { display: none; }
+  .tnote { display: none; color: var(--muted); font-size: 13px; }
+  body.tuner .tnote { display: inline; }
+  .proles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+  .proles > div { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); font-size: 12.5px; color: var(--muted); line-height: 1.35; text-wrap: pretty; }
+  @media (orientation: landscape) and (max-height: 600px) { .proles { display: none; } }
+  @media (max-width: 760px) and (min-width: 481px) { .proles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 480px) { .proles { grid-template-columns: 1fr; gap: 6px; } .proles > div { flex-direction: row; align-items: center; gap: 10px; padding: 8px 10px; } .proles .role { min-width: 96px; } }
+  .pname { flex: 1 1 140px; min-width: 0; height: 36px; border-radius: var(--r-sm); border: 1px solid var(--accent); background: var(--bg); color: var(--text); font: inherit; font-size: 15px; padding: 0 10px; }
+  .pwait { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; margin-right: auto; }
+  .pwait i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line-2); border-top-color: var(--accent); animation: pspin 1s linear infinite; }
+  @keyframes pspin { to { transform: rotate(360deg); } }
+  /* Watching: Drive shows the robot, no controls */
+  .watchcard { display: none; }
+  .drive.watch .stage > :not(.watchcard) { display: none !important; }
+  .drive.watch .watchcard { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center;
+    width: min(100%, 440px); aspect-ratio: 1; border-radius: 50%; border: 1px dashed var(--line-2); padding: 30px; }
+  .watchcard .lic { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-dim); color: var(--accent);
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); }
+  .watchcard .lic svg.i { width: 28px; height: 28px; }
+  .watchcard b { font-size: 18px; font-weight: 650; }
+  .watchcard p { margin: 0; color: var(--muted); font-size: 14px; text-wrap: balance; }
+  .watchcard .btn { border-radius: 999px; margin-top: 4px; }
+  @media (orientation: portrait) and (max-width: 700px) {
+    .drive.watch .watchcard { width: 100%; aspect-ratio: auto; border-radius: var(--r); padding: 22px 16px; }
+    .chip.ppl .w { display: none; }
+  }
+  @media (orientation: landscape) and (max-height: 600px) {
+    .drive.watch .watchcard { grid-area: r; width: min(250px, 30vw); aspect-ratio: auto; border-radius: var(--r); padding: 22px 14px; margin-right: 14px; }
+    .chip.ppl .w { display: none; }
+  }
+  /* Not the owner: cards that change the robot can be read, not changed */
+  .votag { display: none; }
+  .card.vonly > header .votag { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 99px; font-size: 12px; font-weight: 650;
+    color: var(--accent); background: var(--accent-dim); border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); white-space: nowrap; margin-left: 8px; }
+  .votag svg.i { width: 14px; height: 14px; }
+  .card.vonly :is(input, select, textarea, .ctl, .val, .btn:not(.info):not(.askt), .li > .btn, .stepper, .switch, .iconbtn) { opacity: .45; pointer-events: none; }
+  .card.vonly .param { pointer-events: none; }
+  /* Not the owner: lists still open their dialogs, to read */
+  .card.vonly .li { pointer-events: auto; }
+  .box.vonly #gBody :is(input, select, textarea, .seg, .sl, .switch, .btn, .optc) { opacity: .45; pointer-events: none; }
+  .box.vonly #gFoot > :not(.ghost) { display: none; }
+  .box.vonly #gFoot::before { content: "View only: the owner changes this."; flex: 1; color: var(--accent); font-size: 13.5px; font-weight: 600; display: flex; align-items: center; }
+  .card.vonly.locked > :not(header):not(.lockcover) { filter: none; opacity: 1; pointer-events: auto; user-select: auto; }
+  .card.vonly.locked > header > * { opacity: 1; }
+  .card.vonly > .lockcover { display: none !important; }
+  .card.vonly.locked { min-height: 0; }
+  /* Becoming the owner */
+  .pwrow { display: flex; gap: 10px; align-items: center; }
+  .pwrow .pname { flex: 1; height: 40px; border-color: var(--line-2); }
+  .pwrow .pname:focus { border-color: var(--accent); outline: none; }
+  .fgrid .pname { flex: none; width: 100%; height: 40px; border-color: var(--line-2); margin-top: 6px; }
+  .fgrid .pname:focus { border-color: var(--accent); outline: none; }
+  #gBody .fine { text-wrap: pretty; }
+  /* Too many devices */
+  .pfull { position: fixed; inset: 0; z-index: 40; background: var(--bg); display: none; place-items: center; padding: 24px; }
+  .pfull.show { display: grid; }
+  .pfull .lbox { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; max-width: 360px; }
+  .pfull .lic { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--warn); }
+  .pfull .lic svg.i { width: 30px; height: 30px; }
+  .pfull h2 { margin: 0; font-size: 22px; } .pfull p { margin: 0; color: var(--muted); text-wrap: pretty; }
+  .ptoast { position: fixed; z-index: 30; left: 50%; bottom: calc(var(--nav) + 24px); transform: translate(-50%, 10px); opacity: 0; transition: .2s; pointer-events: none;
+    background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 99px; padding: 10px 18px; font-weight: 600; font-size: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, .4); white-space: nowrap; }
+  .ptoast.show { opacity: .97; transform: translate(-50%, 0); }
 </style>
 </head>
 <body>
@@ -1071,6 +1193,12 @@
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></symbol>
   <symbol id="i-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="currentColor"/></symbol>
   <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></symbol>
+  <symbol id="i-crown" viewBox="0 0 24 24"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></symbol>
+  <symbol id="i-pc" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="12.5" rx="2"/><path d="M8.5 20.5h7M12 16.5v4"/></symbol>
+  <symbol id="i-handheld" viewBox="0 0 24 24"><rect x="1.5" y="6" width="21" height="12" rx="3"/><rect x="7" y="8.5" width="10" height="7" rx="1"/><circle cx="4.3" cy="10" r=".9"/><circle cx="19.7" cy="14" r=".9"/></symbol>
 </svg>
 
 <header class="appbar">
@@ -1078,6 +1206,7 @@
   <nav class="tabs" id="tabs"></nav>
   <div class="spacer"></div>
   <div class="chips">
+    <button class="chip ppl" id="pplChip" hidden onclick="openDlg('people')"></button>
     <span class="chip ok" id="stateChip"><span class="dot"></span><span>Balancing</span></span>
     <span class="chip batt"><svg class="i"><use href="#i-batt"/></svg><span class="bt"><b>58%</b><span class="volts"><span class="sep"> · </span>11.4 V</span></span></span>
   </div>
@@ -1085,6 +1214,12 @@
   <button class="iconbtn fullbtn" title="Full screen"><svg class="i"><use href="#i-full"/></svg></button>
   <button class="stop" id="stopBtn"><svg class="i"><use href="#i-pause"/></svg><span>Pause</span></button>
 </header>
+
+<div class="pbanner" id="pBanner" role="status"></div>
+<div class="pfull" id="pFull"><div class="lbox"><span class="lic"><svg class="i"><use href="#i-people"/></svg></span>
+  <h2>SBR is full</h2><p>Eight devices are on it already, the most it can take. Try again when one leaves.</p>
+  <button class="btn primary" onclick="location.reload()"><svg class="i"><use href="#i-refresh"/></svg>Try again</button></div></div>
+<div class="ptoast" id="pToast"></div>
 
 <main>
   <!-- ================= Drive ================= -->
@@ -1098,6 +1233,8 @@
         <div aria-label="Turn" class="slider-wrap sl sp rs"><div class="slider across"><div class="nub"></div></div></div>
         <div aria-label="Left wheel" class="slider-wrap sl tk ls"><div class="slider"><div class="nub" style="top:30%"></div></div></div>
         <div aria-label="Right wheel" class="slider-wrap sl tk rs"><div class="slider"><div class="nub" style="top:44%"></div></div></div>
+        <div class="watchcard"><span class="lic"><svg class="i"><use href="#i-eye"/></svg></span><b>Watching</b>
+          <p id="watchWho">PC is driving.</p><button class="btn primary" id="watchAsk" onclick="pAsk()">Ask to drive</button></div>
         <div class="padcard">
           <div class="row" style="justify-content:space-between"><b id="cardName">Retroid Pocket G2</b><span class="chip ok"><span class="dot"></span>Driving</span></div>
           <div class="pv" id="cardView"></div>
@@ -1201,7 +1338,7 @@
           <div id="params" style="margin-top:12px"></div>
         </div>
     </div>
-    <div class="savebar" id="savebar"><span><b id="dirtyN">1</b> unsaved<span class="long" id="dirtyW"> change</span></span><button class="btn ghost" onclick="revertTune()">Revert</button><button class="btn" onclick="openDlg('tuneAs')">Save as…</button><button class="btn primary" id="sbSave" onclick="saveTune()">Save</button></div>
+    <div class="savebar" id="savebar"><span><b id="dirtyN">1</b> unsaved<span class="long" id="dirtyW"> change</span></span><span class="tnote">The owner saves</span><button class="btn ghost" onclick="revertTune()">Revert</button><button class="btn" onclick="openDlg('tuneAs')">Save as…</button><button class="btn primary" id="sbSave" onclick="saveTune()">Save</button></div>
   </section>
 
   <!-- ================= Drivers (proposal 2026-12-17) =================
@@ -1453,6 +1590,10 @@
               <span class="tx"><div class="tt">Join a network</div><div class="ts">(Instead of the two rows above when not joined.)</div></span><span class="chev"></span></button>
           </div>
           <div class="cardfoot">Lost it? Hold BOOT for 5 s while paused: it goes back to its own network.</div>
+        </div>
+        <div class="card flexcol a-own"><header><h3>Owner</h3><button class="info" onclick="help(this)">i</button></header>
+          <p class="help">The owner changes everything; other devices watch, or drive when the owner lets them. A device becomes the owner with the owner password; the first device after a fresh install sets it. Remembered devices become the owner again by themselves.</p>
+          <div id="ownBody"></div>
         </div>
       </div>
       <div>
@@ -2450,8 +2591,11 @@
   howList.innerHTML = HOW.map(([g, rows]) => `<h4 class="howh">${g}</h4><div class="lst">${rows.map(([k, ic, t, sub]) =>
     `<button class="li" onclick="openDlg('how_${k}')"><span class="ic">${HIC[ic]}</span><div class="tx"><div class="tt">${t}</div><div class="ts">${sub}</div></div><span class="chev"></span></button>`).join("")}</div>`).join("");
   HOW.forEach(([, rows]) => rows.forEach(([k, , t, , body]) => (DLG["how_" + k] = () => ({ title: t, done: true, body: body() }))));
+  let fromVonly = false;  // the dialog was opened from a view-only card: it shows, but can't change anything
+  document.addEventListener("click", (e) => { if (e.target.closest(".dlg")) return; fromVonly = !!e.target.closest(".card.vonly"); }, true);
   function openDlg(key) {
     const d = DLG[key]();
+    gBox.classList.toggle("vonly", fromVonly && !["people", "signin", "setpw"].includes(key));
     gTitle.textContent = d.title; gSub.textContent = d.sub || "";
     gDone.hidden = !d.done;
     gBox.classList.toggle("narrow", !d.wide);
@@ -3101,6 +3245,174 @@
     padsReady.then(() => { gal.innerHTML = Object.values(PADS.looks).map((L) => `<figure class="pv"><figcaption>${L.name}</figcaption>${padSvg(L)}</figure>`).join(""); });
     document.body.append(gal);
   }
+
+  // ---- Several people (proposal 2026-12-22). Mockup only: ?who=owner | driver | tuner | watch | left | signin | first | full
+  // picks what this device is; with none (one device, a remembered owner) nothing of it shows.
+  const PK = { pc: "pc", phone: "phone", handheld: "handheld" };
+  const P = { who: new URLSearchParams(location.search).get("who") || "alone", me: 1, owner: 1, driver: 1, tuner: 0, ask: 0, askFor: "drive", asked: "", left: 0, renaming: false,
+    pw: true, list: [{ id: 1, name: "PC", kind: PK.pc }, { id: 2, name: "Pixel 6", kind: PK.phone }, { id: 3, name: "Retroid", kind: PK.handheld }] };
+  if (P.who === "owner") { P.ask = 3; P.tuner = 2; }
+  if (P.who === "tuner") { P.me = 2; P.tuner = 2; }
+  if (P.who === "driver") { P.me = 2; P.driver = 2; }
+  if (P.who === "watch") P.me = 2;
+  if (P.who === "left") { P.me = 2; P.driver = 0; P.left = 40; }
+  if (P.who === "signin") { P.me = 2; P.owner = 0; P.driver = 0; P.list = P.list.slice(1, 2); }
+  if (P.who === "first") { P.list = P.list.slice(0, 1); P.pw = false; P.mustSet = true; }
+  const pName = (id) => P.list.find((d) => d.id === id)?.name ?? "";
+  const pDev = (d) => `<span class="pdev"><svg class="i"><use href="#i-${d.kind}"/></svg></span>`;
+  const isOwner = () => P.me === P.owner && !P.left;
+  const noOwner = () => !P.owner || P.left;
+  let pToastT = 0;
+  function pToast(t) { pToast.el ??= document.getElementById("pToast"); pToast.el.textContent = t; pToast.el.classList.add("show");
+    clearTimeout(pToastT); pToastT = setTimeout(() => pToast.el.classList.remove("show"), 2600); }
+  function roleOf(id) {
+    if (id === P.owner && P.left) return "";
+    const o = id === P.owner ? `<span class="role own"><svg class="i"><use href="#i-crown"/></svg>Owner</span>` : "";
+    const d = id === P.driver ? `<span class="role drv"><svg class="i"><use href="#i-drive"/></svg>Driving</span>` : "";
+    const t = id === P.tuner ? `<span class="role tun"><svg class="i"><use href="#i-tune"/></svg>Tuning</span>` : "";
+    return `<div class="roles">${o + d + t || `<span class="role"><svg class="i"><use href="#i-eye"/></svg>Watching</span>`}</div>`;
+  }
+  function pDraw() {
+    const alone = P.who === "alone";
+    pFull.classList.toggle("show", P.who === "full");
+    pplChip.hidden = alone || P.who === "full";
+    const drives = P.me === P.driver, own = isOwner(), tunes = !own && P.me === P.tuner;
+    document.body.classList.toggle("watch", !alone && !drives && !own && !tunes);
+    document.body.classList.toggle("tuner", tunes);
+    driveBox.classList.toggle("watch", !alone && !drives);
+    // the app bar: what this device is, and how many are on it
+    const [cls, ic, w] = own ? ["own", "crown", "Owner"] : drives ? ["drv", "drive", "Driving"] : tunes ? ["tun", "tune", "Tuning"] : noOwner() ? ["gone", "eye", "Watching"] : ["watch", "eye", "Watching"];
+    pplChip.className = "chip ppl " + cls;
+    pplChip.title = "People on it";
+    pplChip.innerHTML = `<svg class="i"><use href="#i-${ic}"/></svg><span class="w">${w}</span><span class="n">${P.list.length}</span>${own && P.ask ? '<i class="ask"></i>' : ""}`;
+    // Drive: watching, or the owner while someone else drives
+    watchWho.textContent = P.driver ? `${P.driver === P.me ? "You are" : pName(P.driver) + " is"} driving.` : !P.owner ? "Nobody is the owner yet." : "Nobody is driving.";
+    if (own) { watchAsk.textContent = "Take back"; watchAsk.onclick = pTakeBack; }
+    else if (noOwner()) { watchAsk.textContent = "Become the owner"; watchAsk.onclick = () => openDlg("signin"); }
+    else if (P.asked === "drive") { watchAsk.textContent = "Asked… Cancel"; watchAsk.onclick = pCancel; }
+    else { watchAsk.textContent = "Ask to drive"; watchAsk.onclick = () => pAsk("drive"); }
+    watchAsk.className = "btn " + (P.asked ? "ghost" : "primary");
+    // cards that change the robot: everyone sees them, only the owner changes them
+    document.querySelectorAll("[data-lock], .a-set, .a-rec, .a-imu, .a-own").forEach((c) => {
+      const h = c.querySelector(":scope > header");
+      if (h && !h.querySelector(".votag")) h.querySelector("h3").insertAdjacentHTML("afterend", `<span class="votag" title="Only the owner can change this"><svg class="i"><use href="#i-eye"/></svg>View only</span>`);
+      c.classList.toggle("vonly", !alone && !own && !(tunes && c.matches(".a-set, .a-rec")));
+      if (c.matches(".a-set")) { const v = c.querySelector(".votag"); const a = !own && !tunes && !alone;
+        if (!c.querySelector(".askt")) v.insertAdjacentHTML("afterend", `<button class="btn sm askt" onclick="pAsk('tune')"></button>`);
+        const b = c.querySelector(".askt"); b.hidden = !a || noOwner(); b.textContent = P.asked === "tune" ? "Asked… Cancel" : "Ask to tune";
+        b.onclick = P.asked === "tune" ? pCancel : () => pAsk("tune"); }
+    });
+    // the banner: someone asks the owner, nobody is the owner, or the owner has gone
+    const asker = P.list.find((d) => d.id === P.ask);
+    if (own && asker) {
+      pBanner.className = "pbanner show";
+      pBanner.innerHTML = `${pDev(asker)}<div class="tx"><b>${asker.name}</b> asks to ${P.askFor}.</div><div class="btns"><button class="btn ghost sm" onclick="pNo()">No</button><button class="btn primary sm" onclick="pAllow(${asker.id})">Allow</button></div>`;
+    } else if (P.left) {
+      const o = P.list.find((d) => d.id === P.owner);
+      pBanner.className = "pbanner warn show";
+      pBanner.innerHTML = `${pDev(o)}<div class="tx"><b>${o.name}</b>, the owner, left ${P.left} s ago.</div><div class="btns"><button class="btn primary sm" onclick="openDlg('signin')">Take control</button></div>`;
+    } else if (!P.owner) {
+      pBanner.className = "pbanner show";
+      pBanner.innerHTML = `<span class="pdev"><svg class="i"><use href="#i-crown"/></svg></span><div class="tx">Nobody is the owner yet.</div><div class="btns"><button class="btn primary sm" onclick="openDlg('signin')">Become the owner</button></div>`;
+    } else pBanner.className = "pbanner";
+    if (!gdlg.hidden && gTitle.textContent === "People") openDlg("people");
+    ownCard();
+  }
+  DLG.people = () => {
+    const own = isOwner();
+    const rows = P.list.map((d) => {
+      const me = d.id === P.me, asks = own && d.id === P.ask, gone = d.id === P.owner && P.left;
+      const sub = me ? "This device" : asks ? `Asks to ${P.askFor}` : gone ? `Left ${P.left} s ago` : "";
+      let acts = "";
+      // the owner gives and takes back driving and tuning with two switches on each row
+      if (own && !me) acts = (asks ? `<button class="btn ghost sm" onclick="pNo()">No</button><button class="btn primary sm" onclick="pAllow(${d.id})">Allow</button>` : "")
+        + `<div class="perm"><button class="pt drv${d.id === P.driver ? " on" : ""}" onclick="pGive(${d.id}, 'drive')" title="Let it drive"><svg class="i"><use href="#i-drive"/></svg>Drive</button>`
+        + `<button class="pt tun${d.id === P.tuner ? " on" : ""}" onclick="pGive(${d.id}, 'tune')" title="Let it tune"><svg class="i"><use href="#i-tune"/></svg>Tune</button></div>`;
+      const name = me && P.renaming ? `<input class="pname" id="pName" value="${d.name}" maxlength="24" onkeydown="if (event.key === 'Enter') pRenamed(this.value); if (event.key === 'Escape') { event.stopPropagation(); P.renaming = false; openDlg('people'); }">`
+        : `<div class="who"><b><span class="nm">${d.name}</span>${me ? `<button class="pen" title="Rename this device" onclick="P.renaming = true; openDlg('people'); pName.select()"><svg class="i"><use href="#i-pen"/></svg></button>` : ""}</b>${sub ? `<span>${sub}</span>` : ""}</div>`;
+      return `<div class="prow2${me ? " me" : ""}${asks ? " asks" : ""}${gone ? " left" : ""}">${pDev(d)}${name}${me && P.renaming ? `<button class="btn primary sm" onclick="pRenamed(pName.value)">OK</button>` : (own && !me ? "" : roleOf(d.id))}${acts ? `<div class="acts">${acts}</div>` : ""}</div>`;
+    }).join("");
+    const roles = `<div class="proles">
+      <div><span class="role own"><svg class="i"><use href="#i-crown"/></svg>Owner</span>Changes everything. Needs the owner password.</div>
+      <div><span class="role drv"><svg class="i"><use href="#i-drive"/></svg>Driving</span>Drives and pauses. One at a time.</div>
+      <div><span class="role tun"><svg class="i"><use href="#i-tune"/></svg>Tuning</span>Changes the tune settings and pauses. Can't save.</div>
+      <div><span class="role"><svg class="i"><use href="#i-eye"/></svg>Watching</span>Sees everything. Can't change or pause it.</div></div>`;
+    let foot = "";
+    if (noOwner()) foot = `<span style="flex:1"></span><button class="btn primary" onclick="openDlg('signin')">${P.left ? "Take control" : "Become the owner"}</button>`;
+    else if (!own && P.asked) foot = `<span class="pwait"><i></i>Asked ${pName(P.owner)}…</span><button class="btn ghost" onclick="pCancel()">Cancel</button>`;
+    else if (!own) foot = `<span style="flex:1"></span>`
+      + (P.me === P.tuner ? `<button class="btn" onclick="pStop('tune')">Stop tuning</button>` : `<button class="btn" onclick="pAsk('tune')">Ask to tune</button>`)
+      + (P.me === P.driver ? `<button class="btn" onclick="pStop('drive')">Stop driving</button>` : `<button class="btn primary" onclick="pAsk('drive')">Ask to drive</button>`);
+    return { title: "People", done: true, wide: true, body: `<div class="plist">${rows}</div>${roles}`, foot };
+  };
+  // Becoming the owner: the owner password. With none set yet (a fresh install, or cleared over USB), the
+  // first device on it is the owner and sets one straight away; that dialog can't be closed without it.
+  DLG.signin = () => ({ title: P.left ? "Take control" : "Become the owner", body: `
+      <h4 style="margin-top:4px">Owner password</h4>
+      <div class="pwrow"><input class="pname" id="pwIn" type="password" autocomplete="current-password" placeholder="Password" onkeydown="if (event.key === 'Enter') pSignIn()">
+        <button class="btn primary" onclick="pSignIn()">Sign in</button></div>
+      <div class="callout bad" id="pwBad" hidden>Wrong password.</div>
+      <label class="tplock" style="margin-top:16px"><input type="checkbox" class="switch" checked>Remember this device</label>
+      <p class="fine">Forgot it? It can be cleared over USB with the batteries out (console: <code>owner reset</code>).</p>`,
+    foot: `<span style="flex:1"></span>${CANCEL}`, after: () => window.pwIn?.focus() });
+  DLG.setpw = () => ({ title: P.pw ? "Change the owner password" : "Set an owner password", body: `
+      ${P.pw ? "" : `<p class="lead" style="margin-top:0">You are the owner: the first device on it. Other devices will need this password to become the owner.</p>`}
+      <div class="fgrid" style="grid-template-columns:1fr">
+        <label>New password<input class="pname" id="pw1" type="password" autocomplete="new-password" oninput="pwCheck()"></label>
+        <label>Again<input class="pname" id="pw2" type="password" autocomplete="new-password" oninput="pwCheck()" onkeydown="if (event.key === 'Enter' && !pwSet.disabled) pSetPw()"></label></div>
+      <p class="fine" id="pwHint">At least 6 characters.</p>
+      <label class="tplock" style="margin-top:6px"><input type="checkbox" class="switch" checked>Remember this device</label>`,
+    foot: `<span style="flex:1"></span>${P.pw ? CANCEL : ""}<button class="btn primary" id="pwSet" disabled onclick="pSetPw()">Set password</button>`,
+    after: () => pw1.focus() });
+  function pwCheck() {
+    const a = pw1.value, b = pw2.value, ok = a.length >= 6 && a === b;
+    pwSet.disabled = !ok;
+    pwHint.textContent = a.length < 6 ? "At least 6 characters." : b && a !== b ? "The two don't match." : ok ? "✓" : "Type it again.";
+  }
+  function pSetPw() { const first = !P.pw; P.pw = true; P.mustSet = false; closeDlg(); pToast(first ? "Password set. This device is remembered" : "Password changed"); pDraw(); }
+  const pCloseDlg = closeDlg;
+  closeDlg = () => { if (P.mustSet) return; pCloseDlg(); };  // the first owner can't skip setting it
+  function pSignIn() {
+    if (!pwIn.value || pwIn.value === "wrong") { pwBad.hidden = false; pwIn.select(); return; }
+    pBecome();
+  }
+  function pBecome() {
+    closeDlg();
+    if (P.left) P.list = P.list.filter((d) => d.id !== P.owner);
+    P.owner = P.me; P.driver = P.me; P.left = 0; P.asked = "";
+    pToast("You are the owner now"); pDraw();
+  }
+  // Settings: the owner card
+  function ownCard() {
+    if (!window.ownBody) return;
+    ownBody.innerHTML = `<div class="lst">
+      <div class="li" style="cursor:default"><span class="ic"><svg class="i"><use href="#i-lock"/></svg></span>
+        <span class="tx"><div class="tt">Owner password</div><div class="ts">Asked when a device becomes the owner</div></span>
+        <button class="btn sm" onclick="openDlg('setpw')">${P.pw ? "Change…" : "Set…"}</button></div></div>
+      <h4>Remembered devices</h4>
+      <div class="lst">${[["PC", "This device"], ["Pixel 6", ""]].map(([n, s]) =>
+        `<div class="li" style="cursor:default">${pDev({ kind: "crown" })}<span class="tx"><div class="tt">${n}</div>${s ? `<div class="ts">${s}</div>` : ""}</span><button class="btn sm ghost" style="color:var(--bad)">Forget</button></div>`).join("")}</div>`;
+  }
+  function pAllow(id) { if (P.askFor === "tune") P.tuner = id; else P.driver = id; pToast(`${pName(id)} is ${P.askFor === "tune" ? "tuning" : "driving"}`); P.ask = 0; pDraw(); }
+  function pGive(id, k) {
+    if (k === "tune") { P.tuner = P.tuner === id ? 0 : id; pToast(P.tuner ? `${pName(id)} can tune` : `${pName(id)} can't tune now`); }
+    else { P.driver = P.driver === id ? P.me : id; pToast(P.driver === id ? `${pName(id)} is driving` : "You are driving again"); }
+    if (P.ask === id && P.askFor === k) P.ask = 0;
+    pDraw();
+  }
+  function pNo() { pToast(`Told ${pName(P.ask)} no`); P.ask = 0; pDraw(); }
+  function pTakeBack() { P.driver = P.me; pToast("You are driving again"); pDraw(); }
+  function pStop(k) { if (k === "tune") { P.tuner = 0; pToast("You are watching"); } else { P.driver = P.owner; pToast(`${pName(P.owner)} is driving`); } pDraw(); }
+  function pAsk(k) { P.asked = k; pDraw(); setTimeout(() => { if (P.asked !== k) return; P.asked = "";
+    if (k === "tune") P.tuner = P.me; else P.driver = P.me; pToast(k === "tune" ? "You can tune now" : "You can drive now"); pDraw(); }, 3000); }
+  function pCancel() { P.asked = ""; pDraw(); }
+  function pRenamed(v) { v = v.trim(); if (v) P.list.find((d) => d.id === P.me).name = v; P.renaming = false; openDlg("people"); }
+  setInterval(() => { if (P.left) { P.left++; if (!pBanner.matches(":hover")) pDraw(); } }, 1000);
+  pDraw();
+  const pq = new URLSearchParams(location.search);
+  if (pq.has("people")) openDlg("people");
+  if (pq.has("signin")) openDlg("signin");
+  if (P.mustSet) openDlg("setpw");
 </script>
 </body>
 </html>

@@ -20,6 +20,8 @@
   import Stat from "../lib/ui/Stat.svelte";
   import Icon from "../lib/ui/Icon.svelte";
   import DriveSettings from "./drive/DriveSettings.svelte";
+  import WatchCard from "./people/WatchCard.svelte";
+  import { canDrive, canPause } from "../lib/people.svelte";
 
   const t = $derived(robot.telemetry);
   const oneStick = $derived(drive.layout === "stick");
@@ -98,7 +100,10 @@
 
 <div class="drive" class:pad={drive.padActive} class:left={drive.side === "left"}>
   <div class="stage">
-    {#if drive.padActive}
+    {#if !canDrive()}
+      <!-- Another device drives: who, and a way to ask -->
+      <WatchCard />
+    {:else if drive.padActive}
       <PadCard />
     {:else if oneStick}
       <div class="stickbox">
@@ -129,13 +134,13 @@
       <Stat k="Turn" v={t ? steady(t.yaw, 3, 0) : "-"} unit="°/s" />
     </div>
     <RobotCard />
-    <div class="controls">
+    <div class="controls" hidden={!canPause()}>
       <Seg label="Layout" options={LAYOUT_OPTS} value={segValue} onchange={pickLayout} />
       <span class="spacer"></span>
       <button type="button" class="iconbtn" title="Drive settings" aria-label="Drive settings"
               onclick={() => (settingsOpen = true)}><Icon name="gear" /></button>
     </div>
-    <div class="pausebig">
+    <div class="pausebig" hidden={!canPause()}>
       <button type="button" class="btn big {gaveUp ? 'primary' : t?.paused ?? true ? 'primary' : 'danger'}"
               disabled={!robot.connected || !t} onclick={bigButton}>
         <Icon name={gaveUp ? "power" : t?.paused ?? true ? "play" : "pause"} />

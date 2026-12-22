@@ -22,6 +22,9 @@ const click = (text, scope = "document") => `[...${scope}.querySelectorAll("butt
 const pause = click("Pause", `document.querySelector(".appbar")`);  // the tabs that are locked while it balances
 const DIALOG = `document.querySelector('[role="dialog"]')`;
 const resume = click("Resume", `(document.querySelector(".pausebig") ?? document)`);  // the simulated robot stays running after this
+// Other devices (pretend ones in the simulated robot): one tuning, one asking to drive; then the People dialog
+const fake = (q) => `fetch("/sim/fake?${q}", { method: "POST" })`;
+const others = [fake("name=Retroid&kind=handheld"), fake("name=Pixel%206&kind=phone&ask=drive")];
 
 // name: [device, scale, tab, steps (scripts run in turn), crop (selector) or none, pad]
 const SHOTS = {
@@ -42,11 +45,23 @@ const SHOTS = {
   "log": ["desktop", 1, "log", [resume]],
   "info": ["desktop", 1, "info", [pause]],
   "settings": ["desktop", 1, "settings", [pause]],
+  "people": ["desktop", 1, "drive", [pause, ...others, `document.querySelector(".ppl").click()`,
+    `document.querySelectorAll('[role="dialog"] .pt.tun')[0]?.click()`]],
 };
 
 const { page, close } = await launch();
 try {
-  await page.init(`localStorage.clear(); if (location.search.includes("pad")) { ${RETROID} }`);
+  // This browser is the owner throughout: it keeps its device id and key, and sets the password once.
+  await fetch(`${base}/sim/owner-reset`, { method: "POST" });
+  await page.init(`(() => { const k = ["sbr.id", "sbr.ownerKey"].map((x) => [x, localStorage.getItem(x)]); localStorage.clear();
+    for (const [x, v] of k) if (v !== null) localStorage.setItem(x, v); })(); if (location.search.includes("pad")) { ${RETROID} }`);
+  await page.device("desktop");
+  await page.goto(`${base}/#drive`, 1500);
+  await page.eval(`(() => { const [a, b] = document.querySelectorAll('[role="dialog"] input[type=password]');
+    for (const i of [a, b]) { i.value = "doc-shots"; i.dispatchEvent(new Event("input", { bubbles: true })); } })()`);
+  await sleep(200);
+  await page.eval(`[...document.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent.includes("Set password")).click()`);
+  await sleep(800);
   for (const [name, [device, scale, tab, steps, crop, pad]] of Object.entries(SHOTS)) {
     if (only.length && !only.includes(name)) continue;
     await page.device(device, scale);
@@ -61,6 +76,7 @@ try {
     const shot = await page.call("Page.captureScreenshot", { format: "webp", quality: 82, ...(clip ? { clip } : {}) });
     writeFileSync(new URL(`page-${name}.webp`, out), Buffer.from(shot.data, "base64"));
     console.log(name, DEVICES[device].width, "x", DEVICES[device].height);
+    await fetch(`${base}/sim/fake-clear`, { method: "POST" });
   }
 } finally {
   await close();

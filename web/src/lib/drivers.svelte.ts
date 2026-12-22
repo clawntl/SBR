@@ -7,6 +7,7 @@ import type { Driver, DriversMsg } from "./types";
 import { robot, send, isOpen } from "./robot.svelte";
 import { log, toast } from "./log.svelte";
 import { ask } from "./ask.svelte";
+import { ownerHeader } from "./people.svelte";
 import { battName, steady } from "./format";
 
 export const SIDES = ["Left", "Right"];
@@ -385,7 +386,7 @@ export async function updateFirmware(img: DriverImage, boards: number[]): Promis
   for (const i of boards) {
     fw.rows[i] = { state: "run", text: "Sending to the robot", pct: 0 };
     try {
-      const r = await fetch(`/driver-firmware?node=${i + 1}`, { method: "POST", body: img.file });
+      const r = await fetch(`/driver-firmware?node=${i + 1}`, { method: "POST", body: img.file, headers: ownerHeader() });
       if (!r.ok) throw new Error(await r.text());
       await until((m) => m.upd.node === i + 1 && m.upd.busy, 3000, "it didn't start").catch(() => {});
       await until((m) => m.upd.node === i + 1 && !m.upd.busy, 120000, "no result after 2 min",

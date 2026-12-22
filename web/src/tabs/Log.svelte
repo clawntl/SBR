@@ -10,6 +10,7 @@
   import Seg from "../lib/ui/Seg.svelte";
   import Icon from "../lib/ui/Icon.svelte";
   import { dev } from "../lib/dev.svelte";
+  import { canChange } from "../lib/people.svelte";
 
   let filter = $state<"all" | "robot" | "page">("all");
   let follow = $state(true);
@@ -52,7 +53,8 @@
         </div>
       {:else}
         <div class="row">
-          <button type="button" class="btn primary" disabled={!robot.connected} onclick={startTest}><Icon name="play" />Start</button>
+          <button type="button" class="btn primary" disabled={!robot.connected || !canChange()} title={canChange() ? "" : "Only the owner runs tests"}
+                  onclick={startTest}><Icon name="play" />Start</button>
           {#if tests.hasResults}<button type="button" class="btn" onclick={saveResults}><Icon name="down" />Save results</button>{/if}
         </div>
       {/if}
