@@ -35,6 +35,7 @@ Last updated: **2026-12-22**, firmware **0.9.14**.
 | **Waiting** | Can't go on until something else exists (named in the row) |
 | **Open** | A decision still to be made, with the default that holds until then |
 | **Not chosen** | A possible feature (mostly from EBS-SBR); needs the user's yes before any work |
+| **Chosen** | A candidate the user wants: the work is now a W item (named in the row) |
 | **Covered** | A candidate that later work already does another way; nothing planned unless asked |
 | **Partly covered** | Later work does part of it; the rest is still a candidate (said in the row) |
 | **Parked** | An idea the user wants kept for later; not planned yet |
@@ -48,6 +49,8 @@ Last updated: **2026-12-22**, firmware **0.9.14**.
   mode) hasn't started.
 - The IMU breakout has a **loose connection** (H-1). It goes away with the controller PCB; if data drops out, the
   light goes bright red.
+- **Asked for on 2026-12-22:** W-11 to W-22 (facing lights, driver lights, surfaces, ground detection, turning wobble,
+  high-speed control, self-righting, tricks, collisions, motor sound, battery estimate).
 - **Recommended next:** fit the battery after deciding E-1 and E-2 (what the controller does on a low battery,
   runaway cut-out), then run Stage 5's checks (C-1 to C-4).
 
@@ -64,7 +67,7 @@ Last updated: **2026-12-22**, firmware **0.9.14**.
 | S6 | Measure and design (model, gains) | **In progress** | — | Spin test 2026-12-12, mass and track 2026-12-17, pitch LQR; see W-1 to W-4, W-10 |
 | S7 | First balance on the wheels | **Accepted** | 2026-12-17 | First balance 2026-12-12; gains tuned by hand; no 5-minute recording (C-8) |
 | S8 | Driving and heading hold | **Accepted** | 2026-12-17 | Works in use; numbers not measured (C-9) |
-| S9 | Ring mode, then mode changes | **Not started** | — | Waiting on S6 (mass properties, D-1, D-2). W-5 to W-7 |
+| S9 | Ring mode, then mode changes | **Not started** | — | Waiting on S6 (mass properties, D-1, D-2). W-5 to W-7; then self-righting and tricks, W-17 to W-19 |
 
 What each stage measured so far:
 
@@ -105,6 +108,18 @@ The formal tests that were skipped or haven't been run. Test files for the page'
 | W-8 | Remove the old page at `/old` | Page | **Open** | Ask first. Its only extras: Xbox Bluetooth pairing and self-righting, which this firmware doesn't have |
 | W-9 | Robot card: real robot model | Page | **Waiting** | On H-2. Uses a stand-in body until then |
 | W-10 | Feed-forward constants to today's model: N_θ 5.1e-3 → 4.9e-3, N_u 4.8e-3 → 3.9e-3 (`Balance.h`) | S6 | **Not started** | Set from the model before the robot was weighed (0.6 kg estimate, now 0.456 kg body) |
+| W-11 | Show which way it's facing: different lights front and back, or left and right (red and green, like a boat), plus the robot card | Drivers, page | **Not started** | Asked 2026-12-22. Needs W-12 for the driver lights; a printed mark on the body when the CAD is redone |
+| W-12 | Driver lights while driving: colour, effect or off, set from the page | Drivers, page | **Not started** | Asked 2026-12-22. BLDC-Driver has no LED command yet (only lights with notes): needs one (D-9). Faults and battery warnings must still show. Mockup first |
+| W-13 | Drive over different surfaces (hard floor, carpet, rugs) and across the edges between them without jolting or falling | Control | **Not started** | Asked 2026-12-22. Record transitions first. Likely: an estimate of the extra drag (disturbance observer) or integral action on wheel speed; check the current limit isn't reached |
+| W-14 | Ground detection: pause when picked up, resume when put back down | Control | **Not started** | Asked 2026-12-22. Lifted: the wheels speed up far faster per amp than on the ground (3470 rad/s² per A free), and the accelerometer sees the lift. Resume rules: D-8. Covers E-2's lifted wheel |
+| W-15 | Fix the wobble when turning at higher speeds | Control | **Not started** | Asked 2026-12-22. Record it first. Suspects: the outer wheel hitting the current limit (the clamp then upsets balance: D-3), heading and pitch interacting, or the turn ramp |
+| W-16 | Speed-dependent gains, or a better control scheme, for high speed | Control | **Not started** | Asked 2026-12-22. After W-15 and W-2 show what changes with speed; options: gains scheduled on speed from the LQR, integral action, a disturbance observer |
+| W-17 | Self-righting from any pose (resting at 25°, lying at 90°, upside down), and by itself after a fall | S9 | **Not started** | Asked 2026-12-22 (E-10 chosen). Needs ring mode (W-5), mass properties (W-1). From 25° the wheels still touch, so a hard push of the wheels may lift it; from the rings, the wheels as reaction wheels |
+| W-18 | Tricks: roll forwards and back on the rings, roll into a stop, roll into balancing upside down. Started by buttons or stick axes; a Tricks menu on the page with drawings and a description for each | S9, page | **Not started** | Asked 2026-12-22. Needs ring mode and mode changes (W-5–W-7). Each trick a planned set-point sequence through the safety gate. Mockup first |
+| W-19 | More tricks: hold upside down, stand on a ring end, spin on the spot, rocking, a dance to music (W-21) | S9 | **Not started** | Asked 2026-12-22. List to grow |
+| W-20 | Collision detection and crash recovery: back off after hitting a wall, self-right after a fall | Control | **Not started** | Asked 2026-12-22. A bump shows as the wheels stopping while the current rises, plus a jolt on the accelerometer; shares the drag estimate with W-13. Self-right: W-17 |
+| W-21 | Motor sound: a start-up sound and MIDI playback | Drivers, page | **Not started** | Asked 2026-12-22. BLDC-Driver protocol 12 `CMD_SOUND` (branch `feature/sound`, firmware 1.13.0, which the drivers run): one note per driver, timed by the controller, on the d axis (no torque, so it can play while balancing); can light the LEDs with the notes. MIDI turned into a note list on the page, played by the robot. Spec §4.2 to update |
+| W-22 | Better battery estimate; later the INA226 on the main supply | Power | **Not started** | Asked 2026-12-22. Now: correct the voltage for its sag under load (drivers' input current), a Li-ion discharge curve, counting charge. With H-4: the whole robot's current and energy, time left, a warning before the drivers stop (E-1) |
 
 ## Hardware (H)
 
@@ -124,11 +139,13 @@ The default holds until the user decides.
 |---|---|---|---|
 | D-1 | CoM offset ε from the ring centre | About 0 by design; checked by C-5 | Ring mode |
 | D-2 | Mass properties: from weighed parts and estimates, or measured from the remade CAD | Estimates | Tuning ring mode |
-| D-3 | Saturation priority at the current limit | Plain clamp on each wheel | — (default in use) |
+| D-3 | Saturation priority at the current limit | Plain clamp on each wheel | W-15 (may be the cause) |
 | D-4 | Second CAN bus | Unused; GPIO47/49 kept free | Any CAN accessory |
 | D-5 | Battery monitor (INA226) | Not fitted, not coded | When it's added |
 | D-6 | Auto-tuning on the Tune tab | Not designed; agree the method first | When asked |
 | D-7 | Robot values (wheel size, track, mass) set from the page | Fixed in the firmware | When asked |
+| D-8 | Resuming by itself when put down (W-14): allowed, and when | Off. If on: only shortly after a pause by lifting, upright and still, like starting by hand | W-14 |
+| D-9 | An LED command in the BLDC-Driver protocol (W-11, W-12) | None; the lights show the drivers' status | W-12 |
 
 ## Candidates not chosen yet (E)
 
@@ -137,8 +154,8 @@ None is built without a yes.
 
 | ID | Feature | Status | Notes |
 |---|---|---|---|
-| E-1 | Battery low-voltage cutoff | **Partly covered** | The drivers refuse to start on a low battery and flag an empty one (lights; page). The controller only reports it: no controlled stop or warning while balancing. Recommended before the battery goes in |
-| E-2 | Runaway and lifted-wheel cut-outs | **Not chosen** | Recommended before the battery goes in. Today only the 25° tilt and 30° side-lean cut-outs |
+| E-1 | Battery low-voltage cutoff | **Partly covered** | The drivers refuse to start on a low battery and flag an empty one (lights; page). The controller only reports it: no controlled stop or warning while balancing. Recommended before the battery goes in; a better estimate is W-22 |
+| E-2 | Runaway and lifted-wheel cut-outs | **Chosen** | Lifted wheel: W-14; bumps: W-20. A runaway cut-out (wheels spinning up while it can't recover) is still recommended before the battery goes in |
 | E-3 | Bluetooth Xbox controller on the robot | **Covered** | Gamepads work through the page (paired to the phone, handheld or PC), with bindings, profiles and curves. NimBLE-Arduino 2.5.2 doesn't build on IDF 6.1 anyway |
 | E-4 | OLED display | **Not chosen** | |
 | E-5 | CAN modules protocol (`0x200+m` drive requests, `0x180`/`0x181` state) | **Not chosen** | |
@@ -146,9 +163,9 @@ None is built without a yes.
 | E-7 | Gyro check at boot | **Covered** | **Zero IMU** saves the gyro offset, and the filter keeps learning it (except heading) |
 | E-8 | Learned balance-angle trim | **Not chosen** | Balance angle is set by hand on the Tune tab |
 | E-9 | Balance priority at the current limit | **Not chosen** | The same question as D-3 |
-| E-10 | Automatic self-righting | **Not chosen** | Mode change (W-7) is the mechanism; triggering it is this decision |
+| E-10 | Automatic self-righting | **Chosen** | W-17 |
 | E-11 | Boot timing log and device log | **Partly covered** | The device log is the Log tab. No boot timing log |
-| E-12 | Buzzer and button | **Partly covered** | BOOT pauses it and resets Wi-Fi (5 s). No buzzer |
+| E-12 | Buzzer and button | **Partly covered** | BOOT pauses it and resets Wi-Fi (5 s). The motors can be the buzzer: W-21 |
 | E-13 | EBS-SBR's Python tuning tools | **Covered** | The Tune tab (live charts, gains with drawings), recording every cycle, automated tests, `tools/telemetry.py`, `tools/model/design.py` |
 | E-14 | Driver configuration from the controller | **Covered** | The Drivers tab sets both drivers over CAN through the controller, and updates their firmware |
 

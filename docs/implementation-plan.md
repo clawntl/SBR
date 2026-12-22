@@ -662,8 +662,8 @@ These exist in EBS-SBR. Don't implement them without a yes:
 - Boot-time gyro calibration
 - Learned set-point trim
 - Balance priority at the current limit
-- Lifted-wheel and runaway detection
-- Automatic self-righting (rolling up from about 90° on the rings without being asked). The mode change in Stage 9 is the mechanism; automatic triggering is a separate decision
+- Lifted-wheel and runaway detection (lifted wheel and bumps chosen 2026-12-22: ground detection and collision recovery, roadmap W-14, W-20; runaway still to decide)
+- Automatic self-righting (rolling up from about 90° on the rings without being asked). The mode change in Stage 9 is the mechanism; automatic triggering is a separate decision (chosen 2026-12-22, from any pose: roadmap W-17)
 - Battery cutoff
 - Settings registry with help text and import/export
 - Boot timing log and device log
@@ -671,7 +671,7 @@ These exist in EBS-SBR. Don't implement them without a yes:
 - Reuse of EBS-SBR's Python tuning tools
 - Driver configuration from the controller
 
-The user will mark these; check the overview doc for the latest answers.
+The user will mark these; `docs/ROADMAP.md` (E items) has the latest answers. Other requests from 2026-12-22 (driver lights, surfaces, turning at speed, tricks, motor sound, battery estimate) are roadmap W-11 to W-22.
 
 ## 12. Open decisions (ask before the stage that needs them)
 
