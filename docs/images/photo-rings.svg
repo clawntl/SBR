@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" width="600" font-family="Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif">
+<!-- Placeholder: replace with a photo of the robot (same name, or change the link in README.md). -->
+<rect x="2" y="2" width="596" height="446" rx="18" fill="#f6f8fa" stroke="#d0d7de" stroke-width="2" stroke-dasharray="10 7"/>
+<g fill="none" stroke="#8c959f" stroke-width="5" stroke-linejoin="round">
+<rect x="245" y="150" width="110" height="80" rx="12"/><path d="M272 150l10-18h36l10 18"/><circle cx="300" cy="190" r="23"/>
+</g>
+<text x="300" y="290" font-size="26" font-weight="650" fill="#57606a" text-anchor="middle">Resting on its rings</text>
+<text x="300" y="325" font-size="19" fill="#8c959f" text-anchor="middle">Photo coming soon</text>
+</svg>
