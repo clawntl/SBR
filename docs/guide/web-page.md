@@ -117,7 +117,7 @@ the motor, align the sensor, anti-cogging table, a motor test and the wiring che
 
 The robot's messages, and **Automated tests** (developer mode): load a test file from
 [tools/web-tests](../../tools/web-tests/README.md), press Start and follow the steps; the page saves a results file
-with everything the robot sent. The Stage 5 checks: [stage5-checks.md](stage5-checks.md).
+with everything the robot sent. The Stage 5 checks: [stage5-checks.md](stage5-checks.md); Stages 7 and 8: [stage7-8-checks.md](stage7-8-checks.md).
 
 The robot's warnings come up as messages on every page, and stay in the log: "Battery low: charge it soon",
 "Battery empty: it stops, then lets go in 5 s. Catch it", "Wheels ran away: motors off". The battery chip at the top

@@ -7,3 +7,4 @@ __pycache__/
 # network names and device names, so they stay on the NAS (the report text is kept).
 /sbr-*.json
 test-results/**/*.json.gz
+test-results/**/sbr-*.json

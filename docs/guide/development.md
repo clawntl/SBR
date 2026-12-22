@@ -81,7 +81,8 @@ node web/tools/test-page.mjs           # drives the page in headless Edge agains
 ## Tests on the robot
 
 - **Automated tests** (Log tab): test files in [tools/web-tests](../../tools/web-tests/README.md) walk you through a
-  test and save a results file with everything the robot sent.
+  test and save a results file with everything the robot sent. Numbers from it: `tools/stage5_report.py` (Stage 5),
+  `tools/balance_report.py` (Stages 7 and 8).
 - **Recording** (Tune tab): every control cycle as CSV.
 - **USB telemetry**: `bin on` on the console, then `tools/telemetry.py` writes CSV.
 - **Stage 3 hardware tests**: `tools/stage3_test.py`, results in `test-results/stage3/`; `--tests accelcal,angle`

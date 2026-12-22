@@ -40,7 +40,11 @@ this page's log, each step with its times and result, and the recordings as CSV 
 | `stage5-latency.json` | Stage 5, C-1: how long each part of the control cycle takes, balancing and paused (firmware 0.12.0 on) | 2 min | Floor, hands off |
 | `stage5-spectrum.json` | Stage 5, C-4: gyro spectrum while it stands still, drives at three speeds and spins on the spot | 1.5 min | Floor, 1.5 m clear in front and behind |
 | `stage5-spectrum-stand.json` | The same on a stand: test currents spin the wheels up to full speed and back (no stand yet, 2026-12-22) | 1 min | Stand, wheels free |
-| `stage8-driving.json` | Stage 8, C-9: pushes, speed steps, spins, heading drift | 10 min | Floor, 1.5 m clear |
+| `stage7-balance.json` | Stage 7, C-8 (and C-9's heading drift): standing up, 5 min hands off, four pushes | 8 min | Floor, 1 m clear all round |
+| `stage8-driving.json` | Stage 8, C-9: pushes facing both ways, speed steps, spins | 4 min | Floor, 1.5 m clear in front and behind |
 
 What to do for the Stage 5 ones: [docs/guide/stage5-checks.md](../../docs/guide/stage5-checks.md). Their numbers:
 `python tools/stage5_report.py <results files> [--svg <folder>]`.
+
+Stage 7 and 8: [docs/guide/stage7-8-checks.md](../../docs/guide/stage7-8-checks.md); numbers:
+`python tools/balance_report.py <results files>`.

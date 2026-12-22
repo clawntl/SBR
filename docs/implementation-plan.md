@@ -702,13 +702,13 @@ USB alone gives the 5V pin only about 4.6–4.7 V (VBUS through a Schottky), onl
 - **Tasks:** mode detection (§7.1), mode W controller (§7.2, §7.5), references held still (v_cmd = 0), engage logic, I_max starting at 0.8 A.
 - **Tests:** tethered first; then hands-off; pushes. Record each run.
 - **Acceptance:** 5 min hands-off; recovers from a push; recordings saved.
-- **Accepted by the user 2026-12-17:** balances fine (bench supply, no battery; gains tuned by hand). No formal 5 min recording.
+- **Accepted by the user 2026-12-17:** balances fine (bench supply, no battery; gains tuned by hand). No formal 5 min recording. Guided test for it (2026-12-22): `tools/web-tests/stage7-balance.json`, `tools/balance_report.py`, [guide](guide/stage7-8-checks.md).
 
 ### Stage 8: Driving and heading (mode W)
 - **Tasks:** the reference generator with feed-forward (§7.4), `drive`, heading hold. The command source beyond serial is an open decision.
 - **Tests:** 2 m out and back with set-point steps; spin on the spot; push while stopped; heading drift over 5 min. Plot θ against θ_ref during accelerations: the lean should lead the speed change, not lag it.
 - **Acceptance:** returns within 3 cm after a push; heading drift < 2°/min; no overshoot beyond 10 % on a speed step.
-- **Accepted by the user 2026-12-17:** driving and heading hold work in use. The numbers above weren't measured.
+- **Accepted by the user 2026-12-17:** driving and heading hold work in use. The numbers above weren't measured then; measured 2026-12-22 (roadmap C-9). Guided test: `tools/web-tests/stage8-driving.json`, `tools/balance_report.py`, [guide](guide/stage7-8-checks.md). Heading drift comes from Stage 7's 5 minutes.
 
 ### Stage 9: Ring mode, then extras
 - **Tasks:** mode R controller (§7.3), `pose <deg>`. Then mode changes (wheels ↔ rings) once the trajectory is reviewed with the user. Then whatever the user picks from §11.
