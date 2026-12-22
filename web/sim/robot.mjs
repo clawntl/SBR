@@ -68,7 +68,11 @@ class Robot {
     this.schema = readSchema(repo);
     this.values = Object.fromEntries(this.schema.map((d) => [d.key, d.default]));
     this.limits = Object.fromEntries(this.schema.map((d) => [d.key, [d.min, d.max]]));
-    this.saved = { values: { ...this.values }, limits: structuredClone(this.limits) };
+    this.saved = { limits: structuredClone(this.limits) };
+    // Tune profiles (firmware/src/app/ProfileList.h): each holds every setting
+    this.profiles = [{ name: "Normal", def: true, values: { ...this.values } },
+      { name: "Safe", def: true, values: this.safe(this.values) }];
+    this.use = 0;
     this.state = "paused";          // paused | waiting | balancing | tipped
     this.stateSince = Date.now();
     this.start = Date.now();
@@ -216,8 +220,81 @@ class Robot {
   }
 
   settings() {
-    const dirty = JSON.stringify([this.values, this.limits]) !== JSON.stringify([this.saved.values, this.saved.limits]);
-    return { type: "settings", values: { ...this.values }, limits: structuredClone(this.limits), dirty };
+    const dirty = JSON.stringify([this.values, this.limits]) !== JSON.stringify([this.profiles[this.use].values, this.saved.limits]);
+    return { type: "settings", values: { ...this.values }, limits: structuredClone(this.limits), dirty,
+      profile: this.profiles[this.use].name, profiles: this.profiles.map(({ name, def }) => ({ name, def })) };
+  }
+
+  safe(v) { return { ...v, vMax: 0.4, accel: 0.6, turnMax: 45 }; }
+  find(name) { return this.profiles.findIndex((x) => x.name === name); }
+  /** Null if the name will do, else why not (ProfileList::checkName). */
+  checkName(n) {
+    if (typeof n !== "string" || !n) return "Give it a name";
+    if (Buffer.byteLength(n) > 30) return "Name too long";
+    if (n !== n.trim()) return "No space at the start or end of a name";
+    if (/["\\\x00-\x1f\x7f]/.test(n)) return "Names can't have quotes or backslashes";
+    return null;
+  }
+  /** Values of the profile in use, clamped to the sliders (blended on the robot). */
+  applyProfile() { this.values = { ...this.profiles[this.use].values }; this.clampAll(); }
+
+  profileCommand(m) {
+    const P = this.profiles, dev = m.dev === true;
+    if (m.op === "use") {
+      const i = this.find(m.name);
+      if (i < 0) { this.notice("No such profile", false); return; }
+      this.use = i; this.applyProfile();
+      return;
+    }
+    const on = this.motorsOn();
+    if (on) { this.notice(on, false); return; }
+    const i = this.find(m.name);
+    let why = null;
+    const used = P[this.use];
+    if (m.op === "saveAs") {
+      why = this.checkName(m.name);
+      if (!why && i >= 0 && P[i].def && !dev) why = "That's a default profile: pick another name";
+      if (!why && i < 0 && P.length >= 8) why = "No room: 8 profiles at most";
+      if (!why) {
+        const prof = { name: m.name, def: dev && m.def === true, values: { ...this.values } };
+        if (i >= 0) P[i] = prof; else P.push(prof);
+        this.use = this.find(m.name);
+        this.saved.limits = structuredClone(this.limits);
+      }
+    } else if (m.op === "rename") {
+      why = i < 0 ? "No such profile" : P[i].def && !dev ? "A default profile can't be renamed"
+        : m.to === m.name ? null : this.checkName(m.to) ?? (this.find(m.to) >= 0 ? "There is already a profile of that name" : null);
+      if (!why) P[i].name = m.to;
+    } else if (m.op === "copy") {
+      why = i < 0 ? "No such profile" : this.checkName(m.to) ?? (this.find(m.to) >= 0 ? "There is already a profile of that name"
+        : P.length >= 8 ? "No room: 8 profiles at most" : null);
+      if (!why) { P.splice(i + 1, 0, { name: m.to, def: false, values: { ...P[i].values } }); this.use = P.indexOf(used); }
+    } else if (m.op === "delete") {
+      why = i < 0 ? "No such profile" : P[i].def && !dev ? "A default profile can't be deleted"
+        : P.length <= 1 ? "The last profile can't be deleted" : null;
+      if (!why) {
+        P.splice(i, 1);
+        if (!P.includes(used)) { this.use = 0; this.applyProfile(); } else this.use = P.indexOf(used);
+      }
+    } else if (m.op === "default") {
+      why = !dev ? "Developer mode only" : i < 0 ? "No such profile" : null;
+      if (!why) P[i].def = m.on === true;
+    } else if (m.op === "putDefaultsBack") {
+      const base = Object.fromEntries(this.schema.map((d) => [d.key, d.default]));
+      const missing = (this.find("Normal") < 0) + (this.find("Safe") < 0);
+      why = P.length + missing > 8 ? "No room: 8 profiles at most" : null;
+      if (!why) {
+        for (const [at, name, values] of [[0, "Normal", base], [1, "Safe", this.safe(base)]]) {
+          const k = this.find(name);
+          if (k >= 0) P[k] = { name, def: true, values: { ...values } };
+          else P.splice(Math.min(at, P.length), 0, { name, def: true, values: { ...values } });
+        }
+        const was = used.name;
+        this.use = Math.max(0, this.find(was));
+        if (was === "Normal" || was === "Safe") this.applyProfile();
+      }
+    } else why = "Not understood";
+    if (why) this.notice(why, false);
   }
 
   telemetry() {
@@ -409,15 +486,24 @@ class Robot {
         } else this.setState("paused");
         break;
       case "save": {
-        const why = this.motorsOn();
-        if (!why) this.saved = { values: { ...this.values }, limits: structuredClone(this.limits) };
+        let why = this.motorsOn();
+        const prof = this.profiles[this.use];
+        if (!why && prof.def && m.dev !== true) why = "A default profile can't be saved over: use Save as";
+        if (!why) { prof.values = { ...this.values }; this.saved = { limits: structuredClone(this.limits) }; }
         this.notice(why ?? "Saved", !why);
         this.settingsChanged = true;
         break;
       }
       case "load":
-        this.values = { ...this.saved.values }; this.limits = structuredClone(this.saved.limits);
+        this.limits = structuredClone(this.saved.limits); this.applyProfile();
         this.settingsChanged = true;
+        break;
+      case "profile":
+        this.profileCommand(m);
+        this.settingsChanged = true;
+        break;
+      case "profileValues":
+        this.sendAll({ type: "profileValues", profiles: structuredClone(this.profiles) });
         break;
       case "defaults":
         for (const d of this.schema) { this.values[d.key] = d.default; this.limits[d.key] = [d.min, d.max]; }
@@ -516,7 +602,7 @@ export function simRobot(repo) {
         res.end(JSON.stringify({ state: robot.state, values: robot.values, frames: robot.frames, fw: robot.fw,
           boards: robot.boards.map(({ node, link, cfg, lim, batt, cells, fw }) => ({ node, link, cfg, lim, batt, cells, fw })),
           drive: { x: d.x, y: d.y, ageMs: Date.now() - (d.until - 350), held: Date.now() < d.until },
-          wifi: robot.wifiMsg() }));
+          wifi: robot.wifiMsg(), profile: robot.profiles[robot.use].name, profiles: robot.profiles }));
       } else if (url === "/sim/boot-hold" && req.method === "POST") {  // BOOT held 5 s: back to its own network
         robot.setState("paused");
         robot.wifiReset();

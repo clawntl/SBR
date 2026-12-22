@@ -2,14 +2,17 @@
      bottom saves them (or puts back the saved ones). Each slider has a drawing
      of what it changes: small beside its name upright, full size beside the
      slider on its side and on a PC. Its (i), or the small drawing, opens a
-     dialog: the drawing large, what it does, its range, Use the default. The
-     ⋯ button opens a dialog (export, import, slider limits, revert, defaults). -->
+     dialog: the drawing large, what it does, its range, Use the default.
+     Above the groups: the tune profile in use and the lock (user, 2026-12-22).
+     Unsaved changes show as a dot on their group and a bar beside the
+     setting. The ⋯ button opens Tune settings (TuneSettings.svelte). -->
 <script lang="ts">
   import Card from "../../lib/ui/Card.svelte";
   import Seg from "../../lib/ui/Seg.svelte";
   import Modal from "../../lib/ui/Modal.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
   import { figure, type Look } from "./figures";
+  import TuneSettings from "./TuneSettings.svelte";
   import { robot } from "../../lib/robot.svelte";
   import { ask } from "../../lib/ask.svelte";
   import { toast, log } from "../../lib/log.svelte";
@@ -18,6 +21,7 @@
   import {
     settings, editing, changed, unsavedCount, setValue, save, revert, factoryDefaults, fmtValue,
     setLimits, defaultLimits, exportFile, planImport, applyImport, type Setting, type ImportPlan,
+    canChange, useProfile, saveAs, nameProblem, setLocked, profileOf, PROFILES_MAX,
   } from "../../lib/settings.svelte";
 
   // Groups in the firmware's order, Limits last.
@@ -32,6 +36,38 @@
   const helpP = $derived(settings.list.find((p) => p.key === helpKey));
 
   const unsaved = $derived(unsavedCount());
+  // Groups with unsaved changes (a dot on their tab)
+  const marked = $derived(new Set(settings.list.filter((p) => changed(p)).map((p) => p.group)));
+  const L = $derived(settings.locked);
+  const off = $derived(!robot.connected || L);
+
+  // ---- Tune profiles: pick (asks first if that drops unsaved changes), Save as
+  async function pickProfile(el: HTMLSelectElement) {
+    const name = el.value;
+    el.value = settings.profile;
+    if (name === settings.profile) return;
+    const n = unsavedCount();
+    if (n && !(await ask(`Drop ${n > 0 ? n : "the"} unsaved change${n === 1 ? "" : "s"}?`, `${settings.profile}'s changes are lost; ${name} is used.`, "Use " + name))) return;
+    useProfile(name);
+  }
+  let asOpen = $state(false);
+  let asName = $state("");
+  let asDef = $state(false);
+  const asWhy = $derived(nameProblem(asName));
+  const full = $derived(settings.profiles.length >= PROFILES_MAX);
+  function openSaveAs() {
+    if (balancing) { toast("Pause first: saving stalls the controller for a moment", false); return; }
+    asName = profileOf(settings.profile)?.def ? "My profile" : `${settings.profile} 2`;
+    for (let k = 3; profileOf(asName) && k < 99; k++) asName = `${settings.profile} ${k}`;
+    asDef = false;
+    asOpen = true;
+  }
+  function doSaveAs() {
+    if (asWhy || full) return;
+    saveAs(asName, dev.on && asDef);
+    asOpen = false;
+  }
+  function focusSelect(el: HTMLInputElement) { el.focus(); el.select(); }
 
   // What the drawings need: a value, and where it sits on its slider.
   const look: Look = (key) => {
@@ -79,16 +115,25 @@
   let plan = $state<ImportPlan | null>(null);
   let alsoSave = $state(false);
   let fileInput: HTMLInputElement | undefined = $state();
+  let importText = "", importName = "";
   async function importChosen() {
     const f = fileInput?.files?.[0];
     if (!f) return;
     fileInput!.value = "";
-    const p = planImport(await f.text(), f.name, robot.info?.fw ?? "");
-    if (typeof p === "string") { toast(p, false); return; }
+    importText = await f.text();
+    importName = f.name;
+    // A file of profiles: the one in use when it was saved, to start with
+    let first = "";
+    try { const d = JSON.parse(importText); if (Array.isArray(d?.profiles) && typeof d.profile === "string") first = d.profile; } catch { /* planImport says */ }
+    replan(first);
+    alsoSave = false;
+  }
+  function replan(pick: string) {
+    const p = planImport(importText, importName, robot.info?.fw ?? "", pick);
+    if (typeof p === "string") { toast(p, false); plan = null; return; }
     // The balance angle belongs to one robot's IMU mounting: off unless chosen.
     for (const c of p.changes) if (c.p.key === "trim") c.use = false;
     plan = p;
-    alsoSave = false;
   }
   function doImport() {
     if (!plan) return;
@@ -124,7 +169,7 @@
 <Card class="a-set" title="Settings">
   {#snippet head()}
     <span class="spacer"></span>
-    <button type="button" class="iconbtn" title="More: files, slider limits, defaults" aria-label="More settings options"
+    <button type="button" class="iconbtn" title="Tune settings: profiles, files, resets" aria-label="Tune settings"
             onclick={() => (optionsOpen = true)}><Icon name="more" /></button>
     <input bind:this={fileInput} type="file" accept=".json,application/json" hidden onchange={importChosen} />
   {/snippet}
@@ -132,13 +177,26 @@
   {#if !settings.list.length}
     <p class="muted">Waiting for the robot's settings...</p>
   {:else}
+    {#if settings.profiles.length}
+      <div class="tprof">
+        <select class="sel" aria-label="Tune profile" disabled={!robot.connected} value={settings.profile}
+                onchange={(e) => pickProfile(e.currentTarget)}>
+          {#each settings.profiles as p (p.name)}
+            <option value={p.name}>{p.name}{p.name === settings.profile && settings.dirty ? " (edited)" : ""}</option>
+          {/each}
+        </select>
+        <button type="button" class="iconbtn" class:on={L} title={L ? "Unlock the settings" : "Lock the settings"}
+                aria-label={L ? "Unlock the settings" : "Lock the settings"} aria-pressed={L}
+                onclick={() => setLocked(!L)}><Icon name={L ? "lock" : "unlock"} /></button>
+      </div>
+    {/if}
     <Seg label="Group" value={shownGroup} onchange={(g) => { group = g; storageSet("sbr.group", g); }}
-         options={groups.map((g) => ({ value: g, label: g }))} class="groups" />
-    <div class="params">
+         options={groups.map((g) => ({ value: g, label: g, mark: marked.has(g) }))} class="groups" />
+    <div class="params" class:locked={L}>
       {#each rows as p (p.key)}
         {@const v = settings.values[p.key] ?? p.default}
         {@const fig = figure(p.key, look)}
-        <div class="param" class:hasfig={!!fig}>
+        <div class="param" class:hasfig={!!fig} class:chg={changed(p)}>
           {#if fig}
             <button type="button" class="fig" title="{p.name}: {fig.cap}" aria-label="Help: {p.name}"
                     onclick={() => (helpKey = p.key)}>
@@ -150,21 +208,21 @@
             <button type="button" class="info" class:on={helpKey === p.key} aria-label="Help: {p.name}"
                     onclick={() => (helpKey = p.key)}>i</button>
             <input id="v-{p.key}" class="val" class:changed={changed(p)} inputmode="decimal" value={fmtValue(p, v)}
-                   disabled={!robot.connected}
+                   disabled={off}
                    onfocus={() => (editing.key = p.key)} onblur={() => (editing.key = "")}
                    onchange={(e) => typed(p, e.currentTarget)}
                    onkeydown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
           </div>
           <div class="ctl">
-            <button type="button" class="step" aria-label="Less" disabled={!robot.connected}
+            <button type="button" class="step" aria-label="Less" disabled={off}
                     onpointerdown={() => stepStart(p, -1)} onpointerup={() => stepEnd(p)} onpointerleave={() => stepEnd(p)}
                     onpointercancel={() => stepEnd(p)} oncontextmenu={(e) => e.preventDefault()}
                     onclick={(e) => { if (e.detail === 0) setValue(p, v - p.step, true); }}>−</button>
-            <input type="range" aria-label={p.name} min={p.min} max={p.max} step={p.step} value={v} disabled={!robot.connected}
+            <input type="range" aria-label={p.name} min={p.min} max={p.max} step={p.step} value={v} disabled={off}
                    onpointerdown={() => (editing.key = p.key)} onpointerup={() => (editing.key = "")}
                    oninput={(e) => setValue(p, Number(e.currentTarget.value))}
                    onchange={(e) => { editing.key = ""; log(`${p.key} = ${e.currentTarget.value}`); }} />
-            <button type="button" class="step" aria-label="More" disabled={!robot.connected}
+            <button type="button" class="step" aria-label="More" disabled={off}
                     onpointerdown={() => stepStart(p, 1)} onpointerup={() => stepEnd(p)} onpointerleave={() => stepEnd(p)}
                     onpointercancel={() => stepEnd(p)} oncontextmenu={(e) => e.preventDefault()}
                     onclick={(e) => { if (e.detail === 0) setValue(p, v + p.step, true); }}>+</button>
@@ -176,11 +234,32 @@
 </Card>
 
 <div class="savebar" class:show={settings.dirty && robot.connected} role="status">
-  <span>{unsaved > 0 ? `${unsaved} unsaved change${unsaved === 1 ? "" : "s"}` : "Unsaved changes"}</span>
+  <!-- A phone upright: "2 unsaved", so three buttons fit -->
+  <span>{unsaved > 0 ? `${unsaved} unsaved` : "Unsaved"}<span class="long">{unsaved > 0 ? ` change${unsaved === 1 ? "" : "s"}` : " changes"}</span></span>
   <button type="button" class="btn ghost" onclick={revert}>Revert</button>
-  <button type="button" class="btn primary" title={balancing ? "Pause first: saving stalls the controller for a moment" : ""}
-          onclick={() => (balancing ? toast("Pause first: saving stalls the controller for a moment", false) : save())}>Save</button>
+  {#if settings.profiles.length}<button type="button" class="btn" onclick={openSaveAs}>Save as…</button>{/if}
+  {#if canChange(settings.profile)}
+    <button type="button" class="btn primary" title={balancing ? "Pause first: saving stalls the controller for a moment" : ""}
+            onclick={() => (balancing ? toast("Pause first: saving stalls the controller for a moment", false) : save())}>Save</button>
+  {/if}
 </div>
+
+{#if asOpen}
+  <Modal title="Save as a new profile" onclose={() => (asOpen = false)}>
+    <div class="field"><label for="as-name">Name</label>
+      <input id="as-name" maxlength="30" bind:value={asName} use:focusSelect
+             onkeydown={(e) => { if (e.key === "Enter") doSaveAs(); }} /></div>
+    {#if full}<p class="why">8 profiles at most: delete one first (⋯).</p>
+    {:else if asWhy && asName}<p class="why">{asWhy}.</p>{/if}
+    {#if dev.on}
+      <label class="chk"><input type="checkbox" bind:checked={asDef} /> Default profile</label>
+    {/if}
+    {#snippet actions()}
+      <button type="button" class="btn ghost" onclick={() => (asOpen = false)}>Cancel</button>
+      <button type="button" class="btn primary" disabled={!!asWhy || full || !robot.connected} onclick={doSaveAs}>Save</button>
+    {/snippet}
+  </Modal>
+{/if}
 
 {#if helpP}
   {@const p = helpP}
@@ -191,34 +270,28 @@
     <p class="lead">{p.help}</p>
     <p class="fine">Default {fmtValue(p, p.default)}, slider {fmtValue(p, p.min)} to {fmtValue(p, p.max)}.</p>
     {#snippet actions()}
-      <button type="button" class="btn ghost" disabled={!robot.connected || Math.abs(v - p.default) <= p.step / 2}
+      <button type="button" class="btn ghost" disabled={off || Math.abs(v - p.default) <= p.step / 2}
               onclick={() => setValue(p, p.default, true)}>Use the default</button>
     {/snippet}
   </Modal>
 {/if}
 
 {#if optionsOpen}
-  <Modal title="Settings" done onclose={() => (optionsOpen = false)}>
-    <div class="opts">
-      <div class="opt"><div><b>Save to a file</b><span>Every setting and slider limit, as a .json file.</span></div>
-        <button type="button" class="btn" disabled={!settings.list.length}
-                onclick={() => option(() => exportFile(robot.info?.name ?? "robot", robot.info?.fw ?? "", robot.info?.build ?? ""))}>Export</button></div>
-      <div class="opt"><div><b>Load from a file</b><span>Shows what changes first.</span></div>
-        <button type="button" class="btn" disabled={!robot.connected || !settings.list.length}
-                onclick={() => option(() => fileInput?.click())}>Import…</button></div>
-      {#if dev.on}<div class="opt"><div><b>Slider limits</b><span>How far each slider goes.{limitsMoved ? " Some are changed." : ""}</span></div>
-        <button type="button" class="btn" disabled={!settings.list.length} onclick={() => option(() => (limitsOpen = true))}>Change…</button></div>{/if}
-      <div class="opt"><div><b>Revert to saved</b><span>{settings.dirty ? "Puts back what the robot has saved." : "Nothing unsaved."}</span></div>
-        <button type="button" class="btn" disabled={!robot.connected || !settings.dirty} onclick={() => option(revert)}>Revert</button></div>
-      <div class="opt"><div><b>Factory defaults</b><span>Every setting and limit back to the firmware's own. Not kept until you save.</span></div>
-        <button type="button" class="btn danger" disabled={!robot.connected} onclick={() => option(defaults)}>Restore…</button></div>
-    </div>
-  </Modal>
+  <TuneSettings {limitsMoved} onclose={() => (optionsOpen = false)}
+    onexport={() => option(() => exportFile(robot.info?.name ?? "robot", robot.info?.fw ?? "", robot.info?.build ?? ""))}
+    onimport={() => option(() => fileInput?.click())} onlimits={() => option(() => (limitsOpen = true))}
+    onrevert={() => option(revert)} ondefaults={() => option(defaults)} />
 {/if}
 
 {#if plan}
   <Modal title="Import settings" wide onclose={() => (plan = null)}>
     <p class="muted small">{plan.file}: {plan.source}.</p>
+    {#if plan.choices.length}
+      <div class="field pickp"><label for="imp-prof">Profile from the file</label>
+        <select id="imp-prof" value={plan.chosen} onchange={(e) => replan(e.currentTarget.value)}>
+          {#each plan.choices as c (c)}<option value={c}>{c}</option>{/each}
+        </select></div>
+    {/if}
     {#if plan.fwWarning}<div class="callout">{plan.fwWarning}</div>{/if}
     {#if plan.changes.length}
       <h4>Will change</h4>
@@ -243,7 +316,11 @@
     {#if plan.same.length}<h4>Already the same</h4><p class="list">{plan.same.map((p) => p.name).join(", ")}</p>{/if}
     {#if plan.unknown.length}<h4>Not on this robot (ignored)</h4><p class="list">{plan.unknown.join(", ")}</p>{/if}
     {#if plan.untouched.length}<h4>Not in the file (left as they are)</h4><p class="list">{plan.untouched.map((p) => p.name).join(", ")}</p>{/if}
-    <label class="chk"><input type="checkbox" bind:checked={alsoSave} /> Save afterwards</label>
+    {#if canChange(settings.profile)}
+      <label class="chk"><input type="checkbox" bind:checked={alsoSave} /> Save into {settings.profile} afterwards</label>
+    {:else}
+      <p class="muted small">Into {settings.profile}, not saved: Save as keeps them as a new profile.</p>
+    {/if}
     {#snippet actions()}
       <button type="button" class="btn ghost" onclick={() => (plan = null)}>Cancel</button>
       <button type="button" class="btn primary" disabled={!chosen} onclick={doImport}>
@@ -274,6 +351,14 @@
 
 <style>
   :global(.seg.groups) { display: flex; }
+  .tprof { display: flex; gap: 6px; align-items: center; margin-bottom: 12px; }
+  .tprof .sel { flex: 1; }
+  /* Unsaved: a bar beside the setting */
+  .param.chg { box-shadow: inset 3px 0 0 var(--accent); padding-left: 12px; margin-left: -12px; }
+  /* Locked: the settings can be read, not changed */
+  .locked .ctl, .locked .val { opacity: .45; }
+  .why { color: var(--bad); font-size: 13px; margin: 8px 0 0; }
+  .pickp { margin: 10px 0 4px; }
   .params { margin-top: 12px; }
   .param { padding: 10px 0; border-top: 1px solid var(--line); }
   .param:first-child { border-top: 0; padding-top: 0; }
@@ -316,12 +401,6 @@
     .fig :global(.fx) { stroke-width: 2.4; } .fig :global(.dist) { stroke-width: 1.8; }
     .fig :global(.body) { stroke-width: 1.2; } .fig :global(.wheel) { stroke-width: 1.6; } .fig :global(.nose) { stroke-width: 1.6; }
   }
-  .opts { display: grid; }
-  .opt { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
-  .opt:first-child { border-top: 0; padding-top: 2px; }
-  .opt > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
-  .opt span { color: var(--muted); font-size: 13px; }
-  .opt .btn { flex: none; min-width: 96px; justify-content: center; }
   .name { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; }
   .name small { display: block; margin-top: 4px; color: var(--muted); font-weight: 500; font-size: 12px; line-height: 1.3; }
   .val {
@@ -347,6 +426,7 @@
     font-weight: 600;
   }
   .savebar.show { transform: translate(-50%, 0); visibility: visible; }
+  @media (max-width: 480px) { .savebar .long { display: none; } }
   .savebar .btn { height: 36px; border-radius: 99px; }
   h4 { font-size: 14px; margin: 14px 0 6px; }
   .imp { width: 100%; border-collapse: collapse; font-size: 14px; }

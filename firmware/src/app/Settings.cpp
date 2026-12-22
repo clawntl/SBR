@@ -3,12 +3,17 @@
 #include <Preferences.h>
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 namespace {
 constexpr const char *kNamespace = "sbr";
 constexpr const char *kMountPitch = "mountPitch";
-BalanceParams gSaved;  // what NVS holds
-BalanceLimits gSavedLimits;
+BalanceLimits gSavedLimits;  // what NVS holds
+ProfileList gProfiles;
+uint8_t gStoredBlob[ProfileList::kBlobSize];  // what NVS holds, to skip writing it again
+size_t gStoredSize = 0;
+bool gUnstored     = false;
+constexpr const char *kProfiles = "profiles";
 
 // NVS keys of a slider's limits: the setting's key and ".lo" or ".hi". Stored
 // only where they differ from the defaults.
@@ -73,7 +78,9 @@ bool Settings::saveGyroBias(const Vec3 &v)
 bool Settings::hasGyroBias() { return gHasGyroBias; }
 Vec3 Settings::gyroBias() { return gGyroBias; }
 
-BalanceParams Settings::loadBalance()
+// The settings as firmware before 0.9.15 saved them, one key each (defaults
+// for any never stored): Normal's values the first time.
+static BalanceParams loadOldBalance()
 {
     BalanceParams b;
     Preferences p;
@@ -81,9 +88,49 @@ BalanceParams Settings::loadBalance()
         for (int i = 0; i < P_COUNT; ++i) b.set(i, p.getFloat(kBalanceParams[i].key, b.v[i]));
         p.end();
     }
-    gSaved = b;
     return b;
 }
+
+void Settings::loadProfiles()
+{
+    static uint8_t blob[ProfileList::kBlobSize + 64];  // room for a blob from firmware with more settings
+    size_t n = 0;
+    Preferences p;
+    if (p.begin(kNamespace, true)) {
+        if (p.isKey(kProfiles)) n = p.getBytes(kProfiles, blob, sizeof(blob));
+        p.end();
+    }
+    if (n > 0 && gProfiles.unpack(blob, n)) {
+        gStoredSize = gProfiles.pack(gStoredBlob, sizeof(gStoredBlob));
+        return;
+    }
+    gProfiles.makeDefaults(loadOldBalance());
+    gStoredSize = 0;
+    storeProfiles();  // at start: Disabled
+}
+
+ProfileList &Settings::profiles() { return gProfiles; }
+
+bool Settings::storeProfiles()
+{
+    uint8_t blob[ProfileList::kBlobSize];
+    const size_t n = gProfiles.pack(blob, sizeof(blob));
+    if (n == 0) return false;
+    gUnstored = false;
+    if (n == gStoredSize && memcmp(blob, gStoredBlob, n) == 0) return true;
+    Preferences p;
+    if (!p.begin(kNamespace, false)) return false;
+    const bool ok = p.putBytes(kProfiles, blob, n) == n;
+    p.end();
+    if (ok) {
+        memcpy(gStoredBlob, blob, n);
+        gStoredSize = n;
+    }
+    return ok;
+}
+
+void Settings::markUnstored() { gUnstored = true; }
+bool Settings::unstored() { return gUnstored; }
 
 BalanceLimits Settings::loadLimits()
 {
@@ -101,32 +148,25 @@ BalanceLimits Settings::loadLimits()
     return l;
 }
 
-bool Settings::saveBalance(const BalanceParams &b, const BalanceLimits &l)
+bool Settings::saveLimits(const BalanceLimits &l)
 {
     Preferences p;
     if (!p.begin(kNamespace, false)) return false;
     bool ok = true;
-    for (int i = 0; i < P_COUNT; ++i) {
-        if (p.isKey(kBalanceParams[i].key) && b.v[i] == gSaved.v[i]) continue;
-        ok = p.putFloat(kBalanceParams[i].key, b.v[i]) == sizeof(float) && ok;
-    }
     for (int i = 0; i < P_COUNT; ++i) {
         const BalanceParamDef &d = kBalanceParams[i];
         if (l.lo[i] != gSavedLimits.lo[i]) ok = putLimit(p, LimitKey(i, ".lo"), l.lo[i], d.min) && ok;
         if (l.hi[i] != gSavedLimits.hi[i]) ok = putLimit(p, LimitKey(i, ".hi"), l.hi[i], d.max) && ok;
     }
     p.end();
-    if (ok) {
-        gSaved       = b;
-        gSavedLimits = l;
-    }
+    if (ok) gSavedLimits = l;
     return ok;
 }
 
 bool Settings::balanceDirty(const BalanceParams &b, const BalanceLimits &l)
 {
     for (int i = 0; i < P_COUNT; ++i) {
-        if (b.v[i] != gSaved.v[i] || l.lo[i] != gSavedLimits.lo[i] || l.hi[i] != gSavedLimits.hi[i]) return true;
+        if (b.v[i] != gProfiles.current().p.v[i] || l.lo[i] != gSavedLimits.lo[i] || l.hi[i] != gSavedLimits.hi[i]) return true;
     }
     return false;
 }

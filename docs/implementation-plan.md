@@ -477,6 +477,16 @@ Runaway (in mode W), lifted-wheel and battery cut-outs are **not** included unti
 - **Retroid button order**: in its Retro mode a Retroid gives its face buttons by letter, so the page swaps A with B and X with Y to put them where they are (`lettersSwapped`). In Xbox mode they already come by place.
 - **Drawings**: OpenController's (MIT, pinned; `web/vendor/opencontroller`) plus the project's own (`web/tools/pads-own.json`), picked from the controller's name and USB ids, which also give its exact name. A Retroid's own controls only say "Retroid Pocket Controller", or "Xbox Wireless Controller" in its Xbox mode: the page tells which Retroid it is from the graphics chip and remembers it (`handheld.ts`); a drawing picked by hand wins. The robot serves them at `/pads.json` from a task of its own, so drive frames and Pause aren't held up.
 
+**Tune profiles** (user, 2026-12-22; `app/ProfileList.h`, `app/Settings.cpp`, `control/ParamBlend.h`; the page's Tune tab):
+
+- **What**: up to 8 named profiles, each holding all of `kBalanceParams` (12 values). Kept on the robot in NVS as one blob (`profiles`, 4 + 84 bytes per profile), so every phone and PC sees the same. The slider limits are shared, outside the profiles.
+- **Defaults**: Normal and Safe. The first start of 0.9.15 makes Normal from the settings saved before (one NVS key each) and Safe from the same with `vMax` 0.4 m/s, `accel` 0.6 m/s², `turnMax` 45 °/s. Default profiles can't be saved over, renamed or deleted unless the page is in developer mode (`dev` in the message), which can also make any profile a default and put Normal and Safe back as the firmware has them. At least one profile is always left.
+- **Switching** (`use`): any time, from the page only, even while it balances. The settings move to the new values over 0.5 s (smoothstep, in the control task: `blendParam`), not in one step; a slider still applies at once. Which profile is in use is written to flash at once if `Disabled`, else once it is. Every other change to the list writes flash, so only with the motors off (rule 2 below).
+- **Save** saves the settings in use into the profile in use, and the slider limits. **Save as** makes a new profile (or replaces an own one of that name) from the settings in use, then uses it. Revert puts back the profile in use as stored; factory defaults the firmware's own values (both blended, not saved).
+- **Names**: 1–30 bytes of UTF-8, no control characters, quotes or backslashes, no space at either end; unique.
+- **Messages**: `settings` gains `profile` (in use) and `profiles` (`[{name, def}]`). From the page: `{"cmd":"profile","op":"use"|"saveAs"|"rename"|"copy"|"delete"|"default"|"putDefaultsBack", "name", "to", "def", "on", "dev"}`, `{"cmd":"save","dev"}`; `{"cmd":"profileValues"}` answers with every profile's values (`profileValues`, for Export).
+- **Lock**: the page's padlock greys the settings out against accidental changes (kept on the phone or computer, not the robot).
+
 **Wi-Fi** (user, 2026-12-17; `app/Wireless.cpp`, settings on the page's Settings tab):
 
 - **Its own network** (access point) is always there unless switched off: name `SBR-XXXX` from the last two bytes of the MAC (unique per board), password `robotrobot`, address 192.168.4.1. Both can be changed (name 1–32 printable ASCII characters, password 8–63).
@@ -527,7 +537,7 @@ Runaway (in mode W), lifted-wheel and battery cut-outs are **not** included unti
 | `stop` | 4 | Disable, 0 A |
 | `zero` | 3 | Store mounting offset so θ = 0 now. Refused unless `Disabled` |
 | `gyrozero` | 8 | Gyro zeroing, same as **Zero IMU** on the page: averages the gyro for 3 s, refused if it moves or unless `Disabled`. Bias saved in NVS (before the mounting offset) and used from each start; the filter keeps learning from there (user, 2026-12-12) |
-| `get/set <key> [value]`, `save` | 5 | Plain key-value settings. `save` refused while balancing |
+| `get/set <key> [value]`, `save` | 5 | Plain key-value settings. `get` names the tune profile in use; `save` saves into it (a default one too) and is refused while balancing |
 | `pose <deg>` | 9 | Mode R target pose, e.g. `pose 180` |
 | `drive <speed> <turn>` | 8 | Speed and turn-rate references |
 

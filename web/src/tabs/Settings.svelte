@@ -182,7 +182,7 @@
     <div class="lst">
       <label class="li">
         <span class="ic"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16" /></svg></span>
-        <span class="tx"><div class="tt">Developer mode</div><div class="ts">Motor and current loop settings, automated tests, slider limits</div></span>
+        <span class="tx"><div class="tt">Developer mode</div></span>
         <input id="dev-mode" type="checkbox" role="switch" class="switch" checked={dev.on} onchange={(e) => setDev(e.currentTarget.checked)} />
       </label>
     </div>
@@ -291,18 +291,6 @@
   .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 7px; vertical-align: 1px; }
   .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); }
   .ts a { color: var(--accent); }
-  /* On/off switch */
-  .switch {
-    appearance: none; -webkit-appearance: none; width: 44px; height: 26px; border-radius: 99px; background: var(--line-2); position: relative;
-    cursor: pointer; flex: none; margin: 0; transition: background .15s;
-  }
-  .switch::after {
-    content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff;
-    transition: transform .15s; box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
-  }
-  .switch:checked { background: var(--accent); }
-  .switch:checked::after { transform: translateX(18px); }
-  .switch:disabled { opacity: .45; cursor: default; }
   .callout { margin: 10px 0 0; }
   .nets { display: grid; gap: 4px; margin-top: 8px; }
   .net { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm);

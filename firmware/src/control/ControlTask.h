@@ -79,7 +79,8 @@ struct Snapshot {
     RunState state;
     uint16_t gate;        // SafetyGate::Reason bits of the last cycle
     uint16_t tripGate;    // the bits that caused the last trip
-    BalanceParams params;
+    BalanceParams params;  // in use by the controller: target, except during a blend
+    BalanceParams target;  // the settings (ParamBlend.h)
     float phiRef, thetaRef, speedRef, turnRef;
     float drive[2];       // joystick in use: forward, left, -1..1
     float iCmd[2];        // A, sent to the left and right driver
@@ -145,8 +146,11 @@ bool balance();
 // Drive command, forward and left, -1..1 of the vMax and turnMax settings.
 // Back to 0 after holdMs without a repeat.
 bool drive(float forward, float left, uint32_t holdMs);
-// One of kBalanceParams; clamped to its slider limits.
+// One of kBalanceParams; clamped to its slider limits. setParam applies at
+// once (a slider); blendParam over 0.5 s (a profile switch, Revert, factory
+// defaults: ParamBlend.h).
 bool setParam(int index, float value);
+bool blendParam(int index, float value);
 // The slider limits (tasks on core 0 only, like setParam). setLimits moves
 // settings that are now outside them to the nearest limit.
 const BalanceLimits &limits();

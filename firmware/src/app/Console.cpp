@@ -330,15 +330,16 @@ void cmdCur(const char *arg)
     }
 }
 
-// `get`, `set <key> <value>`, `save`.
+// `get`, `set <key> <value>`, `save` (into the tune profile in use).
 void cmdGet()
 {
     ControlTask::Snapshot s;
     if (!ControlTask::read(s)) return;
+    Serial.printf("  profile %s\n", Settings::profiles().current().name);
     for (int i = 0; i < P_COUNT; ++i) {
-        Serial.printf("  %-9s %-8g %s\n", kBalanceParams[i].key, s.params.v[i], kBalanceParams[i].label);
+        Serial.printf("  %-9s %-8g %s\n", kBalanceParams[i].key, s.target.v[i], kBalanceParams[i].label);
     }
-    if (Settings::balanceDirty(s.params, ControlTask::limits())) Serial.println("  (not saved)");
+    if (Settings::balanceDirty(s.target, ControlTask::limits())) Serial.println("  (not saved)");
 }
 void cmdSet(char *arg)
 {
@@ -358,7 +359,9 @@ void cmdSave()
     if (s.state != RunState::Disabled) {
         Serial.println("save: refused, not Disabled");
     } else {
-        Serial.println(Settings::saveBalance(s.params, ControlTask::limits()) ? "saved" : "NOT SAVED (NVS error)");
+        Settings::profiles().save(s.target, true);  // the console may save over a default profile
+        const bool ok = Settings::storeProfiles() && Settings::saveLimits(ControlTask::limits());
+        Serial.println(ok ? "saved" : "NOT SAVED (NVS error)");
     }
 }
 
@@ -375,7 +378,7 @@ void cmdDrive(const char *arg)
         return;
     }
     const auto part = [](float x, float max) { return max > 0.0f ? x / max : 0.0f; };
-    ControlTask::drive(part(v, s.params.v[P_VMAX]), part(w, s.params.v[P_TURNMAX]), 1000);
+    ControlTask::drive(part(v, s.target.v[P_VMAX]), part(w, s.target.v[P_TURNMAX]), 1000);
 }
 
 void cmdBin(const char *arg)

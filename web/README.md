@@ -108,10 +108,11 @@ driver commands, firmware uploads and Wi-Fi commands like the robot.
 - `src/lib/ui/`: shared components (card, segmented control, dialog, chart,
   icons, toast). A sub-menu is a dialog (`Modal.svelte`), not a pop-down menu.
 - `src/tabs/tune/figures.ts`: the small drawings beside the Tune sliders.
+- `src/tabs/tune/TuneSettings.svelte`: the Settings card's ⋯ dialog (tune profiles, lock, files, resets).
 - `sim/`: the simulated robot (dev and preview servers only).
 - `tools/`: screenshots and page tests (`cdp.mjs` drives the browser).
 
 Saved choices (layout, stick side, folded cards, gamepad) use the old page's
 storage keys, so they carry over. Drive feel and profiles (`sbr.driveFeel`,
-`sbr.driveProfile`, `sbr.driveProfiles`), gamepad bindings (`sbr.padmap.<controller>`) and the look (`sbr.theme`,
-`sbr.accent`) are the new page's own.
+`sbr.driveProfile`, `sbr.driveProfiles`), gamepad bindings (`sbr.padmap.<controller>`), the Tune lock
+(`sbr.tuneLock`) and the look (`sbr.theme`, `sbr.accent`) are the new page's own. Tune profiles are kept on the robot.

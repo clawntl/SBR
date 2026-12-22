@@ -36,6 +36,7 @@ const SHOTS = {
   "robot-2d": ["desktop", 2, "drive", [resume], ".rob"],
   "robot-3d": ["desktop", 2, "drive", [resume, click("3D", `document.querySelector(".rob")`)], ".rob"],
   "tune": ["desktop", 1, "tune", [resume, "new Promise((r) => setTimeout(r, 20000))"]],  // the chart fills up
+  "tune-settings": ["desktop", 1, "tune", [pause, `document.querySelector('[aria-label="Tune settings"]').click()`]],
   "drivers": ["desktop", 1, "drivers", [pause]],
   "updates": ["desktop", 1, "updates", [pause]],
   "log": ["desktop", 1, "log", [resume]],

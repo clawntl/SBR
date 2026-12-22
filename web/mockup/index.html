@@ -308,6 +308,7 @@
     background: var(--surface-2); border: 1px solid var(--accent); box-shadow: 0 10px 30px var(--shadow); white-space: nowrap;
   }
   .savebar.show { transform: translate(-50%, 0); visibility: visible; }
+  @media (max-width: 480px) { .savebar .long { display: none; } }  /* "2 unsaved": three buttons fit upright */
   .savebar .btn { height: 36px; border-radius: 99px; }
   .menu { position: relative; }
   .menu .list { display: none; position: absolute; right: 0; top: 40px; z-index: 5; min-width: 220px; background: var(--surface-2);
@@ -336,6 +337,33 @@
   .feelrows { display: grid; gap: 4px; align-content: center; grid-row: span 3; }
   .seg.wide { display: flex; } .seg.wide button, .acts .seg button { flex: 1; text-align: center; justify-content: center; }
   .prof .btn { flex: none; } .prof .iconbtn:disabled { opacity: .45; cursor: default; }
+  .tprof { margin-bottom: 12px; }
+  /* Unsaved changes: a dot on the group, a bar beside the setting */
+  #groupSeg button.chg::after { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: 6px; vertical-align: 2px; }
+  .param.chg { box-shadow: inset 3px 0 0 var(--accent); padding-left: 12px; margin-left: -12px; }
+  /* Locked: the settings can be read, not changed */
+  .tlocked #params .ctl, .tlocked #params .val { opacity: .45; pointer-events: none; }
+  .tprof .iconbtn.on { color: var(--accent); border-color: var(--accent); }
+  .tprof .iconbtn:disabled { opacity: .45; cursor: default; }
+  /* Tune settings: the profile list */
+  .tplist { display: grid; border-top: 1px solid var(--line); }
+  .tprow { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line); min-height: 52px; }
+  .tpuse { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; background: none; border: 0; color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer; padding: 6px 0; }
+  .tpn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tpdot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line-2); flex: none; }
+  .tprow.use .tpdot { border-color: var(--accent); box-shadow: inset 0 0 0 3px var(--surface), inset 0 0 0 8px var(--accent); }
+  .tprow.use .tpn { font-weight: 600; }
+  .tpname { flex: 1; min-width: 0; height: 34px; border-radius: var(--r-sm); border: 1px solid var(--accent); background: var(--bg); color: var(--text); font: inherit; font-size: 15px; padding: 0 10px; }
+  .tpdef { flex: none; display: inline-flex; align-items: center; height: 24px; line-height: 1; padding: 0 9px; border-radius: 99px; font: inherit; font-size: 12px; font-weight: 600; border: 1px dashed var(--line-2); background: none; color: var(--muted); }
+  button.tpdef { cursor: pointer; }
+  .tpdef.on { border: 1px solid var(--accent); color: var(--accent); background: var(--accent-dim); }
+  .tprow .iconbtn:disabled, .tpdef:disabled { opacity: .4; cursor: default; }
+  .tpfoot { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+  .tplock { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .dlg .box:has(.tgrid) { width: min(800px, 100%); }
+  @media (min-width: 641px) { .tgrid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0 28px; } }
+  .tgrid .optrows h4 { margin-top: 16px; } .tgrid .optrows h4:first-child { margin-top: 4px; }
+  .tnote { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
   .feel svg .band { fill: var(--accent); opacity: .12; }
   .btn:disabled { opacity: .45; cursor: default; }
   .feel { display: grid; grid-template-columns: 88px 1fr; gap: 4px 12px; align-items: center; }
@@ -1000,7 +1028,9 @@
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></symbol>
   <symbol id="i-batt" viewBox="0 0 24 24"><rect x="3" y="7" width="16" height="10" rx="2"/><path d="M22 11v2"/><path d="M6 10v4M9 10v4M12 10v4" /></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.6-1.7"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 5L4 10l5 5M4 10h10.5a5.5 5.5 0 0 1 0 11H8"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5"/></symbol>
   <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
   <symbol id="i-pad" viewBox="0 0 24 24"><path d="M7 8h10a5 5 0 0 1 4.6 7l-.6 1.6a2.4 2.4 0 0 1-4.1.6L15 15H9l-1.9 2.2a2.4 2.4 0 0 1-4.1-.6L2.4 15A5 5 0 0 1 7 8z"/><path d="M7 11v3M5.5 12.5h3M16 12h.01M18 11h.01"/></symbol>
@@ -1138,13 +1168,15 @@
         </div>
         <div class="card a-set">
           <header><h3>Settings</h3><div class="spacer"></div>
-            <button class="iconbtn" title="More settings options" onclick="openDlg('setopts')"><svg class="i"><use href="#i-more"/></svg></button>
+            <button class="iconbtn" title="Tune settings" onclick="openDlg('setopts')"><svg class="i"><use href="#i-more"/></svg></button>
           </header>
+          <!-- Tune profiles (proposal 2026-12-22): kept on the robot, switched from the page at any time -->
+          <div class="prof tprof" id="tuneProf"></div>
           <div class="seg" style="display:flex" id="groupSeg"><button class="on">Balance</button><button>Heading</button><button>Driving</button><button>Limits</button></div>
           <div id="params" style="margin-top:12px"></div>
         </div>
     </div>
-    <div class="savebar" id="savebar"><span><b id="dirtyN">1</b> unsaved change</span><button class="btn ghost" onclick="clean()">Revert</button><button class="btn primary" onclick="clean()">Save</button></div>
+    <div class="savebar" id="savebar"><span><b id="dirtyN">1</b> unsaved<span class="long" id="dirtyW"> change</span></span><button class="btn ghost" onclick="revertTune()">Revert</button><button class="btn" onclick="openDlg('tuneAs')">Save as…</button><button class="btn primary" id="sbSave" onclick="saveTune()">Save</button></div>
   </section>
 
   <!-- ================= Drivers (proposal 2026-12-17) =================
@@ -1411,8 +1443,8 @@
         <div class="card flexcol"><header><h3>Advanced</h3></header>
           <div class="lst">
             <label class="li"><span class="ic"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg></span>
-              <span class="tx"><div class="tt">Developer mode</div><div class="ts">Motor and current loop settings, automated tests, slider limits</div></span>
-              <input type="checkbox" class="switch" onchange="document.body.classList.toggle('dev', this.checked)"></label>
+              <span class="tx"><div class="tt">Developer mode</div></span>
+              <input type="checkbox" class="switch" onchange="document.body.classList.toggle('dev', this.checked); drawTuneProf()"></label>
           </div>
         </div>
       </div>
@@ -1783,7 +1815,7 @@
   let group = "Balance";
   function renderParams() {
     params.innerHTML = PARAMS.map(([k, g, n, u, lo, hi, st, v, h], i) => g !== group ? "" : `
-    <div class="param">
+    <div class="param${dirty.has(String(i)) ? " chg" : ""}">
       <div class="fig" id="f-${k}"></div>
       <div class="top"><div class="name">${n}<small>${u.replace(/°/g, "deg")}</small></div><button class="info" onclick="gainHelp('${k}')">i</button>
         <input class="val${dirty.has(String(i)) ? " changed" : ""}" id="v${i}" value="${val[k]}"></div>
@@ -1804,14 +1836,136 @@
     group = b.textContent; renderParams();
   }));
   renderParams();
+
+  // ---- Tune profiles (proposal 2026-12-22). Kept on the robot, so every phone and PC sees the same.
+  // Every profile holds all its own values (Safe: Normal's as they came, with gentler driving). Default
+  // profiles (Normal, Safe) can't be saved over, renamed or deleted; Save as makes your own. Developer mode
+  // can do all three and make any profile a default. There is always at least one profile.
+  // The lock (kept on this device) greys the settings out against accidental changes.
+  // Switching applies at once, even while it balances (the firmware blends new gains in over about 0.5 s).
+  const BASE = clone(val);
+  const TUNE_PRESET = { Normal: { def: true, v: clone(val) }, Safe: { def: true, v: { ...clone(val), vMax: 0.4, accel: 0.6, turnMax: 45 } } };
+  const tune = { name: "", all: JSON.parse(localStorage.getItem("mock.tune3") || "null") ?? clone(TUNE_PRESET),
+    locked: localStorage.getItem("mock.tuneLock") === "1" };
+  tune.name = Object.keys(tune.all)[0];
+  const keepTune = () => localStorage.setItem("mock.tune3", JSON.stringify(tune.all));
+  const isDev = () => document.body.classList.contains("dev");
+  const canSave = (n) => !tune.all[n].def || isDev();
+  // Rename and delete: a default profile only in developer mode
+  const canEdit = (n) => canSave(n);
+  function loadTune() { Object.assign(val, clone(tune.all[tune.name].v)); clean(); renderParams(); drawTuneProf(); }
+  function pickTune(n) {
+    if (dirty.size && !confirm(`Drop ${dirty.size} unsaved change${dirty.size > 1 ? "s" : ""}?`)) return drawTuneProf();
+    tune.name = n; loadTune();
+  }
+  function saveTune() {
+    if (!canSave(tune.name)) return openDlg("tuneAs");
+    tune.all[tune.name].v = clone(val); keepTune(); clean(); drawTuneProf();
+  }
+  function revertTune() { loadTune(); }
+  const setLock = (on) => { tune.locked = on; localStorage.setItem("mock.tuneLock", on ? "1" : ""); drawTuneProf(); };
+  // The card: pick a profile, lock. Everything else is in Tune settings (⋯).
+  function drawTuneProf() {
+    const n = tune.name, L = tune.locked;
+    document.querySelector(".a-set").classList.toggle("tlocked", L);
+    tuneProf.innerHTML = `<select class="sel" aria-label="Tune profile">${Object.keys(tune.all).map((x) =>
+        `<option value="${x}"${x === n ? " selected" : ""}>${x}${x === n && dirty.size ? " (edited)" : ""}</option>`).join("")}</select>
+      <button class="iconbtn${L ? " on" : ""}" id="tpLock" title="${L ? "Unlock the settings" : "Lock the settings"}"><svg class="i"><use href="#i-${L ? "lock" : "unlock"}"/></svg></button>`;
+    tuneProf.querySelector("select").onchange = (e) => pickTune(e.target.value);
+    tpLock.onclick = () => setLock(!L);
+    // The save bar: Save only where it may be saved over
+    sbSave.hidden = !canSave(n);
+    drawTuneList();
+  }
+  const tuneAsDlg = () => ({ title: "Save as a new profile", body: `
+      <div class="field"><label for="tuneName">Name</label><input id="tuneName" maxlength="30" value="${tune.all[tune.name].def ? "My profile" : tune.name + " 2"}"></div>
+      <label class="li devonly" style="margin-top:12px"><span class="tx"><div class="tt">Default profile</div></span><input type="checkbox" id="tuneDef"></label>`,
+      foot: `<div class="spacer"></div><button class="btn ghost" onclick="closeDlg()">Cancel</button><button class="btn primary" id="tuneAsSave">Save</button>`,
+      after: () => {
+        tuneName.select();
+        tuneAsSave.onclick = () => {
+          const nm = tuneName.value.trim();
+          if (!nm) return alert("Give it a name");
+          if (tune.all[nm]?.def && !isDev()) return alert(`${nm} is a default profile: pick another name`);
+          tune.all[nm] = { def: isDev() && tuneDef.checked, v: clone(val) };
+          tune.name = nm; keepTune(); closeDlg(); loadTune();
+        };
+      } });
+  // Tune settings (⋯): the profile list. Tap a name to use it; rename in place, copy, delete.
+  // Developer mode: the Default chip switches a profile between default and not.
+  let renaming = null;
+  function drawTuneList() {
+    const box = document.getElementById("tpList");
+    if (!box) return;
+    const L = tune.locked, names = Object.keys(tune.all), dev = isDev();
+    box.innerHTML = names.map((x) => {
+      const p = tune.all[x], use = x === tune.name, ed = canEdit(x) && !L;
+      const name = renaming === x
+        ? `<input class="tpname" maxlength="30" value="${x}" aria-label="New name"><button class="iconbtn" data-a="ok" title="Rename"><svg class="i"><use href="#i-check"/></svg></button>`
+        : `<button class="tpuse" data-a="use"${use ? ' aria-current="true"' : ""}><span class="tpdot"></span><span class="tpn">${x}</span></button>`;
+      const chip = dev ? `<button class="tpdef${p.def ? " on" : ""}" data-a="def"${L ? " disabled" : ""}>Default</button>`
+        : p.def ? `<span class="tpdef on">Default</span>` : "";
+      const acts = renaming === x ? "" : `
+        <button class="iconbtn" data-a="ren" title="Rename"${ed ? "" : " disabled"}><svg class="i"><use href="#i-pen"/></svg></button>
+        <button class="iconbtn" data-a="copy" title="Copy"${L ? " disabled" : ""}><svg class="i"><use href="#i-copy"/></svg></button>
+        <button class="iconbtn" data-a="del" title="Delete"${ed && names.length > 1 ? "" : " disabled"}><svg class="i"><use href="#i-trash"/></svg></button>`;
+      return `<div class="tprow${use ? " use" : ""}" data-n="${x}">${name}${chip}${acts}</div>`;
+    }).join("");
+    tpLockSw.checked = L;
+    const inp = box.querySelector(".tpname");
+    if (inp) {
+      inp.focus(); inp.select();
+      inp.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") renameTune(renaming, inp.value); if (e.key === "Escape") { renaming = null; drawTuneList(); } };
+    }
+  }
+  function renameTune(old, nm) {
+    nm = nm.trim();
+    if (!nm) return alert("Give it a name");
+    if (nm !== old && tune.all[nm]) return alert(`There is already a profile called ${nm}`);
+    // Same place in the list, new name
+    tune.all = Object.fromEntries(Object.entries(tune.all).map(([k, v]) => [k === old ? nm : k, v]));
+    if (tune.name === old) tune.name = nm;
+    renaming = null; keepTune(); drawTuneProf();
+  }
+  function tuneListClick(e) {
+    const b = e.target.closest("button[data-a]"), row = e.target.closest(".tprow");
+    if (!b || !row || b.disabled) return;
+    const x = row.dataset.n, a = b.dataset.a;
+    if (a === "use" && x !== tune.name) pickTune(x);
+    if (a === "ren") { renaming = x; drawTuneList(); }
+    if (a === "ok") renameTune(x, row.querySelector(".tpname").value);
+    if (a === "def") { tune.all[x].def = !tune.all[x].def; keepTune(); drawTuneProf(); }
+    if (a === "copy") {
+      let nm = `${x} copy`, k = 2;
+      while (tune.all[nm]) nm = `${x} copy ${k++}`;
+      // Right after the original, as an ordinary profile, ready to rename
+      const e2 = Object.entries(tune.all), at = e2.findIndex(([k]) => k === x) + 1;
+      e2.splice(at, 0, [nm, { def: false, v: clone(tune.all[x].v) }]);
+      tune.all = Object.fromEntries(e2); renaming = nm; keepTune(); drawTuneProf();
+    }
+    if (a === "del") {
+      const next = Object.keys(tune.all).find((k) => k !== x);
+      if (!confirm(`Delete the profile "${x}"?${x === tune.name ? ` ${next} is used.` : ""}`)) return;
+      delete tune.all[x]; keepTune();
+      if (x === tune.name) { tune.name = next; loadTune(); } else drawTuneProf();
+    }
+  }
+  function resetDefaults() { if (!confirm("Put Normal and Safe back as they came?")) return; Object.assign(tune.all, clone(TUNE_PRESET)); keepTune(); loadTune(); }
+  loadTune();
   function changed(i, v) {
     const el = document.getElementById("v" + i);
     val[PARAMS[i][0]] = Number(v); drawFigs();
-    el.value = v; el.classList.add("changed"); dirty.add(i);
+    el.value = v; el.classList.add("changed"); el.closest(".param").classList.add("chg"); dirty.add(String(i));
     dirtyN.textContent = dirty.size; savebar.lastElementChild.previousElementSibling; savebar.classList.add("show");
-    savebar.firstElementChild.lastChild.textContent = dirty.size > 1 ? " unsaved changes" : " unsaved change";
+    dirtyW.textContent = dirty.size > 1 ? " changes" : " change";
+    drawTuneProf(); drawGroupDots();
   }
-  function clean() { dirty.clear(); savebar.classList.remove("show"); params.querySelectorAll(".val").forEach((e) => e.classList.remove("changed")); }
+  function clean() { dirty.clear(); savebar.classList.remove("show"); params.querySelectorAll(".val").forEach((e) => e.classList.remove("changed"));
+    params.querySelectorAll(".param").forEach((e) => e.classList.remove("chg")); drawGroupDots(); }
+  function drawGroupDots() {
+    const groupsChanged = new Set([...dirty].map((i) => PARAMS[i][1]));
+    groupSeg.querySelectorAll("button").forEach((b) => b.classList.toggle("chg", groupsChanged.has(b.textContent)));
+  }
 
   // Chart (sample data): 30 s, 121 points. Series as in the page's Balance view.
   const N = 120, plateau = (k, a, b, v) => (k > a && k < b ? v : 0);
@@ -2027,6 +2181,7 @@
   const num = (label, v) => `<label>${label}<input class="num" inputmode="decimal" value="${v}"></label>`;
   let recSecs = 10, recTrig = "balance";
   const DLG = {
+    tuneAs: () => tuneAsDlg(),
     power: () => ({ title: "Power", body: `<div id="battD">${D.batt("Li-Ion", 3)}</div>
       <div class="r2"><span class="lab">Battery</span><div class="seg" id="bType"><button class="on">Li-Ion</button><button>LiPo</button><button>LiHV</button><button>DC supply</button></div></div>
       <div class="r2" id="cellsRow"><span class="lab">Cells</span><div class="seg" id="bCells"><button>2</button><button class="on">3</button><button>4</button><button>5</button></div></div>
@@ -2089,12 +2244,27 @@
       <div class="li"><span class="tx"><div class="tt">Read again</div></span><button class="btn sm"><svg class="i"><use href="#i-refresh"/></svg>Read</button></div>
       <div class="li"><span class="tx"><div class="tt">Restart</div><div class="ts">Unsaved changes are lost.</div></span><button class="btn sm">Restart</button></div>
       <div class="li devonly"><span class="tx"><div class="tt">Copy report</div></span><button class="btn sm"><svg class="i"><use href="#i-copy"/></svg>Copy</button></div></div>` }),
-    setopts: () => ({ title: "Settings", done: true, body: `<div class="lst optrows">
-      <div class="li"><span class="tx"><div class="tt">Save to a file</div><div class="ts">Every setting and slider limit, as a .json file.</div></span><button class="btn sm">Export</button></div>
-      <div class="li"><span class="tx"><div class="tt">Load from a file</div><div class="ts">Shows what changes first.</div></span><button class="btn sm">Import…</button></div>
-      <div class="li devonly"><span class="tx"><div class="tt">Slider limits</div><div class="ts">How far each slider goes.</div></span><button class="btn sm">Change…</button></div>
-      <div class="li"><span class="tx"><div class="tt">Revert to saved</div><div class="ts">Puts back what the robot has saved.</div></span><button class="btn sm">Revert</button></div>
-      <div class="li"><span class="tx"><div class="tt">Factory defaults</div><div class="ts">Every setting and limit back to the firmware's own. Not kept until you save.</div></span><button class="btn sm danger">Restore…</button></div></div>` }),
+    setopts: () => ({ title: "Tune settings", done: true, wide: true, body: `<div class="dgrid tgrid">
+      <div>
+        <h4>Profiles</h4>
+        <div class="tplist" id="tpList"></div>
+        <div class="tpfoot">
+          <label class="tplock"><input type="checkbox" class="switch" id="tpLockSw" onchange="setLock(this.checked)">Lock</label>
+          <div class="spacer"></div>
+          <button class="btn sm devonly" onclick="resetDefaults()">Put defaults back</button>
+        </div>
+      </div>
+      <div class="lst optrows">
+        <h4>File</h4>
+        <div class="li"><span class="tx"><div class="tt">Save to a file</div><div class="ts">Every profile and slider limit, as a .json file.</div></span><button class="btn sm">Export</button></div>
+        <div class="li"><span class="tx"><div class="tt">Load from a file</div><div class="ts">Shows what changes first.</div></span><button class="btn sm">Import…</button></div>
+        <h4 class="devonly">Sliders</h4>
+        <div class="li devonly"><span class="tx"><div class="tt">Slider limits</div><div class="ts">How far each slider goes.</div></span><button class="btn sm">Change…</button></div>
+        <h4>Reset</h4>
+        <div class="li"><span class="tx"><div class="tt">Revert to saved</div><div class="ts">Drops unsaved changes.</div></span><button class="btn sm" onclick="revertTune()">Revert</button></div>
+        <div class="li"><span class="tx"><div class="tt">Factory defaults</div><div class="ts">Every setting and limit back to the firmware's own. Not kept until you save.</div></span><button class="btn sm danger">Restore…</button></div>
+      </div></div>`,
+      after: () => { renaming = null; drawTuneList(); tpList.onclick = tuneListClick; } }),
     rec: () => ({ title: "Recording", done: true, body: `
       <h4>Length</h4><div class="seg" id="recLen">${[5, 10, 20, 30, 60].map((s) => `<button${s === recSecs ? ' class="on"' : ""}>${s} s</button>`).join("")}</div>
       <h4>Start</h4><div class="opt2" id="recTrigs">

@@ -38,7 +38,14 @@ export interface Param {
 
 export interface SettingsMsg {
   type: "settings"; values: Record<string, number>; limits: Record<string, [number, number]>; dirty: boolean;
+  /** Tune profiles (firmware 0.9.15 on): the one in use, and all by name. */
+  profile?: string; profiles?: ProfileInfo[];
 }
+
+/** A tune profile as the "settings" message lists it. def: a default profile (Normal, Safe as they come). */
+export interface ProfileInfo { name: string; def: boolean }
+/** Every profile's values ("profileValues", sent when the page asks: Export). */
+export interface ProfileValues extends ProfileInfo { values: Record<string, number> }
 
 export interface GyroMsg { type: "gyro"; busy: boolean; off: number[]; noise: number; saved: number[] | null }
 

@@ -4,7 +4,7 @@ The one place that says **what is done, what is next, and what is only an idea**
 assistants alike: every item has a stable ID, one status word from the list below, and a link to where the detail
 lives. The technical spec for each stage is [implementation-plan.md §10](implementation-plan.md#10-stages).
 
-Last updated: **2026-12-22**, firmware **0.9.14**.
+Last updated: **2026-12-22**, firmware **0.9.15**.
 
 ![Stages 0 to 9 and where the project is](images/stages.svg)
 
@@ -120,6 +120,7 @@ The formal tests that were skipped or haven't been run. Test files for the page'
 | W-20 | Collision detection and crash recovery: back off after hitting a wall, self-right after a fall | Control | **Not started** | Asked 2026-12-22. A bump shows as the wheels stopping while the current rises, plus a jolt on the accelerometer; shares the drag estimate with W-13. Self-right: W-17 |
 | W-21 | Motor sound: a start-up sound and MIDI playback | Drivers, page | **Not started** | Asked 2026-12-22. BLDC-Driver protocol 12 `CMD_SOUND` (branch `feature/sound`, firmware 1.13.0, which the drivers run): one note per driver, timed by the controller, on the d axis (no torque, so it can play while balancing); can light the LEDs with the notes. MIDI turned into a note list on the page, played by the robot. Spec §4.2 to update |
 | W-22 | Better battery estimate; later the INA226 on the main supply | Power | **Not started** | Asked 2026-12-22. Now: correct the voltage for its sag under load (drivers' input current), a Li-ion discharge curve, counting charge. With H-4: the whole robot's current and energy, time left, a warning before the drivers stop (E-1) |
+| W-23 | Tune profiles kept on the robot (Normal, Safe and your own; switch while balancing, gains blended over 0.5 s), lock, Tune settings dialog | Page, firmware | **Checks open** | Asked 2026-12-22; 0.9.15. Unit tests and page tests pass on the simulated robot; to try on the robot: switching while it balances, and the first start making Normal from the saved settings |
 
 ## Hardware (H)
 
@@ -191,6 +192,7 @@ One version per commit; the full list is `git log`. Dates are when the version w
 
 | Version | Date | What changed |
 |---|---|---|
+| 0.9.15 | 2026-12-22 | Tune profiles on the robot (W-23): Normal and Safe, Save as, rename, copy, delete, lock, gains blended on a switch; Tune settings dialog; a slider change after Revert is no longer lost |
 | 0.9.14 | 2026-12-18 | A trigger's false full press (reported twice) no longer drives |
 | 0.9.13 | 2026-12-18 | Controller profiles cover buttons, axes and curves; curves with points |
 | 0.9.12 | 2026-12-18 | Curves and profiles per controller, triggers included |

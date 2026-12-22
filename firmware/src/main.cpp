@@ -46,7 +46,8 @@ bool startControl(bool verbose)
                        "(check Config.h, spec 7.1)");
     }
     ControlTask::setLimits(Settings::loadLimits());
-    if (ControlTask::start(mount, Settings::loadGyroBias(), Settings::loadBalance())) return true;
+    const BalanceParams params = Settings::profiles().current().p;
+    if (ControlTask::start(mount, Settings::loadGyroBias(), params)) return true;
     Serial.println("control task: start FAILED");
     return true;  // not the IMU: trying again won't help
 }
@@ -71,6 +72,11 @@ void setup()
     }
 
     Console::printBanner();
+
+    // Tune profiles first: the page lists them even without an IMU.
+    Settings::loadProfiles();
+    Serial.printf("SETTINGS: tune profile %s (%d stored)\n", Settings::profiles().current().name,
+                  Settings::profiles().count());
 
     // IMU and CAN both install their interrupts on core 1 (spec §8.2 rule 1).
     // CAN first: the control task uses it from its first cycle.

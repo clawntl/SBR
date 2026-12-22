@@ -73,11 +73,24 @@ Notes:
 
 - **Live numbers**: tilt, set point, wheel speed, loop rate, both drivers' state and currents.
 - **Chart**: balance, IMU or battery over the last seconds; pause it to look closer.
-- **Settings**: Balance, Heading, Driving and Limits, each with a drawing of what it does. Changes act at once;
-  **⋯** has export, import, slider limits, revert and defaults. Saving is refused while balancing.
+- **Settings**: Balance, Heading, Driving and Limits, each with a drawing of what it does. Changes act at once; an
+  unsaved change shows as a dot on its group and a bar beside the setting, and the bar at the bottom has **Revert**,
+  **Save as…** and **Save**. Saving is refused while balancing.
+- **Tune profiles**: named sets of every setting, kept on the robot, picked above the groups. It comes with
+  **Normal** and **Safe** (Normal's balance settings, gentler driving: 0.4 m/s, 0.6 m/s², 45 °/s). Switch any time,
+  even while it balances: the gains blend in over 0.5 s. Normal and Safe are *default profiles*: they can't be saved
+  over, renamed or deleted (**Save as…** makes your own), except in developer mode, which can also make any profile
+  a default. Up to 8 profiles.
+- **Lock** (the padlock): greys the settings out so nothing changes by accident; profiles can still be switched.
+  Kept on this phone or computer.
+- **Tune settings** (**⋯**; below): the profile list (tap a name to use it; rename, copy, delete), the lock, export (every
+  profile) and import (one profile's values, shown first), slider limits (developer mode), revert and factory
+  defaults.
 - **Record**: every control cycle (960 a second) for up to 60 s, now or from the moment it starts balancing, as a
   CSV file.
 - **IMU**: gyro readings and **Zero…** (rest it still on its ring for 3 s).
+
+![Tune settings: profiles, lock, files and resets](../images/page-tune-settings.webp)
 
 Which gain fixes which wobble is on the Info tab, and in [Getting started](getting-started.md#when-somethings-wrong).
 

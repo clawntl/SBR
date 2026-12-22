@@ -112,14 +112,36 @@ void schemaJson(Text &t)
     t.add("]}");
 }
 
+// The settings in use, the slider limits and the tune profiles (names, which
+// are defaults, the one in use; spec §8.1, Tune profiles).
 void settingsJson(Text &t, const ControlTask::Snapshot &s)
 {
     t.add("{\"type\":\"settings\",\"values\":{");
-    for (int i = 0; i < P_COUNT; ++i) t.add("%s\"%s\":%g", i ? "," : "", kBalanceParams[i].key, s.params.v[i]);
+    for (int i = 0; i < P_COUNT; ++i) t.add("%s\"%s\":%g", i ? "," : "", kBalanceParams[i].key, s.target.v[i]);
     const BalanceLimits &l = ControlTask::limits();
     t.add("},\"limits\":{");
     for (int i = 0; i < P_COUNT; ++i) t.add("%s\"%s\":[%g,%g]", i ? "," : "", kBalanceParams[i].key, l.lo[i], l.hi[i]);
-    t.add("},\"dirty\":%s}", Settings::balanceDirty(s.params, l) ? "true" : "false");
+    const ProfileList &pl = Settings::profiles();
+    t.add("},\"dirty\":%s,\"profile\":\"%s\",\"profiles\":[", Settings::balanceDirty(s.target, l) ? "true" : "false",
+          Esc(pl.current().name).s);
+    for (int i = 0; i < pl.count(); ++i) {
+        t.add("%s{\"name\":\"%s\",\"def\":%s}", i ? "," : "", Esc(pl.at(i).name).s, pl.at(i).def ? "true" : "false");
+    }
+    t.add("]}");
+}
+
+// Every profile's values, for Export (sent on request: a page asks for it).
+void profileValuesJson(Text &t)
+{
+    const ProfileList &pl = Settings::profiles();
+    t.add("{\"type\":\"profileValues\",\"profiles\":[");
+    for (int i = 0; i < pl.count(); ++i) {
+        t.add("%s{\"name\":\"%s\",\"def\":%s,\"values\":{", i ? "," : "", Esc(pl.at(i).name).s,
+              pl.at(i).def ? "true" : "false");
+        for (int k = 0; k < P_COUNT; ++k) t.add("%s\"%s\":%g", k ? "," : "", kBalanceParams[k].key, pl.at(i).p.v[k]);
+        t.add("}}");
+    }
+    t.add("]}");
 }
 
 // Gyro offsets in use and stored, deg/s.
@@ -489,9 +511,9 @@ void broadcast(void *)
     if (!running) {
         // No control task (no IMU): the page still gets its settings list, the
         // version and the reason.
-        static const BalanceParams saved = Settings::loadBalance();
         s              = ControlTask::Snapshot{};
-        s.params       = saved;
+        s.params       = Settings::profiles().current().p;
+        s.target       = s.params;
         s.link[0].node = kNodeLeft;
         s.link[1].node = kNodeRight;
     }
@@ -523,6 +545,8 @@ void broadcast(void *)
         driversJson(t, s);
         sendAll(t, true);
     }
+    // A profile switch made while it balanced: kept once it's Disabled
+    if (running && Settings::unstored() && s.state == RunState::Disabled) Settings::storeProfiles();
     if (gSettingsChanged) {
         gSettingsChanged = false;
         Text t(gBuf, sizeof(gBuf));
@@ -565,6 +589,77 @@ void wifiCommand(const char *msg, const char *cmd)
     if (why != nullptr) notice(why, false);
 }
 
+bool isTrue(const char *msg, const char *key)
+{
+    const char *v = valueOf(msg, key);
+    return v && strncmp(v, "true", 4) == 0;
+}
+
+// Settings to new values over 0.5 s (ParamBlend.h), so a switch while it
+// balances doesn't step the gains.
+void applyParams(const BalanceParams &p)
+{
+    for (int i = 0; i < P_COUNT; ++i) ControlTask::blendParam(i, p.v[i]);
+}
+
+// Tune profiles (spec §8.1): {"cmd":"profile","op":...}. use: any time, even
+// while it balances (stored once it's Disabled). The others change the list
+// in flash: only with the motors off. dev: the page is in developer mode, so
+// default profiles may be saved over, renamed and deleted.
+void profileCommand(const char *msg)
+{
+    const char *op = valueOf(msg, "op");
+    char name[48] = "", to[48] = "";
+    WifiText::jsonString(msg, "name", name, sizeof(name));
+    WifiText::jsonString(msg, "to", to, sizeof(to));
+    const bool dev  = isTrue(msg, "dev");
+    ProfileList &pl = Settings::profiles();
+    if (isString(op, "use")) {
+        if (const char *why = pl.use(name)) {
+            notice(why, false);
+            return;
+        }
+        applyParams(pl.current().p);
+        ControlTask::Snapshot s;
+        if (ControlTask::read(s) && s.state == RunState::Disabled) Settings::storeProfiles();
+        else Settings::markUnstored();
+        return;
+    }
+    if (const char *on = motorsOn()) {
+        notice(on, false);
+        return;
+    }
+    ControlTask::Snapshot s;
+    const int before = pl.inUse();
+    const char *why  = "Not understood";
+    bool apply       = false;  // the profile in use has other values now
+    if (isString(op, "saveAs")) {
+        why = ControlTask::read(s) ? pl.saveAs(name, dev && isTrue(msg, "def"), s.target, dev) : kNoImu;
+        if (why == nullptr && !Settings::saveLimits(ControlTask::limits())) why = "Not saved (flash error)";
+    } else if (isString(op, "rename")) {
+        why = pl.rename(name, to, dev);
+    } else if (isString(op, "copy")) {
+        why = pl.copy(name, to);
+    } else if (isString(op, "delete")) {
+        const bool wasUse = pl.find(name) == before;
+        why   = pl.remove(name, dev);
+        apply = why == nullptr && wasUse;
+    } else if (isString(op, "default")) {
+        why = dev ? pl.setDefault(name, isTrue(msg, "on")) : "Developer mode only";
+    } else if (isString(op, "putDefaultsBack")) {
+        const char *was = pl.current().name;
+        apply = strcmp(was, "Normal") == 0 || strcmp(was, "Safe") == 0;
+        why   = pl.putDefaultsBack();
+        apply = apply && why == nullptr;
+    }
+    if (why == nullptr && !Settings::storeProfiles()) why = "Not saved (flash error)";
+    if (why != nullptr) {
+        notice(why, false);
+        return;
+    }
+    if (apply) applyParams(pl.current().p);
+}
+
 void handleMessage(const char *msg)
 {
     const char *cmd = valueOf(msg, "cmd");
@@ -586,23 +681,26 @@ void handleMessage(const char *msg)
         } else {
             ControlTask::stop();
         }
-    } else if (isString(cmd, "save")) {
+    } else if (isString(cmd, "save")) {  // into the profile in use, and the slider limits
         const char *why = motorsOn();
-        const bool idle = why == nullptr;
         ControlTask::Snapshot s;
-        const bool ok   = idle && ControlTask::read(s) && Settings::saveBalance(s.params, ControlTask::limits());
-        notice(ok ? "Saved" : idle ? "Not saved (flash error)" : why, ok);
+        if (why == nullptr && !ControlTask::read(s)) why = kNoImu;
+        if (why == nullptr) why = Settings::profiles().save(s.target, isTrue(msg, "dev"));
+        const bool ok = why == nullptr && Settings::storeProfiles() && Settings::saveLimits(ControlTask::limits());
+        notice(ok ? "Saved" : why ? why : "Not saved (flash error)", ok);
         gSettingsChanged = true;
-    } else if (isString(cmd, "load") || isString(cmd, "defaults")) {
-        BalanceParams p;
-        BalanceLimits l;
-        if (isString(cmd, "load")) {
-            p = Settings::loadBalance();
-            l = Settings::loadLimits();
-        }
-        ControlTask::setLimits(l);
-        for (int i = 0; i < P_COUNT; ++i) ControlTask::setParam(i, p.v[i]);
+    } else if (isString(cmd, "load") || isString(cmd, "defaults")) {  // Revert; factory defaults (not saved)
+        const bool load = isString(cmd, "load");
+        ControlTask::setLimits(load ? Settings::loadLimits() : BalanceLimits());
+        applyParams(load ? Settings::profiles().current().p : BalanceParams());
         gSettingsChanged = true;
+    } else if (isString(cmd, "profile")) {
+        profileCommand(msg);
+        gSettingsChanged = true;
+    } else if (isString(cmd, "profileValues")) {
+        Text t(gBuf, sizeof(gBuf));
+        profileValuesJson(t);
+        sendAll(t);
     } else if (isString(cmd, "limits")) {  // of one slider
         const char *key = valueOf(msg, "key"), *lo = valueOf(msg, "min"), *hi = valueOf(msg, "max");
         BalanceLimits l = ControlTask::limits();

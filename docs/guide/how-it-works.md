@@ -354,6 +354,25 @@ Settings live in flash (NVS) and are written **only when paused**: writing flash
 task can't afford while balancing. The page changes them live; **Save** keeps them. Each slider's range can be moved
 on the page, but never past the hard range below (no negative gains, never more than 2 A).
 
+**Tune profiles** (0.9.15 on): the settings are kept as up to 8 named profiles, each with all 12 values; the slider
+limits are shared. The first start of 0.9.15 makes **Normal** from the settings saved before and **Safe** from the
+same with top speed 0.4 m/s, acceleration 0.6 m/s² and turn rate 45 °/s. Switching applies at once, even while it
+balances; the control task then moves each setting from its old value x₀ to the new one x₁ over T = 0.5 s:
+
+$$x(t) = x_0 + (x_1 - x_0)\,s\!\left(\tfrac{t}{T}\right),\qquad s(u) = 3u^2 - 2u^3,\quad 0 \le u \le 1$$
+
+so no gain steps, and its rate of change starts and ends at zero (at most 1.5 (x₁ − x₀)/T, half way). A slider
+still applies at once. Which profile is in use is written to flash once it's paused again.
+
+| NVS key | Holds | Size |
+|---|---|---|
+| `profiles` | Format 1: `[format][count][in use][settings per profile]`, then per profile: name (32 bytes, UTF-8, up to 30), default flag (1 byte, 3 spare), the values as 32-bit floats in `BalanceParams.h` order | 4 + 84 × count bytes (676 for 8) |
+| `<key>.lo`, `<key>.hi` | A slider limit, only where moved | 4 bytes each |
+| `<key>` (e.g. `kTilt`) | Settings saved before 0.9.15: read once, to make Normal | 4 bytes each |
+
+A new setting goes at the end of the table: a blob with fewer values per profile gives it its default.
+Code: `firmware/src/app/ProfileList.h`, `app/Settings.cpp`, `control/ParamBlend.h`.
+
 | Setting | Key | Default | Slider | Hard range | Unit |
 |---|---|---|---|---|---|
 | Tilt gain | `kTilt` | 6.5 | 0–20 | 0–100 | A/rad |

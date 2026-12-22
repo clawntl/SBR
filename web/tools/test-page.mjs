@@ -257,13 +257,96 @@ try {
   await press("Revert", `document.querySelector(".savebar")`);
   check("Revert: the save bar goes", await until(async () => (await bar()).off, 2000));
   check("Revert: the old value is back", await until(async () => (await page.eval(`${slider}.value`)) === was, 2000));
-  await page.click('[aria-label="More settings options"]');
+  await page.click('[aria-label="Tune settings"]');
   await sleep(200);
   check("Tune: settings options open as a dialog", await page.eval(`(() => { const d = document.querySelector(".modal, [role=dialog]");
     return !!d?.offsetParent && /Save to a file/.test(d.textContent) && /Factory defaults/.test(d.textContent); })()`));
   await press("Done", `document.querySelector(".modal, [role=dialog]")`);
   await sleep(200);
   check("Tune: Done closes it", await page.eval(`!document.querySelector(".modal, [role=dialog]")?.offsetParent`));
+
+  // ---- Tune profiles (on the robot): pick, change marks, Save as, rename, copy, delete, lock
+  const TDLG = `document.querySelector('[role="dialog"]')`;
+  const profSel = `document.querySelector(".tprof select")`;
+  const pickProf = (n) => page.eval(`(() => { const s = ${profSel}; s.value = ${JSON.stringify(n)}; s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+  check("profiles: Normal and Safe, Normal in use", await until(async () => (await page.eval(`[...${profSel}.options].map((o) => o.value).join()`)) === "Normal,Safe"
+    && (await sim()).profile === "Normal", 3000));
+  await pickProf("Safe");
+  check("profiles: Safe in use, its top speed applied", await until(async () => { const r = await sim(); return r.profile === "Safe" && r.values.vMax === 0.4; }, 3000)
+    && await until(() => page.eval(`${profSel}.value === "Safe"`), 2000));
+  await page.eval(`(() => { const i = ${slider}; i.value = Number(i.value) + 10 * Number(i.step); i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+  check("a change on Safe: marked on its group and setting, Save as offered but not Save", await until(() => page.eval(`(() => {
+    const bar = document.querySelector(".savebar"), btns = [...bar.querySelectorAll("button")].map((b) => b.textContent.trim());
+    return !!document.querySelector(".seg.groups button.on.mark") && !!document.querySelector(".param.chg")
+      && btns.includes("Save as…") && !btns.includes("Save") && /\(edited\)/.test(${profSel}.selectedOptions[0].textContent); })()`), 2000),
+    await page.eval(`JSON.stringify({ mark: !!document.querySelector(".seg.groups button.on.mark"), chg: !!document.querySelector(".param.chg"),
+      btns: [...document.querySelector(".savebar").querySelectorAll("button")].map((b) => b.textContent.trim()), opt: ${profSel}.selectedOptions[0].textContent,
+      opts: [...${profSel}.options].map((o) => o.textContent + (o.selected ? "*" : "")), bar: getComputedStyle(document.querySelector(".savebar")).visibility })`));
+  await press("Save as", `document.querySelector(".savebar")`);
+  await sleep(200);
+  await type("#as-name", "Kitchen floor");
+  await press("Save", TDLG);
+  check("Save as: a new profile, in use, nothing unsaved", await until(async () => { const r = await sim();
+    return r.profile === "Kitchen floor" && r.profiles.length === 3 && !r.profiles[2].def; }, 3000)
+    && await until(() => page.eval(`getComputedStyle(document.querySelector(".savebar")).visibility === "hidden"`), 2000));
+  // Tune settings: rename, copy, delete
+  await page.click('[aria-label="Tune settings"]');
+  await sleep(200);
+  check("Tune settings: Normal's rename and delete greyed out without developer mode", await page.eval(`(() => {
+    const d = ${TDLG}; return d.querySelector('[aria-label="Rename Normal"]').disabled && d.querySelector('[aria-label="Delete Normal"]').disabled
+      && !d.querySelector('[aria-label="Rename Kitchen floor"]').disabled; })()`));
+  await page.click('[aria-label="Rename Kitchen floor"]');
+  await sleep(150);
+  await type(".tpname", "Lino");
+  await page.eval(`${TDLG}.querySelector(".tpname").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))`);
+  check("rename: kept on the robot, still in use", await until(async () => (await sim()).profile === "Lino", 3000)
+    && await until(() => page.eval(`!!${TDLG}.querySelector('[aria-label="Copy Lino"]')`), 2000));
+  await page.click('[aria-label="Copy Lino"]');
+  check("copy: right after it, as an ordinary profile", await until(async () => (await sim()).profiles.map((p) => p.name).join() === "Normal,Safe,Lino,Lino copy", 3000));
+  await sleep(200);
+  await page.eval(`${TDLG}.querySelector(".tpname")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
+  await sleep(150);
+  check("Escape in the name box leaves the dialog open", await page.eval(`!!${TDLG}`));
+  await page.click('[aria-label="Delete Lino"]');
+  await sleep(200);
+  await press("Delete", `[...document.querySelectorAll('[role="dialog"]')].pop()`);
+  check("delete the one in use: the first left is used", await until(async () => { const r = await sim();
+    return r.profile === "Normal" && r.profiles.map((p) => p.name).join() === "Normal,Safe,Lino copy"; }, 3000)
+    && await until(() => page.eval(`${profSel}.value === "Normal" && !!document.querySelector('.tplock input')`), 2000));
+  // Lock: from the dialog; the sliders grey out
+  await page.click('.tplock input');
+  await press("Done", TDLG);
+  await sleep(200);
+  check("lock: sliders and buttons can't be used, kept on this device", await page.eval(`document.querySelector(".param input[type=range]").disabled
+    && document.querySelector(".param .step").disabled && localStorage.getItem("sbr.tuneLock") === "1"`));
+  await page.click('[aria-label="Unlock the settings"]');
+  await sleep(150);
+  check("unlock from the card", await page.eval(`!document.querySelector(".param input[type=range]").disabled`));
+  // Developer mode: defaults can be deleted, made and put back
+  await tab("Settings");
+  await sleep(100);
+  await page.click("#dev-mode");
+  await tab("Tune");
+  await sleep(200);
+  await page.click('[aria-label="Tune settings"]');
+  await sleep(200);
+  check("developer mode: Safe can be deleted", await until(() => page.eval(`!${TDLG}.querySelector('[aria-label="Delete Safe"]').disabled`), 3000),
+    await page.eval(`JSON.stringify({ dlg: !!${TDLG}, rows: [...document.querySelectorAll(".tprow")].map((r) => r.textContent.trim()), lock: localStorage.getItem("sbr.tuneLock"), dev: localStorage.getItem("sbr.dev") })`));
+  await page.click('[aria-label="Delete Safe"]');
+  await sleep(200);
+  await press("Delete", `[...document.querySelectorAll('[role="dialog"]')].pop()`);
+  check("developer mode: Safe deleted", await until(async () => (await sim()).profiles.map((p) => p.name).join() === "Normal,Lino copy", 3000)
+    && await until(() => page.eval(`!${TDLG}.querySelector('[aria-label="Delete Safe"]')`), 2000));
+  await press("Put defaults back", TDLG);
+  await sleep(200);
+  await press("Put back", `[...document.querySelectorAll('[role="dialog"]')].pop()`);
+  check("Put defaults back: Safe again", await until(async () => (await sim()).profiles.map((p) => `${p.name}${p.def ? "*" : ""}`).join() === "Normal*,Safe*,Lino copy", 3000));
+  await press("Done", TDLG);
+  await tab("Settings");
+  await sleep(100);
+  await page.click("#dev-mode");
+  await tab("Tune");
+  await sleep(200);
   await tab("Info");
   await sleep(200);
   check("Info: lights for the controller board and the motor drivers", await page.eval(`(() => {

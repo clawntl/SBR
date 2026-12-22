@@ -12,6 +12,7 @@
 #include "PinConfig.h"
 #include "app/TelemetryFrame.h"
 #include "can/CanBus.h"
+#include "control/ParamBlend.h"
 #include "control/SafetyGate.h"
 #include "est/GravityFilter.h"
 #include "imu/FifoDecoder.h"
@@ -31,7 +32,7 @@ constexpr float kDegToRad           = 0.017453292519943f;
 // the ODR (so INTERNAL_FREQ_FINE scales both). Checked with `imu`.
 constexpr float kTsTicksPerSecond   = 46080.0f;
 
-enum class ReqKind : uint8_t { GameVector, WhoAmI, Zero, PeakStart, StartDrivers, TestCurrent, ResetTiming, Balance, SetParam, Drive, GyroZero, RefreshDrivers };
+enum class ReqKind : uint8_t { GameVector, WhoAmI, Zero, PeakStart, StartDrivers, TestCurrent, ResetTiming, Balance, SetParam, BlendParam, Drive, GyroZero, RefreshDrivers };
 struct Request {
     ReqKind kind;
     uint32_t arg;
@@ -100,6 +101,7 @@ struct State {
     uint32_t testMs     = 0;
     uint32_t noImuCycles = 0;
     Balance balance;
+    ParamBlend blend;
     uint32_t heardMs[16] = {};
     GyroZero gyroZero;
     float stillS = 0.0f;  // s at rest, for the turn-rate bias
@@ -547,7 +549,10 @@ void handleRequests(State &s)
                 for (DriverLink &l : s.snap.link) r.arg ? l.cfg.refreshAll() : l.cfg.refreshLive();
                 break;
             case ReqKind::SetParam:
-                s.snap.params.set(static_cast<int>(r.arg), r.left);
+                s.blend.set(s.snap.target, s.snap.params, static_cast<int>(r.arg), r.left);
+                break;
+            case ReqKind::BlendParam:
+                s.blend.start(s.snap.target, s.snap.params, static_cast<int>(r.arg), r.left, nowMs());
                 break;
             case ReqKind::TestCurrent:
                 if ((s.snap.state != RunState::Disabled && s.snap.state != RunState::Test) || measuring(s.snap)) break;
@@ -600,6 +605,7 @@ void controlTask(void *)
     static State s;  // internal RAM (.bss), not the stack
     s.init(gStartMountPitch);
     s.snap.params = gStartParams;
+    s.snap.target = gStartParams;
     s.snap.link[0].node = kNodeLeft;
     s.snap.link[1].node = kNodeRight;
     s.snap.int1Ok   = err == ESP_OK;
@@ -615,6 +621,7 @@ void controlTask(void *)
             ++s.snap.imu.intTimeouts;
         }
         handleRequests(s);
+        s.blend.step(s.snap.target, s.snap.params, nowMs());
         drainFifo(s);
         s.noImuCycles = s.pairsThisDrain > 0 ? 0 : s.noImuCycles + 1;
         drainCan(s);
@@ -741,6 +748,12 @@ bool ControlTask::setParam(int index, float value)
            send({ReqKind::SetParam, static_cast<uint32_t>(index), 0, gLimits.clamp(index, value)});
 }
 
+bool ControlTask::blendParam(int index, float value)
+{
+    return index >= 0 && index < P_COUNT &&
+           send({ReqKind::BlendParam, static_cast<uint32_t>(index), 0, gLimits.clamp(index, value)});
+}
+
 const BalanceLimits &ControlTask::limits() { return gLimits; }
 
 void ControlTask::setLimits(const BalanceLimits &l)
@@ -749,7 +762,7 @@ void ControlTask::setLimits(const BalanceLimits &l)
     Snapshot s;
     if (!read(s)) return;
     for (int i = 0; i < P_COUNT; ++i) {
-        if (l.clamp(i, s.params.v[i]) != s.params.v[i]) setParam(i, s.params.v[i]);
+        if (l.clamp(i, s.target.v[i]) != s.target.v[i]) setParam(i, s.target.v[i]);
     }
 }
 
