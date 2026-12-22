@@ -445,6 +445,31 @@
     body.docked[data-layout=tank]:not(.on-drive):not(:has(.drive.pad)) main { padding-left: calc(var(--slw) + 18px + var(--edl) + 16px); padding-right: calc(var(--slw) + 18px + var(--edr) + 16px); }
     .pinbtn { display: inline-grid; }
   }
+  /* Phone upright: pinned, the controls sit in a strip along the bottom, over the tabs; the stick at
+     the end it was swapped to, the sliders at both ends. The cards scroll above it. */
+  @media (orientation: portrait) and (max-width: 700px) {
+    :root { --dockh: min(46vw, 190px); --edl: max(12px, env(safe-area-inset-left)); --edr: max(12px, env(safe-area-inset-right)); }
+    .stickbox .pinbtn { display: inline-grid; }
+    body:is(.docked, .on-drive):not([data-layout=stick]):not(:has(.drive.pad)) .barpin { display: inline-grid; }
+    body.docked:not(.on-drive):not(:has(.drive.pad)) .dock {
+      display: flex; justify-content: space-between; align-items: center; position: fixed; left: 0; right: 0; z-index: 9;
+      bottom: calc(var(--nav) + env(safe-area-inset-bottom)); padding: 12px var(--edr) 12px var(--edl);
+      background: var(--glass); border-top: 1px solid var(--line); backdrop-filter: blur(8px); }
+    .dock .end { display: flex; align-items: center; }
+    .dock .end > * { display: none; }
+    body[data-layout=stick]:not(.dockleft) .dock .end.r > .dockbox, body[data-layout=stick].dockleft .dock .end.l > .dockbox { display: block; }
+    body[data-layout=stick]:not(.dockleft) .dock .end.l, body[data-layout=stick].dockleft .dock .end.r { display: none; }
+    .dock .end.r { margin-left: auto; }
+    body[data-layout=split] .dock .end > .sp, body[data-layout=tank] .dock .end > .tk { display: flex; }
+    .dockbox { position: relative; width: var(--dockh); }
+    .dock .stick { width: 100%; }
+    .dockbox .iconbtn { position: absolute; bottom: 0; }
+    .dockbox .dsw { left: 0; } .dockbox .dpin { right: 0; }
+    .dock .slider { height: var(--dockh); }
+    .dock .slider.across { width: min(50vw, 240px); height: 92px; }
+    body.docked:not(.on-drive):not(:has(.drive.pad)) main { padding-bottom: calc(var(--nav) + var(--dockh) + 24px + 16px); }
+    body.docked:not(.on-drive):not(:has(.drive.pad)) .ptoast { bottom: calc(var(--nav) + var(--dockh) + 24px + 16px + env(safe-area-inset-bottom)); }
+  }
   .devtag { flex: none; font-size: 11px; font-weight: 700; color: var(--muted); border: 1px solid var(--line-2); border-radius: 99px; padding: 2px 8px; white-space: nowrap; }
 
   /* ---------- Settings ---------- */

@@ -229,6 +229,7 @@
     .slider.across { width: 44vw; }
     .controls { order: 3; }
     .pausebig { order: 4; }
+    .pinbtn { display: inline-grid; }  /* pins the stick to the bottom of the other tabs (Dock) */
     .drive :global(.gp) { display: none; }
   }
 

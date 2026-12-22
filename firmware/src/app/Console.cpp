@@ -239,6 +239,103 @@ void cmdGyroZero()
                   s.gyroZero.bias[1] * kRadToDeg, s.gyroZero.bias[2] * kRadToDeg, s.gyroZero.noise * kRadToDeg);
 }
 
+// `accelcal [start|add|fit|clear]`: the accelerometer calibration (AccelCal.h),
+// only while Disabled. start forgets the poses; add measures one still pose
+// (3 s); fit fits, saves and applies it; clear goes back to none. Then `zero`.
+AccelFit gFit;
+
+void printAccelCal(const char *what, const AccelCal &c)
+{
+    Serial.printf("accelcal: %s offset %+.1f %+.1f %+.1f mg, scale %.4f %.4f %.4f\n", what, c.offset.x * 1e3f,
+                  c.offset.y * 1e3f, c.offset.z * 1e3f, c.scale.x, c.scale.y, c.scale.z);
+}
+
+void printFaces()
+{
+    static const char *const kFace[] = {"+x", "-x", "+y", "-y", "+z", "-z"};
+    const uint8_t f = gFit.faces();
+    Serial.printf("accelcal: %d pose%s; faces", gFit.count(), gFit.count() == 1 ? "" : "s");
+    for (int i = 0; i < 6; ++i) {
+        if (f & (1u << i)) Serial.printf(" %s", kFace[i]);
+    }
+    Serial.print("; missing");
+    for (int i = 0; i < 6; ++i) {
+        if (!(f & (1u << i))) Serial.printf(" %s", kFace[i]);
+    }
+    Serial.println(f == 0x3F ? " none" : "");
+}
+
+void cmdAccelCal(const char *arg)
+{
+    if (*arg == '\0') {
+        printAccelCal("stored", Settings::loadAccelCal());
+        printFaces();
+        return;
+    }
+    ControlTask::Snapshot s;
+    if (!ControlTask::read(s) || s.state != RunState::Disabled) {
+        Serial.println("accelcal: refused, not Disabled");
+        return;
+    }
+    if (strcmp(arg, "start") == 0) {
+        gFit.clear();
+        printFaces();
+    } else if (strcmp(arg, "add") == 0) {
+        const uint32_t before = s.accelPose.count;
+        if (!ControlTask::measurePose()) {
+            Serial.println("accelcal: control task not running");
+            return;
+        }
+        for (int i = 0; i < 80 && s.accelPose.count == before; ++i) {
+            vTaskDelay(pdMS_TO_TICKS(100));
+            ControlTask::read(s);
+        }
+        static const char *const kText[] = {"idle", "no answer", "done", "IT MOVED", "IT WAS TURNING", "NO IMU DATA"};
+        const ControlTask::AccelPoseStatus &z = s.accelPose;
+        if (s.accelPose.count == before || z.state != GyroZeroState::Done) {
+            Serial.printf("accelcal: pose not taken: %s\n",
+                          s.accelPose.count == before ? "no answer" : kText[static_cast<int>(z.state)]);
+            return;
+        }
+        const Vec3 a(z.accel[0], z.accel[1], z.accel[2]);
+        if (!gFit.add(a)) {
+            Serial.printf("accelcal: pose not taken: %s\n", gFit.count() >= AccelFit::kMaxPoses ? "full" : "not 1 g");
+            return;
+        }
+        Serial.printf("accelcal: pose %d %+.4f %+.4f %+.4f g, |a| %.4f g\n", gFit.count(), a.x, a.y, a.z, norm(a));
+        printFaces();
+    } else if (strcmp(arg, "fit") == 0) {
+        AccelCal c;
+        float rms = 0.0f;
+        const AccelFitResult r = gFit.fit(c, rms);
+        if (r == AccelFitResult::TooFew || r == AccelFitResult::NoFit) {
+            Serial.println(r == AccelFitResult::TooFew ? "accelcal: too few poses: each axis needs a face up and one down"
+                                                       : "accelcal: no fit");
+            printFaces();
+            return;
+        }
+        printAccelCal(r == AccelFitResult::Ok ? "fit" : "REFUSED", c);
+        Serial.printf("accelcal: rms %.2f mg over %d poses, axes", rms * 1e3f, gFit.count());
+        for (int i = 0; i < 3; ++i) {
+            if (gFit.axes() & (1u << i)) Serial.printf(" %c", "xyz"[i]);
+        }
+        Serial.println();
+        if (r != AccelFitResult::Ok) {
+            Serial.println("accelcal: out of range (a pose moved, or the jig is bent); not saved");
+            return;
+        }
+        const bool saved = Settings::saveAccelCal(c);
+        ControlTask::setAccelCal(c);
+        Serial.printf("accelcal: %s; now `zero` on the 0 face\n", saved ? "saved" : "NOT SAVED (NVS error)");
+    } else if (strcmp(arg, "clear") == 0) {
+        const bool cleared = Settings::clearAccelCal();
+        ControlTask::setAccelCal(AccelCal());
+        Serial.printf("accelcal: %s; now `zero` on the 0 face\n", cleared ? "cleared" : "NOT CLEARED (NVS error)");
+    } else {
+        Serial.println("usage: accelcal [start|add|fit|clear]");
+    }
+}
+
 // `peak start` / `peak`: peak theta errors against the integrated gyro, for
 // the swing and slide tests.
 void cmdPeak(const char *arg)
@@ -501,11 +598,14 @@ void handleLine(char *line)
         cmdZero();
     } else if (strcmp(line, "gyrozero") == 0) {
         cmdGyroZero();
+    } else if (strcmp(line, "accelcal") == 0) {
+        cmdAccelCal(arg);
     } else if (strcmp(line, "peak") == 0) {
         cmdPeak(arg);
     } else {
         Serial.printf("unknown command: %s%s%s\n", line, *arg ? " " : "", arg);
-        Serial.println("commands: ver, imuid [n], imu, stream e|off, diag on|off, zero, gyrozero, peak [start], "
+        Serial.println("commands: ver, imuid [n], imu, stream e|off, diag on|off, zero, gyrozero, "
+                       "accelcal [start|add|fit|clear], peak [start], "
                        "canping, canloop, drv, start, cur <L> <R>, stop, balance, drive <m/s> <deg/s>, get, "
                        "set <key> <value>, save, web, wifi [ap], bin on|off, timing");
     }

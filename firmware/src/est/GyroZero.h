@@ -1,6 +1,7 @@
 // Gyro zeroing: averages the gyro while the robot lies still and gives its
 // bias, or refuses if the robot moved. Any sensor-fixed axes. No Arduino code:
-// unit tested.
+// unit tested. The accelerometer calibration (AccelCal.h) uses a second one
+// for the mean accel of each still pose.
 #pragma once
 
 #include <math.h>
@@ -34,6 +35,7 @@ public:
         sq_ += Vec3(gyro.x * gyro.x, gyro.y * gyro.y, gyro.z * gyro.z);
         blockG_ += gyro;
         blockA_ += accel;
+        sumA_ += accel;
         ++n_;
         ++blockN_;
         blockT_ += dt;
@@ -55,6 +57,7 @@ public:
 
     GyroZeroState state() const { return state_; }
     const Vec3 &bias() const { return bias_; }  // Done only
+    Vec3 accel() const { return n_ ? sumA_ * (1.0f / n_) : Vec3(); }  // mean, Done only
     float noise() const { return noise_; }      // worst axis, rad/s RMS
 
 private:
@@ -87,7 +90,7 @@ private:
     }
 
     GyroZeroState state_ = GyroZeroState::Idle;
-    Vec3 sum_, sq_, blockG_, blockA_, g0_, up0_, bias_;
+    Vec3 sum_, sq_, sumA_, blockG_, blockA_, g0_, up0_, bias_;
     uint32_t n_ = 0, blockN_ = 0;
     int blocks_ = 0;
     float blockT_ = 0.0f, t_ = 0.0f, noise_ = 0.0f;

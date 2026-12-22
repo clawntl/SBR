@@ -1,0 +1,20 @@
+== CAN bus load (C-7), 2026-12-22, firmware 0.12.1, drivers 1.13.0 (protocol 12)
+CAN Bench on the robot's bus (CANable 2.5, Candlelight), 1 Mbit/s classic CAN, normal mode.
+Profile and sequence: tools/can-bench/bus-load.toml
+  can-bench --profile tools/can-bench/bus-load.toml --open --sequence "Load" --exit
+Frames counted over 10 s.
+
+                         balancing on battery    idle on USB (drivers at 4 V)
+  0x010 currents (8 B)        9624                    9625
+  0x101 velocity (8 B)        9637                    9627
+  0x102 velocity (8 B)        9650                    9805
+  0x101/0x102 status (7 B)    100 + 100               100 + 100
+  0x021/0x022 commands           0 + 0                 25 + 25
+  bus errors                     0                       0
+
+Bits per frame (11-bit ID, with the 3-bit interframe space): 47 + 8 x bytes, plus up to
+(34 + 8 x bytes - 1) / 4 stuff bits: 8 bytes 111 to 135 bits, 7 bytes 103 to 125.
+
+Balancing: 2911 frames/s, 32.3 % of the bus without stuff bits, 39.3 % at worst.
+Idle: 2936 frames/s, 32.5 % to 39.5 %.
+The spec's estimate was 40-50 %. Pass (measured and recorded).

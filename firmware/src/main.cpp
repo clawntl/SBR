@@ -51,7 +51,7 @@ bool startControl(bool verbose)
     }
     ControlTask::setLimits(Settings::loadLimits());
     const BalanceParams params = Settings::profiles().current().p;
-    if (ControlTask::start(mount, Settings::loadGyroBias(), params)) return true;
+    if (ControlTask::start(mount, Settings::loadGyroBias(), Settings::loadAccelCal(), params)) return true;
     Serial.println("control task: start FAILED");
     return true;  // not the IMU: trying again won't help
 }

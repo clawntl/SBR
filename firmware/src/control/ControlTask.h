@@ -12,6 +12,7 @@
 #include "can/DriverLink.h"
 #include "control/Balance.h"
 #include "control/BatteryGuard.h"
+#include "est/AccelCal.h"
 #include "est/GyroZero.h"
 
 struct ControlSample;
@@ -78,6 +79,14 @@ struct GyroZeroStatus {
     float bias[3];    // rad/s, sensor mounting (before the offset), as stored
 };
 
+// One still pose for the accelerometer calibration (`accelcal add`): a
+// GyroZero run for its mean accel. Only while Disabled.
+struct AccelPoseStatus {
+    GyroZeroState state;
+    uint32_t count;   // goes up each time one finishes, well or not
+    float accel[3];   // mean raw accel, sensor axes, g (no calibration), Done only
+};
+
 struct Snapshot {
     bool int1Ok;          // GPIO ISR on INT1 installed
     bool spiBusOk;        // control task holds the SPI bus
@@ -85,7 +94,7 @@ struct Snapshot {
     ImuCounters imu;
     uint32_t imuTs;       // IMU timestamp of the latest sample
     float gyro[3];        // body frame, rad/s (mounting offset applied)
-    float accel[3];       // body frame, g
+    float accel[3];       // body frame, g (calibrated: AccelCal.h)
     float gravity[3];     // SFLP gravity vector, body frame, g (`diag on` only)
     uint32_t gravityCount;
     bool diag;            // Stage 3's diagnostics running (`diag on`, `peak start`)
@@ -113,6 +122,7 @@ struct Snapshot {
     uint32_t longGaps;                 // gaps over 1.5 periods, since start
     CycleParts parts;                  // where the cycle time goes, since timingReset
     GyroZeroStatus gyroZero;
+    AccelPoseStatus accelPose;
     uint32_t zeroAck;     // id of the last `zero` request done
 };
 
@@ -122,11 +132,11 @@ struct WhoAmIResult {
     uint8_t lastWrong;
 };
 
-// Creates the control task on core 1 with the stored mounting offset and gyro
-// bias (see GyroZeroStatus::bias). It
+// Creates the control task on core 1 with the stored mounting offset, gyro
+// bias (see GyroZeroStatus::bias) and accelerometer calibration. It
 // installs the GPIO ISR service and the INT1 handler from there (spec §8.2
 // rule 1). Call after the IMU is configured.
-bool start(float mountPitch, const Vec3 &gyroBias, const BalanceParams &params);
+bool start(float mountPitch, const Vec3 &gyroBias, const AccelCal &accelCal, const BalanceParams &params);
 
 // The robot's wheels-touch limit from Config.h (spec §7.1), rad: the wheels
 // touch the floor for |theta| < this; 0 if they never do. profileOk: false if
@@ -182,6 +192,11 @@ void stop();
 // Gyro zeroing: 3 s lying still, only while Disabled. Progress and result in
 // Snapshot::gyroZero; WebInterface saves it.
 bool zeroGyro();
+// Accelerometer calibration (`accelcal`), only while Disabled: measurePose
+// averages one still pose (3 s, Snapshot::accelPose); setAccelCal applies a
+// fit (the caller saves it).
+bool measurePose();
+bool setAccelCal(const AccelCal &c);
 // Restarts the cycle time, latency and gap maxima.
 bool resetTiming();
 

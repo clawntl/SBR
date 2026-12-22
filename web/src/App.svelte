@@ -199,7 +199,8 @@
     .bottomnav button.on { color: var(--text); }
     .bottomnav button.on :global(svg) { color: var(--accent); }
     .bottomnav :global(svg.i) { width: 22px; height: 22px; }
-    main { padding: 10px 10px calc(16px + var(--nav)); }
+    main { padding: 10px 10px calc(16px + var(--nav) + var(--dockpad)); }
+    .barpin { display: inline-grid; }  /* the sliders' pin, upright too */
   }
   /* On its side: one line, only the open tab named */
   @media (orientation: landscape) and (max-height: 600px) {

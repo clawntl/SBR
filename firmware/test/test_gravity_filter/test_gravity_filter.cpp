@@ -548,6 +548,8 @@ void test_gyro_zero()
     TEST_ASSERT_FLOAT_WITHIN(1e-4f, bias.y, z.bias().y);
     TEST_ASSERT_FLOAT_WITHIN(1e-4f, bias.z, z.bias().z);
     TEST_ASSERT_FLOAT_WITHIN(5e-4f, 0.002f, z.noise());
+    TEST_ASSERT_FLOAT_WITHIN(1e-6f, 1.0f, z.accel().z);  // the pose's mean accel (AccelCal.h)
+    TEST_ASSERT_FLOAT_WITHIN(1e-6f, 0.0f, z.accel().x);
 
     // Rocking slowly on the rings, a knock, and a slow steady roll.
     TEST_ASSERT_TRUE(runGyroZero(bias, [](float t) { return Vec3(0, 0.03f * sinf(3.0f * t), 0); }).state() ==

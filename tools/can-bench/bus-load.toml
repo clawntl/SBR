@@ -1,0 +1,61 @@
+# CAN Bench profile: counts the frames on the robot's bus for 10 s (roadmap C-7, spec 4.5).
+# can-bench --profile tools/can-bench/bus-load.toml --open --sequence "Load" --exit
+
+name = "SBR bus load"
+
+[bus]
+bitrate = 1000000
+sample_point = 87.5
+
+[nodes]
+range = [1, 2]
+heartbeat = "telemetry.status"
+timeout_ms = 500
+
+# controller -> drivers: both currents, every control cycle (8 bytes)
+[[message]]
+name = "current"
+id = "0x010 + (n - 1) / 2"
+signals = [ { name = "left", byte = 0, type = "f32le" } ]
+
+# controller -> driver commands
+[[message]]
+name = "cmd"
+id = "0x020 + n"
+signals = [ { name = "cmd", byte = 0, type = "u8" } ]
+
+[[message]]
+name = "telemetry"
+id = "0x100 + n"
+mux = { byte = 0 }
+  [[message.variant]]
+  mux = 0x02
+  name = "velocity"
+  signals = [ { name = "velocity", byte = 1, type = "f32be" } ]
+  [[message.variant]]
+  mux = 0x03
+  name = "status"
+  signals = [ { name = "state", byte = 1, type = "u8" } ]
+
+# the controller's test frame
+[[message]]
+name = "test"
+id = "0x7F0"
+signals = [ { name = "b0", byte = 0, type = "u8" } ]
+
+[[sequence]]
+name = "Load"
+script = '''
+let secs = 10;
+let m = measure(secs * 1000);
+let c   = m.count("current", 1);
+let v1  = m.count("velocity", 1);
+let v2  = m.count("velocity", 2);
+let s1  = m.count("status", 1);
+let s2  = m.count("status", 2);
+let k1  = m.count("cmd", 1);
+let k2  = m.count("cmd", 2);
+let t   = m.count("test", 1);
+log(`COUNTS secs=${secs} current=${c} vel1=${v1} vel2=${v2} status1=${s1} status2=${s2} cmd1=${k1} cmd2=${k2} test=${t} errors=${m.bus_errors()}`);
+check("frames seen", c > 0, `${c} current frames`);
+'''

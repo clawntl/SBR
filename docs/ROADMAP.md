@@ -4,7 +4,7 @@ The one place that says **what is done, what is next, and what is only an idea**
 assistants alike: every item has a stable ID, one status word from the list below, and a link to where the detail
 lives. The technical spec for each stage is [implementation-plan.md §10](implementation-plan.md#10-stages).
 
-Last updated: **2026-12-22**, firmware **0.12.1**.
+Last updated: **2026-12-22**, firmware **0.13.0**.
 
 ![Stages 0 to 9 and where the project is](images/stages.svg)
 
@@ -45,15 +45,16 @@ Last updated: **2026-12-22**, firmware **0.12.1**.
 - The robot **balances and drives** on its wheels, from a phone, a PC or a handheld's gamepad, through its own web
   page. First balance was on **2026-12-12**.
 - The first runs were on a bench supply; it now runs on its **battery** (3S 18650; user, 2026-12-22).
-- Stages **0–4, 7 and 8** are accepted. **5** (timing checks) and **6** (model and gains) are open. **9** (ring
-  mode) hasn't started.
+- Stages **0–5, 7 and 8** are done or accepted. **6** (model and gains) is open. **9** (ring mode) hasn't started.
+  **3** stays orange until the angle jig check passes (C-6); **7** and **8** until C-8 and C-9 pass.
 - The IMU breakout has a **loose connection** (H-1). It goes away with the controller PCB; if data drops out, the
   light goes bright red.
 - **Asked for on 2026-12-22:** W-11 to W-22 (facing lights, driver lights, surfaces, ground detection, turning wobble,
   high-speed control, self-righting, tricks, collisions, motor sound, battery estimate).
-- **Recommended next:** Stage 5 accepted (2026-12-22, all checks passed on 0.12.1). Open: Stage 6's inertia and
-  centre of mass (needed for Stage 9) once the CAD is remade; the C-9 tuning (push back, speed-step overshoot). For C-9: the push back and the speed-step overshoot
-  are tuning (position gain, speed gain); rerun the pushes on a level spot.
+- **Recommended next:** the accelerometer calibration and the jig check over USB, batteries out
+  (`tools/stage3_test.py --tests accelcal,angle`, W-29 and C-6): if it passes, Stage 3 is done. Then C-8 (5 minutes
+  hands-off) and the C-9 tuning: the push back and the speed-step overshoot are tuning (position gain, speed gain);
+  rerun the pushes on a level spot. Stage 6's inertia and centre of mass (needed for Stage 9) wait on the CAD.
 
 ## Stages (S0–S9)
 
@@ -63,7 +64,7 @@ Last updated: **2026-12-22**, firmware **0.12.1**.
 | S1 | Protoboard bring-up (SPI, CAN, no motors) | **Done** | 2026-11-25 | `imuid`, `canping`, `canloop` |
 | S2 | IMU stream | **Done** | 2026-11-25 | 960 Hz, axes checked with IMU-Visualiser |
 | S3 | Gravity filter (our own attitude estimate) | **Accepted** | 2026-12-17 | `test-results/stage3/`; jig error at ±90° 1.3° (C-6). [Explainer](gravity-filter.html) |
-| S4 | MiniFOC link (CAN to both drivers) | **Accepted** | 2026-12-17 | Both drivers work on the robot; bus load not measured (C-7) |
+| S4 | MiniFOC link (CAN to both drivers) | **Done** | 2026-12-22 | Both drivers work on the robot (accepted 2026-12-17); bus load measured 2026-12-22, 32–39 % (C-7) |
 | S5 | Real-time loop, timing | **Done** | 2026-12-22 | Code in since 0.9.0; checks run 2026-12-22 on 0.11.0 to 0.12.1: C-2, C-3 and C-4 done, C-1 done (10 minutes on 0.12.1: no missed cycles, latency 151 µs mean, 248 µs worst) ([guide](guide/stage5-checks.md), `tools/stage5_report.py`, `test-results/stage5/`) |
 | S6 | Measure and design (model, gains) | **In progress** | — | Spin test 2026-12-12, mass and track 2026-12-17, pitch LQR; see W-1 to W-4, W-10 |
 | S7 | First balance on the wheels | **Accepted** | 2026-12-17 | First balance 2026-12-12; gains tuned by hand; no 5-minute recording (C-8) |
@@ -100,8 +101,8 @@ The formal tests that were skipped or haven't been run. Test files for the page'
 | C-3 | S5 | Saving settings is refused while balancing | **Done** | 2026-12-22: the robot answered "Pause first" (`stage5-timing.json`) |
 | C-4 | S5 | Gyro spectrum with the motors spinning (frame resonances) | **Done** | 2026-12-22, on the floor, wheels up to 32 rad/s: no sharp peak from 0 to 480 Hz, and no peak that follows the wheel speed; a small bump near 210 Hz in pitch rate while driving, 0.05 °/s/√Hz. `stage5-spectrum.json`: on the floor, standing, driving at three speeds up to 0.8 m/s and spinning, every cycle recorded (no stand, user 2026-12-22; the spec's test currents need one: `stage5-spectrum-stand.json` for later). The report separates peaks that follow the wheel speed from fixed ones |
 | C-5 | S6 | Rest on the rings at several poses: does it creep, and which way (CoM offset ε) | **Not started** | Before ring mode |
-| C-6 | S3 | Angle jig within 0.5° at every face | **Accepted** | 1.3° at ±90°; the user judged it close enough |
-| C-7 | S4 | Bus load measured | **Not started** | Estimate 40–50 % stands |
+| C-6 | S3 | Angle jig within 0.5° at every face | **Accepted** | 1.3° at ±90°; the user judged it close enough. θ read 1.40° short at −90° and 1.28° short at +90° (2026-12-12): the same size and sign at both ends, as an offset of about 23 mg on body z does (tan 1.34°). Rerun after W-29: `tools/stage3_test.py --tests accelcal,angle` |
+| C-7 | S4 | Bus load measured | **Done** | 2026-12-22, CAN Bench (`tools/can-bench/bus-load.toml`), balancing on battery: 2911 frames/s (962 currents, 964 + 965 velocity, 20 status), **32.3 % of the bus, 39.3 % with worst-case stuff bits**, no bus errors; idle on USB the same. The estimate was 40–50 %. `test-results/stage4/` |
 | C-8 | S7 | 5 minutes hands-off, recovers from a push, recordings saved | **Not started** | Can run now (battery in) |
 | C-9 | S8 | Returns within 3 cm after a push; heading drift under 2°/min; under 10 % overshoot on a speed step | **In progress** | Run 2026-12-22 on 0.12.0 (`test-results/stage8/`): push forward back within 0.5 cm (peak 9.5 cm, settled in 2.8 s): pass. Heading drift −1.2°/min over 5 min: pass. Speed step to 0.5 m/s overshoots 22 % forward, 16 % back: **fail**. Spins reach 188°/s for 180°/s. Push back not measured (its recording was a copy of the first: fixed in 0.12.0). Second run 2026-12-22 (`report-20261222-run2.txt`): all steps ok, the connection stayed up through every download. Push forward back within 1.1 cm (peak 14.3 cm, 2.1 s): pass. Push back (from telemetry: the push came before Continue) stopped 7.2 cm short and stayed: **fail**; standing still it holds 0.1–0.15 A against a steady load (floor slope, cable or friction), resting where the position gain balances it, so it's tuning or the floor, not a fault. Speed steps +22 % / +15 %: **fail** (tuning). Heading drift +0.97°/min: pass. `stage8-driving.json` |
 
@@ -133,9 +134,11 @@ The formal tests that were skipped or haven't been run. Test files for the page'
 | W-22 | Better battery estimate; later the INA226 on the main supply | Power | **Not started** | Asked 2026-12-22. Now: correct the voltage for its sag under load (drivers' input current), a Li-ion discharge curve, counting charge. With H-4: the whole robot's current and energy, time left, a warning before the drivers stop (W-26) |
 | W-23 | Tune profiles kept on the robot (Normal, Safe and your own; switch while balancing, gains blended over 0.5 s), lock, Tune settings dialog | Page, firmware | **Checks open** | Asked 2026-12-22; 0.9.15. Unit tests and page tests pass on the simulated robot; to try on the robot: switching while it balances, and the first start making Normal from the saved settings |
 | W-24 | Clearer IMU Zero dialog: live checks (paused, resting on its ring, still), a 3 s count on the drawing, offsets before and after, why it failed with Try again | Page | **Checks open** | Asked 2026-12-22; 0.9.16. Page tests pass on the simulated robot; to try on the robot: the resting check (15° or more) and a failure said in the dialog |
-| W-25 | Several people at once: owner (with the owner password), driver, tuner, watching; asking and allowing; take control when the owner has gone; 8 devices | Page, firmware | **Checks open** | From P-1, asked 2026-12-22 (protocol change agreed); 0.10.0, branch `multi-user`. Unit tests (13) and page tests pass on the simulated robot; to try on the robot: two phones and a PC together, the first start asking for a password, `owner reset` over USB |
+| W-25 | Several people at once: owner (with the owner password), driver, tuner, watching; asking and allowing; take control when the owner has gone; 8 devices | Page, firmware | **Done** | From P-1, asked 2026-12-22 (protocol change agreed); 0.10.0, branch `multi-user`. Unit tests (13) and page tests pass on the simulated robot. Tried on the robot by the user 2026-12-22 (0.12.1) with the Retroid and the Pixel 6 together: works. Not tried on their own: the first start asking for a password, `owner reset` over USB |
 | W-26 | Battery guard: a warning on every page when it gets low, a controlled stop when empty (stops driving, holds still 5 s, then lets go), won't start until charged; cut at once when critical | Control | **Checks open** | From E-1, asked 2026-12-22; 0.11.0. Levels per cell from the drivers' battery setting (3S Li-ion: 10.2, 9.0, 7.5 V), filtered over 2 s; spec §7.7. Unit tests and page tests pass on the simulated robot; on the robot it shows only when the pack runs down |
 | W-27 | Runaway cut-out: 0 A when the wheels are 60 rad/s off their speed reference for 0.3 s (picked up while balancing, chasing a fall, slipping) | Control | **Checks open** | From E-2, asked 2026-12-22; 0.11.0. Spec §7.7; the simulated robot stays under 12 rad/s on the floor and trips 0.33 s after lifting. On the robot (2026-12-22, Wi-Fi test): picked up while balancing, the wheels reached 137 rad/s and it cut about 0.3–0.4 s later (10 Hz telemetry). Still to see: no false cut while driving hard |
+| W-28 | Pin the drive controls upright too (the pin only worked on its side) | Page | **Done** | Asked 2026-12-22; mockup agreed. Upright: a strip along the bottom above the tabs, the stick at the end it's swapped to, the sliders at both ends; the pin in the stick's corner on Drive, in the top bar for the sliders. Page tests (7) |
+| W-29 | Accelerometer calibration (offset and scale per axis, the robot laid on its faces) | Firmware | **Checks open** | Asked 2026-12-22 for C-6 (the jig's 1.3° at ±90°); 0.13.0. Console `accelcal`, guided by `tools/stage3_test.py --tests accelcal,angle`; spec §5.4. Unit tests (5) pass; to run on the robot, then C-6 |
 
 ## Hardware (H)
 
@@ -208,6 +211,7 @@ One version per commit; the full list is `git log`. Dates are when the version w
 
 | Version | Date | What changed |
 |---|---|---|
+| 0.13.0 | 2026-12-22 | Accelerometer calibration (W-29, spec §5.4): an offset and a scale per axis, fitted from still poses on the angle jig's faces (and each ring's side), stored in NVS and applied before the gravity filter; console `accelcal`, and `tools/stage3_test.py --tests accelcal,angle` walks through it and then the jig check. The page pins the drive controls upright too (W-28): a strip along the bottom above the tabs. Bus load measured with CAN Bench (C-7, `tools/can-bench/bus-load.toml`): 32 % balancing, 39 % with worst-case stuff bits; Stage 4 done |
 | 0.12.1 | 2026-12-22 | Latency (D-10): the code the control cycle runs is in internal RAM (`SBR_HOT`), the firmware is built with `-O2`, and the FIFO drain checks INT1 instead of reading FIFO_STATUS a second time; the mounting rotation's sine and cosine are worked out once, not every sample. The build fails unless the board file runs the CPU at 320 MHz, and the robot warns at start if it isn't; `ver` shows the least free heap. Stage 8's test says to press Continue before each push. On USB (disabled): 171 µs from INT1 to CAN on average, 241 µs worst, against 326 and 489 µs on 0.12.0; balancing on battery 152 µs, against 337 µs |
 | 0.12.0 | 2026-12-22 | Stage 5, after the first round of checks: the control task times each part of its cycle (`drv`, telemetry `tm.parts`). Leaner (D-10, user): the gravity filter without lever-arm compensation and the SFLP gravity vector run only with `diag on` (`peak start` and `tools/stage3_test.py` turn it on); `stream q` and the SFLP game vector removed; the snapshot is read by the telemetry task only when `stream e` runs (and once a second); telemetry fields nothing read removed (`phi`, `jx`, `jy`, `src`, `herr`, `battMins`, `battLow`, `battStop`, the drivers' `tries`); the Tune tab's loop rate (`hz`) is now measured (it was a fixed 962). The old page at `/old` removed (W-8, user). New test files `stage5-latency.json` and `stage5-wifi-driving.json`; a test's drive step rides over a break in balancing under 0.5 s (the IMU dropping out) and notes it; the Wi-Fi test says to hold it with the wheels on the floor (lifting it trips the runaway cut-out). The report reads gzipped results, finds bumps above 40 Hz against their surroundings, and shows the cycle parts. First round's results in `test-results/stage5/`. Fixed: a recording download held the robot's web server for its whole length (7 s for 15 s of data), so Pause and driving from the page didn't get through and the connection dropped; it's sent from a task of its own now, one at a time, and a new recording waits for it. The test runner checks a new recording has started (fresh telemetry), and fetches only once fresh telemetry says it's done (the Stage 8 run saved its first push recording twice). A recording step keeps its own text on screen with the time left (it showed "Recording..." at once, so the push instructions vanished), and Stage 8 waits for Continue before each push. A first build of 0.12.0, tried on the robot, left the telemetry message one `}` short, so the page showed nothing; fixed before release |
 | 0.11.0 | 2026-12-22 | Battery guard (W-26) and runaway cut-out (W-27) in the safety gate, with messages on the page; Stage 5 test files for C-1 to C-4 (`spin` and `offline` steps), `tools/stage5_report.py` and a guide. Fix: a page's hello that came before the robot had seen its connection was lost, so a reconnected owner was refused everything ("Only the owner can change that"); the robot now takes it, and the page says it again until answered |

@@ -62,4 +62,6 @@
 <text x="700" y="324" font-size="13.5" fill="#57606a" font-weight="400" text-anchor="start">No angles inside: works upside down.</text>
 <text x="700" y="348" font-size="13.5" fill="#57606a" font-weight="400" text-anchor="start">Heading has no gravity reference:</text>
 <text x="700" y="368" font-size="13.5" fill="#57606a" font-weight="400" text-anchor="start">it's the gyro alone, zeroed on the Tune tab.</text>
+<text x="700" y="404" font-size="13.5" fill="#57606a" font-weight="400" text-anchor="start">f<tspan dy="4" font-size="9.7">m</tspan><tspan dy="-4">: the accelerometer after its</tspan></text>
+<text x="700" y="424" font-size="13.5" fill="#57606a" font-weight="400" text-anchor="start">calibration (spec 5.4), in body axes.</text>
 </svg>

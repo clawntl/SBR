@@ -98,8 +98,8 @@ Floats are IEEE-754 **big-endian**. A driver sets its current to 0 if `0x010` st
 without a status frame; a start waits up to 10 s for its reply (a MiniFOC takes about 3 s, 7 s if it has to align
 its sensor). Only **Running on both** lets current through the safety gate.
 
-**Bus load:** 960 current frames plus 2 × 1000 velocity frames and the status frames come to about 3000 frames a
-second, roughly 40–50 % of the bus with bit stuffing (an estimate; measuring it is [roadmap](../ROADMAP.md) C-7).
+**Bus load:** 960 current frames plus 2 × 960 velocity frames and the status frames come to 2911 frames a second
+(measured balancing, 2026-12-22): **32 % of the bus, 39 % at worst** with bit stuffing ([roadmap](../ROADMAP.md) C-7).
 `0x010` has the lowest ID, so it always wins arbitration. Accessories would go on the second bus (GPIO47/49).
 
 **Signs:** each driver's *invert* is set so that, on both wheels, positive current gives positive shaft speed, and

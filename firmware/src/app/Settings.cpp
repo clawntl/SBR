@@ -31,6 +31,7 @@ bool putLimit(Preferences &p, const LimitKey &k, float v, float def)
     return !p.isKey(k.s) || p.remove(k.s);
 }
 constexpr const char *kGyroBias = "gyroBias";
+constexpr const char *kAccelCal = "accelCal";
 Vec3 gGyroBias;
 bool gHasGyroBias = false;
 }  // namespace
@@ -81,6 +82,42 @@ bool Settings::saveGyroBias(const Vec3 &v)
 
 bool Settings::hasGyroBias() { return gHasGyroBias; }
 Vec3 Settings::gyroBias() { return gGyroBias; }
+
+AccelCal Settings::loadAccelCal()
+{
+    AccelCal c;
+    float v[6];
+    Preferences p;
+    if (!p.begin(kNamespace, true)) return c;
+    const bool ok = p.getBytes(kAccelCal, v, sizeof(v)) == sizeof(v);
+    p.end();
+    float sum = 0.0f;
+    for (float x : v) sum += x;
+    if (ok && isfinite(sum)) {
+        c.offset = Vec3(v[0], v[1], v[2]);
+        c.scale  = Vec3(v[3], v[4], v[5]);
+    }
+    return c;
+}
+
+bool Settings::saveAccelCal(const AccelCal &c)
+{
+    const float v[6] = {c.offset.x, c.offset.y, c.offset.z, c.scale.x, c.scale.y, c.scale.z};
+    Preferences p;
+    if (!p.begin(kNamespace, false)) return false;
+    const bool ok = p.putBytes(kAccelCal, v, sizeof(v)) == sizeof(v);
+    p.end();
+    return ok;
+}
+
+bool Settings::clearAccelCal()
+{
+    Preferences p;
+    if (!p.begin(kNamespace, false)) return false;
+    const bool ok = !p.isKey(kAccelCal) || p.remove(kAccelCal);
+    p.end();
+    return ok;
+}
 
 // The settings as firmware before 0.9.15 saved them, one key each (defaults
 // for any never stored): Normal's values the first time.

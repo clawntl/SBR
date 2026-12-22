@@ -24,7 +24,7 @@ moves by accident.
 |---|---|---|
 | ![Phone upright](../images/page-drive-phone.webp) | ![Phone on its side](../images/page-drive-landscape.webp) | ![Retroid with its gamepad](../images/page-drive-gamepad.webp) |
 
-On a phone on its side, the pin keeps the drive controls on every tab.
+On a phone or the Retroid, the pin keeps the drive controls on every tab: on its side at the two ends, as on Drive; upright in a strip along the bottom, above the tabs, with the stick at the end you swap it to.
 
 | 2D view | 3D view |
 |---|---|

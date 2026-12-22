@@ -32,7 +32,7 @@ constexpr float kDegToRad           = 0.017453292519943f;
 // the ODR (so INTERNAL_FREQ_FINE scales both). Checked with `imu`.
 constexpr float kTsTicksPerSecond   = 46080.0f;
 
-enum class ReqKind : uint8_t { Diag, WhoAmI, Zero, PeakStart, StartDrivers, TestCurrent, ResetTiming, Balance, SetParam, BlendParam, Drive, GyroZero, RefreshDrivers };
+enum class ReqKind : uint8_t { Diag, WhoAmI, Zero, PeakStart, StartDrivers, TestCurrent, ResetTiming, Balance, SetParam, BlendParam, Drive, GyroZero, RefreshDrivers, AccelPose, AccelCal };
 struct Request {
     ReqKind kind;
     uint32_t arg;
@@ -50,6 +50,8 @@ volatile bool gSampling   = false;
 SpscRing<ControlSample, 256> gSamples;
 float gStartMountPitch    = 0.0f;
 Vec3 gStartGyroBias;
+AccelCal gStartAccelCal;
+::Snapshot<AccelCal> gAccelCalIn;  // setAccelCal -> the AccelCal request
 BalanceParams gStartParams;
 
 void IRAM_ATTR int1Isr(void *)
@@ -107,6 +109,8 @@ struct State {
     SafetyGate::RunawayCheck runaway;
     uint32_t heardMs[16] = {};
     GyroZero gyroZero;
+    GyroZero accelPose;  // `accelcal add`: its mean accel, raw sensor axes
+    float accOff[3] = {0.0f, 0.0f, 0.0f}, accScale[3] = {1.0f, 1.0f, 1.0f};  // AccelCal
     float stillS = 0.0f;  // s at rest, for the turn-rate bias
     float driveFwd = 0.0f, driveLeft = 0.0f;
     uint32_t driveMs = 0, driveHoldMs = 0;
@@ -145,6 +149,16 @@ struct State {
         hyst      = kModeHysteresisDeg * kDegToRad;
         snap.est.mountPitch = mount;
         setGyroBias(rotateY(gStartGyroBias, mount));
+        setAccelCal(gStartAccelCal);
+    }
+
+    void setAccelCal(const AccelCal &c)
+    {
+        const float o[3] = {c.offset.x, c.offset.y, c.offset.z}, k[3] = {c.scale.x, c.scale.y, c.scale.z};
+        for (int i = 0; i < 3; ++i) {
+            accOff[i]   = o[i];
+            accScale[i] = k[i];
+        }
     }
 
     void setGyroBias(const Vec3 &b)
@@ -262,13 +276,16 @@ struct State {
     // FifoDecoder sink.
     void onPair(const ImuPair &p)
     {
-        float gs[3], as[3];
+        float gs[3], raw[3], as[3];
         for (int i = 0; i < 3; ++i) {
-            gs[i] = p.gyro[i] * (Lsm6dsv16x::kGyroDpsPerLsb * kDegToRad);
-            as[i] = p.accel[i] * Lsm6dsv16x::kAccelGPerLsb;
+            gs[i]  = p.gyro[i] * (Lsm6dsv16x::kGyroDpsPerLsb * kDegToRad);
+            raw[i] = p.accel[i] * Lsm6dsv16x::kAccelGPerLsb;
+            as[i]  = (raw[i] - accOff[i]) * accScale[i];
         }
+        const float dt = sampleDt(p.ts);
         const Vec3 g = toBody(gs);
         const Vec3 a = toBody(as);
+        accelPose.add(g, Vec3(raw[0], raw[1], raw[2]), dt);
         snap.gyro[0]  = g.x; snap.gyro[1]  = g.y; snap.gyro[2]  = g.z;
         snap.accel[0] = a.x; snap.accel[1] = a.y; snap.accel[2] = a.z;
         snap.imuTs    = p.ts;
@@ -276,7 +293,6 @@ struct State {
         ++pairsThisDrain;
 
         // One estimator update per accel + gyro pair (spec §5.2 step 4).
-        const float dt = sampleDt(p.ts);
         GravityInput in;
         in.gyro  = g;
         in.accel = a * GravityFilter::kG;
@@ -382,6 +398,21 @@ void updateGyroZero(State &s)
     s.setGyroBias(b);
     const Vec3 stored = rotateY(b, -s.mount);
     z.bias[0] = stored.x; z.bias[1] = stored.y; z.bias[2] = stored.z;
+}
+
+// A still pose for `accelcal add`: like gyro zeroing, only while Disabled.
+void updateAccelPose(State &s)
+{
+    if (s.accelPose.state() != GyroZeroState::Busy && s.snap.accelPose.state != GyroZeroState::Busy) return;
+    if (s.snap.state != RunState::Disabled) s.accelPose.cancel();
+    s.accelPose.tick(s.pairsThisDrain > 0 ? s.pairsThisDrain * s.snap.est.dt : kIntTimeoutMs * 1e-3f);
+    ControlTask::AccelPoseStatus &z = s.snap.accelPose;
+    z.state = s.accelPose.state();
+    if (z.state == GyroZeroState::Busy) return;
+    ++z.count;
+    if (z.state != GyroZeroState::Done) return;
+    const Vec3 a = s.accelPose.accel();
+    z.accel[0] = a.x; z.accel[1] = a.y; z.accel[2] = a.z;
 }
 
 // A driver is measuring its motor: it turns it by itself, and any current of
@@ -610,6 +641,16 @@ void handleRequests(State &s)
                 s.gyroZero.start();
                 s.snap.gyroZero.state = GyroZeroState::Busy;
                 break;
+            case ReqKind::AccelPose:
+                if (s.snap.state != RunState::Disabled) break;
+                s.accelPose.start();
+                s.snap.accelPose.state = GyroZeroState::Busy;
+                break;
+            case ReqKind::AccelCal: {
+                AccelCal c;
+                if (s.snap.state == RunState::Disabled && gAccelCalIn.read(c)) s.setAccelCal(c);
+                break;
+            }
             case ReqKind::RefreshDrivers:
                 for (DriverLink &l : s.snap.link) r.arg ? l.cfg.refreshAll() : l.cfg.refreshLive();
                 break;
@@ -701,6 +742,7 @@ SBR_HOT void controlTask(void *)
         const uint32_t t3 = now();
         sendCurrents(s);
         const uint32_t sentUs = now();
+        updateAccelPose(s);
         if (notified > 0) {
             // Requests and the blend count with misc, before the IMU read.
             const uint32_t part[ControlTask::kPartCount] = {wakeUs - intUs, s.spiUs, (t1 - t0) - s.spiUs, t2 - t1,
@@ -747,9 +789,11 @@ uint32_t nextId()
 
 }  // namespace
 
-bool ControlTask::start(float mountPitch, const Vec3 &gyroBias, const BalanceParams &params)
+bool ControlTask::start(float mountPitch, const Vec3 &gyroBias, const AccelCal &accelCal,
+                        const BalanceParams &params)
 {
     gStartGyroBias = gyroBias;
+    gStartAccelCal = accelCal;
     gStartParams     = params;
     gStartMountPitch = mountPitch;
     gQueue           = xQueueCreate(32, sizeof(Request));
@@ -864,6 +908,13 @@ void ControlTask::stop()
 
 bool ControlTask::refreshDrivers(bool all) { return send({ReqKind::RefreshDrivers, all ? 1u : 0u, 0}); }
 bool ControlTask::zeroGyro() { return send({ReqKind::GyroZero, 0, 0}); }
+bool ControlTask::measurePose() { return send({ReqKind::AccelPose, 0, 0}); }
+
+bool ControlTask::setAccelCal(const AccelCal &c)
+{
+    gAccelCalIn.write(c);
+    return send({ReqKind::AccelCal, 0, 0});
+}
 
 bool ControlTask::resetTiming() { return send({ReqKind::ResetTiming, 0, 0}); }
 

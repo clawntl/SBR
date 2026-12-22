@@ -1,8 +1,10 @@
-<!-- The touch controls pinned on every tab (a phone or handheld on its side):
+<!-- The touch controls pinned on every tab. On its side (phone, handheld):
      the same size and place as on Drive, so a thumb finds them where it left
-     them. The tab's cards go between them, in one column (app.css). The
+     them; the tab's cards go between them, in one column (app.css). Upright
+     (phone): a strip along the bottom, above the tabs, the stick at the end it
+     was swapped to; the cards scroll above it (--dockpad, app.css). The
      stick's own corners hold its swap and pin buttons; for the sliders the pin
-     is in the top bar (App). Only shown on its side: see the styles. -->
+     is in the top bar (App). Not on a PC: see the styles. -->
 <script lang="ts">
   import { robot } from "../../lib/robot.svelte";
   import {
@@ -80,6 +82,20 @@
   .dock { display: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   @media (orientation: landscape) and (max-height: 600px) {
     .dock { display: block; }
+  }
+  @media (orientation: portrait) and (max-width: 700px) {
+    .dock {
+      display: flex; align-items: center; position: fixed; left: 0; right: 0; z-index: 9;
+      bottom: calc(var(--nav) + env(safe-area-inset-bottom)); padding: 12px var(--edr) 12px var(--edl);
+      background: var(--glass); border-top: 1px solid var(--line); backdrop-filter: blur(8px);
+    }
+    .dock .end { position: static; }
+    .dock .end.r { margin-left: auto; }
+    .dock .box { margin: 0; width: var(--dockh); }
+    .dock .stick { width: 100%; }
+    .dock .sl.l, .dock .sl.r { padding: 0; }
+    .dock .slider { height: var(--dockh); }
+    .dock .slider.across { width: min(50vw, 240px); }
   }
   .end { position: fixed; top: var(--bar); bottom: 2px; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center; }
   .end.l { left: var(--edl); } .end.r { right: var(--edr); }

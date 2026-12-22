@@ -431,7 +431,7 @@
   }
   .step:disabled { opacity: .45; }
   .savebar {
-    position: fixed; left: 50%; bottom: calc(16px + var(--nav) + env(safe-area-inset-bottom));
+    position: fixed; left: 50%; bottom: calc(16px + var(--nav) + var(--dockpad) + env(safe-area-inset-bottom));
     /* Away: under the tab bar too, and out of reach of taps */
     transform: translate(-50%, calc(100% + 32px + var(--nav) + env(safe-area-inset-bottom))); visibility: hidden;
     transition: transform .2s, visibility .2s;

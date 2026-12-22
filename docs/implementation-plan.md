@@ -232,7 +232,7 @@ Body +y points to the robot's **left** (§5.3), so positive velocity rolls the r
 
 ### 4.5 Bus load
 
-At 960 Hz control (one `0x010` frame per cycle) with 1 ms velocity telemetry from both drivers, the bus carries about 3 k frames/s, roughly 40–50 % load with bit stuffing. That's acceptable, and the current frame has the lowest ID, so it always wins arbitration. Measure it in Stage 4 with CAN Bench. If accessories are added later, put them on CAN1 rather than this bus.
+At 960 Hz control (one `0x010` frame per cycle) with 1 ms velocity telemetry from both drivers, the bus carries about 3 k frames/s. **Measured 2026-12-22** (CAN Bench, `tools/can-bench/bus-load.toml`, balancing on battery, 10 s): 962 current frames, 964 + 965 velocity frames and 2 × 10 status frames a second, 2911 in all, no bus errors. At 111 bits per 8-byte frame (47 + 8 × 8, with the interframe space) plus up to 24 stuff bits, that's **32 % of the bus, 39 % at worst** (the first estimate was 40–50 %). Acceptable, and the current frame has the lowest ID, so it always wins arbitration. If accessories are added later, put them on CAN1 rather than this bus.
 
 ---
 
@@ -273,6 +273,20 @@ Half-floats are only needed if the game vector is ever enabled again. Keep a tes
   - θ = atan2(−u_x, u_z)
   - side lean λ = asin(u_y)
 - **Lever arms:** `r_imu` is the IMU position relative to the axle centre, in body axes, in metres. The ring centre is at `(0, 0, d_c)` from the axle, so the IMU relative to the ring centre is `r_imu − (0, 0, d_c)`. Both come from CAD (config) and are checked in Stage 3.
+- **Each accelerometer sample**, sensor axes to the filter: raw counts × 0.000244 g (±8 g range) → calibration (§5.4) → `R_sb` → the mounting offset, a rotation about y by the angle `zero` stored → × 9.80665 m/s² → the filter (§6). The gyro takes the same path without the calibration: its offset is the filter's bias **b**.
+
+### 5.4 Accelerometer calibration
+
+Added 0.13.0 (user, 2026-12-22, roadmap W-29), for the Stage 3 jig error (C-6). The 2026-12-12 jig run read θ 1.40° short at −90° and 1.28° short at +90°. A tilt error that is the same size and sign towards 0 at both ±90° can't come from the mounting offset, the jig or the filter. It fits an offset on body z: θ = atan2(−u_x, u_z) at ±90° reads atan2(∓1, b_z), short by atan(b_z), so b_z ≈ tan 1.34° ≈ 23 mg (estimate from that run).
+
+- **Model**, per sensor axis i: a_cal,i = (a_raw,i − b_i)·s_i. Six numbers: offset **b** (g) and scale **s**. No cross-axis terms: the jig can't measure them.
+- **Poses:** `accelcal add` averages one still pose for 3 s with the gyro zeroing's checks (`GyroZero`, §8.3 `gyrozero`): refused if the gyro mean moves 0.3 °/s between 0.25 s blocks, the up direction turns 0.6°, the gyro noise is over 0.5 °/s RMS, or the gyro reads over 4 °/s. A pose must read 0.8–1.2 g; up to 16 poses.
+- **Faces:** a pose with axis i above +0.7 g is face +i, below −0.7 g face −i. An axis is fitted only if both of its faces are in; any other axis keeps b = 0, s = 1. The jig (faces every 45° about y) gives the two axes in the pitch plane, 4 unknowns from 8 poses. The robot on each ring's side, axle upright, gives the third.
+- **Fit:** Gauss-Newton on the residuals r_k = ‖D(**a**_k − **b**)‖ − 1, D = diag(**s**), from **b** = 0, **s** = 1. With **v** = D(**a** − **b**): ∂r/∂b_i = −s_i·v_i/‖**v**‖ and ∂r/∂s_i = (a_i − b_i)·v_i/‖**v**‖. Each step solves the normal equations (JᵀJ) Δ = −Jᵀr (Gaussian elimination, at most 6 × 6, in double precision), up to 20 steps, until no step is over 1e-9. It needs at least 2 poses per fitted axis.
+- **Refused** (nothing saved) if any |b_i| > 0.1 g, any |s_i − 1| > 0.05, or the RMS of r after the fit is over 10 mg (a pose that moved, or a bent jig). The limits are wide on purpose: a working sensor is far inside them, so only a bad pose or a broken part trips them.
+- **Stored** in NVS as `accelCal`, six 32-bit floats (b_x, b_y, b_z, s_x, s_y, s_z), loaded at start; `accelcal fit` saves and applies it, `accelcal clear` removes it. Only while `Disabled`. It changes θ at rest, so `zero` on the 0° face after it.
+- **Cost:** one subtraction and one multiplication per axis per sample on the control task; the fit runs on the console task.
+- Code: `firmware/src/est/AccelCal.h`; unit tests `test/test_accel_cal` (six faces, the jig alone, the ±90° error going away, noise, a bent pose, refusals). Guided: `tools/stage3_test.py --tests accelcal,angle`.
 
 ---
 
@@ -572,6 +586,7 @@ With one device nothing changes: it is the owner and nothing about people shows.
 | `cur <L> <R>` | 4 | Test currents, clamped to 0.5 A, auto-zero after 2 s without a repeat |
 | `stop` | 4 | Disable, 0 A |
 | `zero` | 3 | Store mounting offset so θ = 0 now. Refused unless `Disabled` |
+| `accelcal [start\|add\|fit\|clear]` | 3 | Accelerometer calibration (§5.4), only while `Disabled`. `start` forgets the poses; `add` measures one still pose (3 s); `fit` fits, saves and applies; `clear` goes back to none; no argument: what is stored and which faces are in. Then `zero`. Added 0.13.0 |
 | `gyrozero` | 8 | Gyro zeroing, same as **Zero IMU** on the page: averages the gyro for 3 s, refused if it moves or unless `Disabled`. Bias saved in NVS (before the mounting offset) and used from each start; the filter keeps learning from there (user, 2026-12-12) |
 | `get/set <key> [value]`, `save` | 5 | Plain key-value settings. `get` names the tune profile in use; `save` saves into it (a default one too) and is refused while balancing |
 | `pose <deg>` | 9 | Mode R target pose, e.g. `pose 180` |
@@ -647,9 +662,9 @@ USB alone gives the 5V pin only about 4.6–4.7 V (VBUS through a Schottky), onl
   - Angle jig or inclinometer at 0, ±10, ±45, ±90 and 180°. Jig: two printed plates (`cad/STEP Files/Angle Jig Plate.step`), one screwed to each ring's rim inserts (4× M3×20 button head each), with faces at 0, ±10, ±45, ±90, ±135 and 180°; `zero` on the 0° face, then roll the robot from face to face without turning it round.
   - **Swing test:** wheels held, body swung about the axle by hand. Compare θ against integrated gyro and against θ_sflp, with lever-arm compensation on and off.
   - **Slide test:** robot pushed along the table without tilting.
-  - `tools/stage3_test.py` runs all three, guided over the USB console, and records the results with pass/fail in `test-results/stage3/`.
+  - `tools/stage3_test.py` runs all three, guided over the USB console, and records the results with pass/fail in `test-results/stage3/`. From 0.13.0 it also runs the accelerometer calibration (§5.4) first: `--tests accelcal,angle`.
 - **Acceptance:** jig error ≤ 0.5° everywhere including 180°; swing-test peak error with compensation ≤ 1° and below θ_sflp's; all §6.3 tests pass.
-- **Accepted by the user 2026-12-17** with the jig error at ±90° about 1.3° (over 0.5°): close enough in real use.
+- **Accepted by the user 2026-12-17** with the jig error at ±90° about 1.3° (over 0.5°): close enough in real use. The error looks like an accelerometer offset (§5.4); rerun with the calibration from 0.13.0.
 
 ### Stage 4: MiniFOC link
 - **Tasks:** §4.2–4.4, supervisor task, `drv`, `start`, `cur`, `stop`, velocity interval set to 1 ms.
@@ -658,7 +673,7 @@ USB alone gives the 5V pin only about 4.6–4.7 V (VBUS through a Schottky), onl
   - (B) Real drivers, wheels off the ground, CAN Bench in silent mode with `bldc-driver.toml`: `cur 0.2 0.2` turns both wheels forward (fix with driver invert); plot command against velocity; unplug one driver and see the other stay up while the gate cuts current.
   - Measure bus load.
 - **Acceptance:** (A) passes; signs match §4.4; bus load measured and recorded.
-- **Accepted by the user 2026-12-17** on the robot working with both drivers. Bus load not measured; the estimate in §4 (40–50 %) stands.
+- **Accepted by the user 2026-12-17** on the robot working with both drivers. Bus load measured 2026-12-22: 32–39 % balancing (§4.5, `test-results/stage4/report-20261222-bus-load.txt`).
 
 ### Stage 5: Real-time loop at 0 A
 - **Tasks:** full §8 task structure, safety gate §7.6, state machine stub (Disabled only), binary telemetry and `tools/telemetry.py`, INT1→CAN latency and cycle time measured in firmware (§8.2 rule 5).

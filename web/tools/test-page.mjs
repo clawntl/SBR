@@ -481,6 +481,41 @@ try {
   await layout("Tank");
   check("sideways: the sliders' pin in the top bar", await page.eval(`!!document.querySelector(".barpin")?.offsetParent && !document.querySelector(".pinbtn")`));
 
+  // ---- Upright: pinned, a strip along the bottom above the tabs, the stick at its end, and it drives
+  await page.device("pixel6");
+  await page.goto(`${base}/#drive`);
+  await sleep(600);
+  check("upright: pin in the stick's corner", await page.eval(`!!document.querySelector(".pinbtn")?.offsetParent`));
+  await page.click('[aria-label="Keep the controls on every tab"]');
+  await tab("Tune");
+  await sleep(300);
+  const strip = () => page.eval(`(() => { const d = document.querySelector(".dock"), n = document.querySelector(".bottomnav"), c = document.querySelector(".dock .stick, .dock .slider");
+    if (!d?.offsetParent && getComputedStyle(d ?? document.body).display !== "flex") return null;
+    const r = d.getBoundingClientRect(), k = c.getBoundingClientRect(), m = parseFloat(getComputedStyle(document.querySelector("main")).paddingBottom);
+    return { top: r.top, bottom: r.bottom, nav: n.getBoundingClientRect().top, left: k.left, right: k.right, w: innerWidth, room: m >= innerHeight - r.top }; })()`);
+  let st = await strip();
+  check("upright pinned: a strip just above the tabs", !!st && Math.abs(st.bottom - st.nav) <= 1 && st.top > 600, JSON.stringify(st));
+  check("upright pinned: the stick at the right end, cards clear of the strip", !!st && st.right > st.w - 40 && st.room, JSON.stringify(st));
+  const dk = await page.centre(".dock .stick");
+  release = await page.drag(dk, { x: dk.x, y: dk.y - dk.h / 2 }, 500);
+  s = await sim();
+  check("upright pinned: the stick drives from the Tune tab", near(s.drive.y, 1) && s.drive.held, fmt(s.drive));
+  await release();
+  await sleep(150);
+  await page.click('.dock [aria-label="Stick to the other end"]');
+  await sleep(200);
+  st = await strip();
+  check("upright pinned: swapped to the left end", !!st && st.left < 40, JSON.stringify(st));
+  await tab("Drive");
+  await layout("Move+Turn");
+  await tab("Info");
+  await sleep(300);
+  check("upright pinned Move+Turn: sliders at both ends, pin in the top bar", await page.eval(`(() => { const b = [...document.querySelectorAll(".dock .slider")].map((e) => e.getBoundingClientRect());
+    return b.length === 2 && b[0].left < 40 && b[1].right > innerWidth - 40 && !!document.querySelector(".barpin")?.offsetParent; })()`));
+  await page.click(".barpin");
+  await sleep(200);
+  check("upright: unpinned from the top bar", await page.eval(`!document.querySelector(".dock") && !document.body.classList.contains("docked")`));
+
   // ---- Gamepad (a handheld's own controls): replaces the touch controls, drives on every tab
   await page.init(FAKE_PAD);
   await page.device("retroid");

@@ -16,6 +16,7 @@
   --run-shade: rgba(79, 163, 255, .10); --rec-shade: rgba(255, 92, 92, .12);
   --c1: #4fa3ff; --c2: #f0b429; --c3: #3ecf6e; --c4: #c38bff; --c5: #ff7a59; --c6: #2dd4bf; --c7: #f472b6; --c8: #a3e635;
   --r: 14px; --r-sm: 10px; --bar: 56px; --nav: 0px;
+  --dockpad: 0px;  /* the pinned controls' strip, upright (below) */
   --tune: #b18cff;
 }
 /* Light: for daylight. Darker colours so they read on white. */
@@ -159,8 +160,14 @@ input.inp:focus, select.sel:focus { outline: none; border-color: var(--accent); 
 /* Phone upright: the tabs move to a bar at the bottom. Drive fits one screen
    and never scrolls (no slipping off the stick into a scroll). */
 @media (orientation: portrait) and (max-width: 700px) {
-  :root { --bar: 52px; --nav: 64px; }
+  :root {
+    --bar: 52px; --nav: 64px;
+    --dockh: min(46vw, 190px); --edl: max(12px, env(safe-area-inset-left)); --edr: max(12px, env(safe-area-inset-right));
+  }
   html:has(body.on-drive) { overflow: hidden; }
+  /* Pinned (App sets the classes): a strip above the tabs (drive/Dock.svelte). The cards,
+     the toasts and Tune's save bar keep above it. */
+  body.docked { --dockpad: calc(var(--dockh) + 25px); }
 }
 /* Held sideways (Pixel 6, Retroid Pocket G2) */
 @media (orientation: landscape) and (max-height: 600px) {

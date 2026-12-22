@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Stage 3 hardware acceptance tests (spec §10, Stage 3), guided and recorded.
 
-Drives the firmware's USB console: walks you through the angle-jig test, the
-slide test and the swing test, waits for the robot to settle, averages theta,
+Drives the firmware's USB console: walks you through the accelerometer
+calibration (0.13.0 on), the angle-jig test, the slide test and the swing test, waits for the robot to settle, averages theta,
 and writes the results with pass/fail to test-results/stage3/:
   <date>_<time>.md    summary tables (acceptance against spec limits)
   <date>_<time>.json  everything parsed
@@ -11,9 +11,10 @@ and writes the results with pass/fail to test-results/stage3/:
 Run it with PlatformIO's Python (it already has pyserial):
   & "$env:USERPROFILE\\.platformio\\penv\\Scripts\\python.exe" tools\\stage3_test.py
 Options: --port COM17, --tests angle,slide,swing, --warmup 120 (s), --still-std 0.02 (deg)
+Calibrate, then check (roadmap W-29, C-6): --tests accelcal,angle
 
 Close any other serial monitor first (the port can only be opened once).
-Uses only the existing console commands: ver, imu, zero, peak, stream e/off, diag on/off
+Uses only the existing console commands: ver, imu, zero, peak, stream e/off, diag on/off, accelcal
 (firmware 0.12.0 on runs the no-comp filter and the SFLP gravity vector only with `diag on`).
 """
 import argparse
@@ -54,6 +55,11 @@ RE_EST = re.compile(rf"EST: theta ({F}) deg \(no comp ({F}), SFLP ({F})\), lean 
 RE_THC = re.compile(rf"wheels touch for \|theta\| < ({F}) deg")
 RE_BIAS = re.compile(rf"gyro bias ({F}) ({F}) ({F}) dps, accel trust ({F}), mounting offset ({F}) deg")
 RE_ZERO = re.compile(rf"zero: theta was ({F}) deg; mounting offset ({F}) -> ({F}) deg, (.*)$")
+RE_CAL = re.compile(rf"accelcal: (stored|fit|REFUSED) offset ({F}) ({F}) ({F}) mg, scale ({F}) ({F}) ({F})")
+RE_POSE = re.compile(rf"accelcal: (?:pose (\d+) ({F}) ({F}) ({F}) g, \|a\| ({F}) g|pose not taken: (.*)|(refused.*))$")
+RE_FACES = re.compile(r"accelcal: (\d+) poses?; faces(.*); missing(.*)$")
+RE_RMS = re.compile(rf"accelcal: rms ({F}) mg over (\d+) poses, axes(.*)$")
+RE_FIT_END = re.compile(r"accelcal: (saved|NOT SAVED.*|out of range.*|too few.*|no fit|refused.*)")
 RE_PEAK = re.compile(rf"peak over ({F}) s, swing \+-({F}) deg: theta ({F}) deg, "
                      rf"no comp ({F}) deg, SFLP ({F}) deg")
 
@@ -337,6 +343,78 @@ def angle_test(link, args, results, save):
           f"{max((abs(r['error']) for r in done), default=float('nan')):.2f} deg)")
 
 
+def accelcal_test(link, args, results, save):
+    print("\n=== Accelerometer calibration (jig plates on) ===")
+    print("  Each face is one still pose. Roll it from face to face as in the angle test;")
+    print("  then, if you can, lay it on each ring's side (the axle upright) for the third axis.")
+    cal = results.setdefault("accelcal", {"poses": []})
+    cal["poses"].clear()
+    _, m = link.command("accelcal", RE_CAL, timeout=3)
+    cal["before"] = {"offset_mg": [float(m[2]), float(m[3]), float(m[4])],
+                     "scale": [float(m[5]), float(m[6]), float(m[7])]}
+    _, m = link.command("accelcal start", re.compile(r"accelcal: (0 poses|refused.*)"), timeout=3)
+    if m[1].startswith("refused"):
+        print("  Refused: the robot isn't Disabled. Stop it (`stop`) and rerun.")
+        return
+
+    faces = [("0", "Stand it on the 0 face"), ("45", "Roll it onto '45'"), ("90", "Keep rolling onto '90'"),
+             ("135", "Keep rolling onto '135'"), ("180", "Keep rolling onto '180'"),
+             ("135", "Keep rolling onto '135' on the other side"), ("90", "Keep rolling onto '90' on the other side"),
+             ("45", "Keep rolling onto '45' on the other side"),
+             ("side", "Lay it on one ring's side, axle upright (s = skip both sides)"),
+             ("other side", "Turn it over onto the other ring's side")]
+    i = 0
+    while i < len(faces):
+        label, prompt = faces[i]
+        a = ask(prompt + ", let go, press Enter.  [s = skip, q = stop]", "sq")
+        if a == "q":
+            break
+        if a == "s":
+            i += 2 if label == "side" else 1
+            continue
+        if "side" in label:
+            time.sleep(2.0)  # theta means nothing with the axle upright: the firmware checks it's still
+        elif measure_still(link, args.still_std) is None:
+            print("    Never settled; try again.")
+            continue
+        lines, m = link.command("accelcal add", RE_POSE, timeout=12)
+        if m[7]:
+            print("  Refused: the robot isn't Disabled.")
+            return
+        if m[6]:
+            print(f"    pose not taken: {m[6]}; try again (hands off).")
+            continue
+        pose = {"face": label, "accel_g": [float(m[2]), float(m[3]), float(m[4])], "norm_g": float(m[5])}
+        try:
+            lines.append(link.lines.get(timeout=1))  # the faces line follows the pose
+        except queue.Empty:
+            pass
+        for line in lines:
+            if f := RE_FACES.search(line):
+                pose["faces"], pose["missing"] = f[2].strip(), f[3].strip()
+        cal["poses"].append(pose)
+        print(f"    {pose['accel_g'][0]:+.4f} {pose['accel_g'][1]:+.4f} {pose['accel_g'][2]:+.4f} g, "
+              f"|a| {pose['norm_g']:.4f} g;  faces {pose.get('faces', '?')}")
+        save()
+        i += 1
+
+    lines, m = link.command("accelcal fit", RE_FIT_END, timeout=5)
+    cal["status"] = m[1]
+    for line in lines:
+        if c := RE_CAL.search(line):
+            cal["fit"] = {"offset_mg": [float(c[2]), float(c[3]), float(c[4])],
+                          "scale": [float(c[5]), float(c[6]), float(c[7])]}
+        if r := RE_RMS.search(line):
+            cal["rms_mg"], cal["axes"] = float(r[1]), r[3].strip()
+    cal["pass"] = m[1] == "saved"
+    if "fit" in cal:
+        f = cal["fit"]
+        print(f"  Fit: offset {f['offset_mg'][0]:+.1f} {f['offset_mg'][1]:+.1f} {f['offset_mg'][2]:+.1f} mg, "
+              f"scale {f['scale'][0]:.4f} {f['scale'][1]:.4f} {f['scale'][2]:.4f}, "
+              f"rms {cal.get('rms_mg', float('nan')):.2f} mg, axes {cal.get('axes', '?')}")
+    print(f"  Calibration: {m[1]}")
+
+
 def slide_test(link, args, results, save):
     print("\n=== Slide test (jig plates on) ===")
     print("  Push the robot back and forth along the table in its forward direction,")
@@ -422,6 +500,26 @@ def write_report(path, results):
                      f"{r['lean']:+.2f} | {r['mode']} | {'pass' if r['pass'] else 'FAIL'} |")
         L.append("")
 
+    cal = results.get("accelcal")
+    if cal:
+        L.append(f"## Accelerometer calibration: {cal.get('status', 'not finished')}\n")
+        L.append("Sensor axes, raw (no calibration). Offset in mg, then scale; "
+                 "rms: |a| − 1 g over the poses after the fit.\n")
+        L.append("| Pose | a_x (g) | a_y (g) | a_z (g) | \\|a\\| (g) |")
+        L.append("|---|---|---|---|---|")
+        for p in cal["poses"]:
+            a = p["accel_g"]
+            L.append(f"| {p['face']} | {a[0]:+.4f} | {a[1]:+.4f} | {a[2]:+.4f} | {p['norm_g']:.4f} |")
+        L.append("")
+        for key, label in (("before", "Stored before"), ("fit", "Fit")):
+            if key in cal:
+                o, s = cal[key]["offset_mg"], cal[key]["scale"]
+                L.append(f"- {label}: offset {o[0]:+.1f} {o[1]:+.1f} {o[2]:+.1f} mg, "
+                         f"scale {s[0]:.4f} {s[1]:.4f} {s[2]:.4f}")
+        if "rms_mg" in cal:
+            L.append(f"- rms {cal['rms_mg']:.2f} mg, axes fitted: {cal.get('axes', '?')}")
+        L.append("")
+
     sw = results.get("swing")
     if sw:
         L.append(f"## Swing test (limit {SWING_LIMIT_DEG}° and below SFLP): "
@@ -475,7 +573,7 @@ def main():
     args = ap.parse_args()
     tests = [t.strip() for t in args.tests.split(",") if t.strip()]
     for t in tests:
-        if t not in ("angle", "slide", "swing"):
+        if t not in ("accelcal", "angle", "slide", "swing"):
             sys.exit(f"unknown test '{t}'")
 
     port = args.port or find_port()
@@ -522,7 +620,8 @@ def main():
                 print("  skipped.")
 
         for t in tests:
-            {"angle": angle_test, "slide": slide_test, "swing": swing_test}[t](link, args, results, save)
+            {"accelcal": accelcal_test, "angle": angle_test, "slide": slide_test,
+             "swing": swing_test}[t](link, args, results, save)
             save()
 
         results["imu_after"] = read_imu(link)

@@ -6,7 +6,7 @@
 
 <style>
   .toast {
-    position: fixed; left: 50%; bottom: calc(20px + var(--nav) + env(safe-area-inset-bottom)); transform: translate(-50%, 8px); max-width: calc(100vw - 32px);
+    position: fixed; left: 50%; bottom: calc(20px + var(--nav) + var(--dockpad) + env(safe-area-inset-bottom)); transform: translate(-50%, 8px); max-width: calc(100vw - 32px);
     padding: 10px 18px; border-radius: 99px; font-weight: 600; opacity: 0; text-align: center;
     transition: opacity .2s, transform .2s; pointer-events: none; background: var(--ok); color: var(--on-ok); z-index: 40;
     box-shadow: 0 8px 24px var(--shadow);
