@@ -605,7 +605,7 @@ def swing_test(link, args, results, save):
             r = peak_run(link, args.swing_seconds, f"GO: swing {how}")
         before, imu = imu, read_imu(link)
         # lost samples spoil the reference (the integrated gyro), so the run doesn't count
-        r["lost"] = sum(imu.get(k, 0) - before.get(k, 0) for k in ("overruns", "dt_glitches"))
+        r["lost"] = sum(imu.get(k, 0) - before.get(k, 0) for k in ("overruns", "dt_glitches", "bad_tags"))
         r["pass"] = not r["lost"] and r["theta"] <= SWING_LIMIT_DEG and r["theta"] < r["sflp"]
         runs[name] = r
         note = ""

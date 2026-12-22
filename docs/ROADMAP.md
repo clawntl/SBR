@@ -46,12 +46,12 @@ Last updated: **2026-12-22**, firmware **0.13.0**.
   page. First balance was on **2026-12-12**.
 - The first runs were on a bench supply; it now runs on its **battery** (3S 18650; user, 2026-12-22).
 - Stages **0–5, 7 and 8** are done or accepted. **6** (model and gains) is open. **9** (ring mode) hasn't started.
-  **3** stays orange until the swing test passes (C-10); **7** and **8** until C-8 and C-9 pass.
+  **7** and **8** stay orange until C-8 and C-9 pass.
 - The IMU breakout has a **loose connection** (H-1). It goes away with the controller PCB; if data drops out, the
   light goes bright red.
 - **Asked for on 2026-12-22:** W-11 to W-22 (facing lights, driver lights, surfaces, ground detection, turning wobble,
   high-speed control, self-righting, tricks, collisions, motor sound, battery estimate).
-- **Recommended next:** the brisk half of the swing test (C-10), the last check of Stage 3. Then C-8 (5 minutes hands-off) and the C-9
+- **Recommended next:** Stage 3 is done (2026-12-22). Then C-8 (5 minutes hands-off) and the C-9
   tuning: the push back and the speed-step overshoot are tuning (position gain, speed gain); rerun the pushes on a
   level spot. Stage 6's inertia and centre of mass (needed for Stage 9) wait on the CAD.
 
@@ -62,7 +62,7 @@ Last updated: **2026-12-22**, firmware **0.13.0**.
 | S0 | Toolchain and bare board | **Done** | 2026-11-25 | PlatformIO pinned, LED, banner, native tests |
 | S1 | Protoboard bring-up (SPI, CAN, no motors) | **Done** | 2026-11-25 | `imuid`, `canping`, `canloop` |
 | S2 | IMU stream | **Done** | 2026-11-25 | 960 Hz, axes checked with IMU-Visualiser |
-| S3 | Gravity filter (our own attitude estimate) | **Accepted** | 2026-12-17 | Jig check passed 2026-12-22, worst error 0.26° (C-6). The swing test is half done (C-10). `test-results/stage3/`. [Explainer](gravity-filter.html) |
+| S3 | Gravity filter (our own attitude estimate) | **Done** | 2026-12-22 | Accepted 2026-12-17. Jig check: worst error 0.26° (C-6); swing test: 0.71° gentle, 0.69° brisk (C-10). `test-results/stage3/`. [Explainer](gravity-filter.html) |
 | S4 | MiniFOC link (CAN to both drivers) | **Done** | 2026-12-22 | Both drivers work on the robot (accepted 2026-12-17); bus load measured 2026-12-22, 32–39 % (C-7) |
 | S5 | Real-time loop, timing | **Done** | 2026-12-22 | Code in since 0.9.0; checks run 2026-12-22 on 0.11.0 to 0.12.1: C-2, C-3 and C-4 done, C-1 done (10 minutes on 0.12.1: no missed cycles, latency 151 µs mean, 248 µs worst) ([guide](guide/stage5-checks.md), `tools/stage5_report.py`, `test-results/stage5/`) |
 | S6 | Measure and design (model, gains) | **In progress** | — | Spin test 2026-12-12, mass and track 2026-12-17, pitch LQR; see W-1 to W-4, W-10 |
@@ -104,7 +104,7 @@ The formal tests that were skipped or haven't been run. Test files for the page'
 | C-7 | S4 | Bus load measured | **Done** | 2026-12-22, CAN Bench (`tools/can-bench/bus-load.toml`), balancing on battery: 2911 frames/s (962 currents, 964 + 965 velocity, 20 status), **32.3 % of the bus, 39.3 % with worst-case stuff bits**, no bus errors; idle on USB the same. The estimate was 40–50 %. `test-results/stage4/` |
 | C-8 | S7 | 5 minutes hands-off, recovers from a push, recordings saved | **Not started** | Can run now (battery in) |
 | C-9 | S8 | Returns within 3 cm after a push; heading drift under 2°/min; under 10 % overshoot on a speed step | **In progress** | Run 2026-12-22 on 0.12.0 (`test-results/stage8/`): push forward back within 0.5 cm (peak 9.5 cm, settled in 2.8 s): pass. Heading drift −1.2°/min over 5 min: pass. Speed step to 0.5 m/s overshoots 22 % forward, 16 % back: **fail**. Spins reach 188°/s for 180°/s. Push back not measured (its recording was a copy of the first: fixed in 0.12.0). Second run 2026-12-22 (`report-20261222-run2.txt`): all steps ok, the connection stayed up through every download. Push forward back within 1.1 cm (peak 14.3 cm, 2.1 s): pass. Push back (from telemetry: the push came before Continue) stopped 7.2 cm short and stayed: **fail**; standing still it holds 0.1–0.15 A against a steady load (floor slope, cable or friction), resting where the position gain balances it, so it's tuning or the floor, not a fault. Speed steps +22 % / +15 %: **fail** (tuning). Heading drift +0.97°/min: pass. `stage8-driving.json` |
-| C-10 | S3 | Swing test: wheels held, body swung by hand; peak tilt error at most 1° and below the IMU's own (SFLP) | **In progress** | 2026-12-22 (`test-results/stage3/2026-12-22_232853.md`), on USB: gentle (about 1 Hz) **pass**, 0.71° against 1.79° without the lever-arm correction and 2.54° for SFLP. Brisk **fail**, 3.68° (4.91° and 3.60°), but doubtful: the IMU buffer overran once in the session (lost samples spoil the gyro reference), and the wheels rolled with no wheel speed to correct for it (no battery). The report's swing sizes are from a moving start; the body stayed within about 27°. Repeat the brisk run with the tyres taped down: `tools/stage3_test.py --tests swing --swing-runs brisk --auto` |
+| C-10 | S3 | Swing test: wheels held, body swung by hand; peak tilt error at most 1° and below the IMU's own (SFLP) | **Done** | 2026-12-22, over USB, 15 s each. Gentle (about 1 Hz, `2026-12-22_232853.md`): **0.71°**, against 1.79° without the lever-arm correction and 2.54° for SFLP. Brisk (2.75 Hz, ±24°, one wheel held, `2026-12-22_233149.md`): **0.69°**, against 4.59° and 4.53°. A first brisk run read 3.68° and isn't counted: the IMU dropped out in that session (494 bad tags, an overrun: H-1), which spoils the gyro reference |
 
 ## Work to do (W)
 

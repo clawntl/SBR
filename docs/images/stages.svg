@@ -12,8 +12,8 @@
 <circle cx="262" cy="140" r="24" fill="#dafbe1" stroke="#1a7f37" stroke-width="2"/>
 <text x="262" y="146" font-size="17" fill="#1a7f37" font-weight="700" text-anchor="middle">2</text>
 <text x="262" y="190" font-size="13" fill="#1f2328" font-weight="600" text-anchor="middle">IMU stream</text>
-<circle cx="358" cy="140" r="24" fill="#fff8c5" stroke="#9a6700" stroke-width="2"/>
-<text x="358" y="146" font-size="17" fill="#9a6700" font-weight="700" text-anchor="middle">3</text>
+<circle cx="358" cy="140" r="24" fill="#dafbe1" stroke="#1a7f37" stroke-width="2"/>
+<text x="358" y="146" font-size="17" fill="#1a7f37" font-weight="700" text-anchor="middle">3</text>
 <text x="358" y="190" font-size="13" fill="#1f2328" font-weight="600" text-anchor="middle">Gravity filter</text>
 <circle cx="454" cy="140" r="24" fill="#dafbe1" stroke="#1a7f37" stroke-width="2"/>
 <text x="454" y="146" font-size="17" fill="#1a7f37" font-weight="700" text-anchor="middle">4</text>
