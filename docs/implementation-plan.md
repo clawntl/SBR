@@ -277,14 +277,14 @@ Half-floats are only needed if the game vector is ever enabled again. Keep a tes
 
 ### 5.4 Accelerometer calibration
 
-Added 0.13.0 (user, 2026-12-22, roadmap W-29), for the Stage 3 jig error (C-6). The 2026-12-12 jig run read θ 1.40° short at −90° and 1.28° short at +90°. A tilt error that is the same size and sign towards 0 at both ±90° can't come from the mounting offset, the jig or the filter. It fits an offset on body z: θ = atan2(−u_x, u_z) at ±90° reads atan2(∓1, b_z), short by atan(b_z), so b_z ≈ tan 1.34° ≈ 23 mg (estimate from that run).
+Added 0.13.0 (user, 2026-12-22, roadmap W-29), for the Stage 3 jig error (C-6): on 2026-12-12 θ read 1.40° short at −90° and 1.28° short at +90°. **Measured 2026-12-22:** b = +2.3 mg (sensor x) and +6.5 mg (z), s = 0.9983 and 1.0008, RMS 0.85 mg over 8 poses; every jig face then reads within 0.26°. A 6.5 mg offset tilts θ by only 0.37° at ±90°, so the sensor explains part of the old error; the cause of the rest isn't known.
 
 - **Model**, per sensor axis i: a_cal,i = (a_raw,i − b_i)·s_i. Six numbers: offset **b** (g) and scale **s**. No cross-axis terms: the jig can't measure them.
 - **Poses:** `accelcal add` averages one still pose for 3 s with the gyro zeroing's checks (`GyroZero`, §8.3 `gyrozero`): refused if the gyro mean moves 0.3 °/s between 0.25 s blocks, the up direction turns 0.6°, the gyro noise is over 0.5 °/s RMS, or the gyro reads over 4 °/s. A pose must read 0.8–1.2 g; up to 16 poses.
-- **Faces:** a pose with axis i above +0.7 g is face +i, below −0.7 g face −i. An axis is fitted only if both of its faces are in; any other axis keeps b = 0, s = 1. The jig (faces every 45° about y) gives the two axes in the pitch plane, 4 unknowns from 8 poses. The robot on each ring's side, axle upright, gives the third.
+- **Faces:** a pose with axis i above +0.5 g is face +i, below −0.5 g face −i, so a 45° pose counts for two and the 0° face isn't needed. An axis is fitted only if both of its faces are in; any other axis keeps b = 0, s = 1. The jig (faces every 45° about y) gives the two axes in the pitch plane, 4 unknowns from 8 poses. The robot on each ring's side, axle upright, gives the third.
 - **Fit:** Gauss-Newton on the residuals r_k = ‖D(**a**_k − **b**)‖ − 1, D = diag(**s**), from **b** = 0, **s** = 1. With **v** = D(**a** − **b**): ∂r/∂b_i = −s_i·v_i/‖**v**‖ and ∂r/∂s_i = (a_i − b_i)·v_i/‖**v**‖. Each step solves the normal equations (JᵀJ) Δ = −Jᵀr (Gaussian elimination, at most 6 × 6, in double precision), up to 20 steps, until no step is over 1e-9. It needs at least 2 poses per fitted axis.
 - **Refused** (nothing saved) if any |b_i| > 0.1 g, any |s_i − 1| > 0.05, or the RMS of r after the fit is over 10 mg (a pose that moved, or a bent jig). The limits are wide on purpose: a working sensor is far inside them, so only a bad pose or a broken part trips them.
-- **Stored** in NVS as `accelCal`, six 32-bit floats (b_x, b_y, b_z, s_x, s_y, s_z), loaded at start; `accelcal fit` saves and applies it, `accelcal clear` removes it. Only while `Disabled`. It changes θ at rest, so `zero` on the 0° face after it.
+- **Stored** in NVS as `accelCal`, six 32-bit floats (b_x, b_y, b_z, s_x, s_y, s_z), loaded at start; `accelcal fit` saves and applies it, `accelcal clear` removes it. Only while `Disabled`. It changes θ at rest, so `zero` again after it.
 - **Cost:** one subtraction and one multiplication per axis per sample on the control task; the fit runs on the console task.
 - Code: `firmware/src/est/AccelCal.h`; unit tests `test/test_accel_cal` (six faces, the jig alone, the ±90° error going away, noise, a bent pose, refusals). Guided: `tools/stage3_test.py --tests accelcal,angle`.
 
@@ -585,7 +585,7 @@ With one device nothing changes: it is the owner and nothing about people shows.
 | `start` | 4 | Start FOC on both drivers |
 | `cur <L> <R>` | 4 | Test currents, clamped to 0.5 A, auto-zero after 2 s without a repeat |
 | `stop` | 4 | Disable, 0 A |
-| `zero` | 3 | Store mounting offset so θ = 0 now. Refused unless `Disabled` |
+| `zero [deg]` | 3 | Store the mounting offset so θ = 0 (or `deg`, −180 to 180; 0.13.0) now. On a sloping table, θ reads offset + slope facing one way and offset − slope turned half round; half the difference is the slope, and `zero` with it removes only the offset (`tools/stage3_test.py` does this). Refused unless `Disabled` |
 | `accelcal [start\|add\|fit\|clear]` | 3 | Accelerometer calibration (§5.4), only while `Disabled`. `start` forgets the poses; `add` measures one still pose (3 s); `fit` fits, saves and applies; `clear` goes back to none; no argument: what is stored and which faces are in. Then `zero`. Added 0.13.0 |
 | `gyrozero` | 8 | Gyro zeroing, same as **Zero IMU** on the page: averages the gyro for 3 s, refused if it moves or unless `Disabled`. Bias saved in NVS (before the mounting offset) and used from each start; the filter keeps learning from there (user, 2026-12-12) |
 | `get/set <key> [value]`, `save` | 5 | Plain key-value settings. `get` names the tune profile in use; `save` saves into it (a default one too) and is refused while balancing |
@@ -659,12 +659,12 @@ USB alone gives the 5V pin only about 4.6–4.7 V (VBUS through a Schottky), onl
 ### Stage 3: Our gravity filter
 - **Tasks:** §6 filter and outputs, `stream e`, `zero`, unit tests §6.3, `r_imu` in config.
 - **Tests:**
-  - Angle jig or inclinometer at 0, ±10, ±45, ±90 and 180°. Jig: two printed plates (`cad/STEP Files/Angle Jig Plate.step`), one screwed to each ring's rim inserts (4× M3×20 button head each), with faces at 0, ±10, ±45, ±90, ±135 and 180°; `zero` on the 0° face, then roll the robot from face to face without turning it round.
+  - Angle jig or inclinometer at 0, ±10, ±45, ±90 and 180°. Jig: two printed plates (`cad/STEP Files/Angle Jig Plate.step`), one screwed to each ring's rim inserts (4× M3×20 button head each), with faces at 0, ±10, ±45, ±90, ±135 and 180°; roll the robot from face to face without turning it round; errors are against the 0° face, so a sloping table cancels out. Then the 0° face facing both ways gives the slope and the true mounting offset. The 0° and 10° faces hold the robot only when nothing disturbs it: the ring centre is 87 mm above them and only 7.6 mm from the nearest edge, so it tips after 5° (3.8° on a 1.2° slope).
   - **Swing test:** wheels held, body swung about the axle by hand. Compare θ against integrated gyro and against θ_sflp, with lever-arm compensation on and off.
   - **Slide test:** robot pushed along the table without tilting.
-  - `tools/stage3_test.py` runs all three, guided over the USB console, and records the results with pass/fail in `test-results/stage3/`. From 0.13.0 it also runs the accelerometer calibration (§5.4) first: `--tests accelcal,angle`.
+  - `tools/stage3_test.py` runs all three, guided over the USB console, and records the results with pass/fail in `test-results/stage3/`. From 0.13.0 it can also run the accelerometer calibration (§5.4) first: `--tests accelcal,angle`, with `--auto` to run without key presses (it tells the face from the angle and beeps).
 - **Acceptance:** jig error ≤ 0.5° everywhere including 180°; swing-test peak error with compensation ≤ 1° and below θ_sflp's; all §6.3 tests pass.
-- **Accepted by the user 2026-12-17** with the jig error at ±90° about 1.3° (over 0.5°): close enough in real use. The error looks like an accelerometer offset (§5.4); rerun with the calibration from 0.13.0.
+- **Accepted by the user 2026-12-17** with the jig error at ±90° about 1.3° (over 0.5°): close enough in real use. Rerun 2026-12-22 after the accelerometer calibration (§5.4, 0.13.0): all 11 faces within 0.26°. The swing test hasn't been run (roadmap C-10).
 
 ### Stage 4: MiniFOC link
 - **Tasks:** §4.2–4.4, supervisor task, `drv`, `start`, `cur`, `stop`, velocity interval set to 1 ms.

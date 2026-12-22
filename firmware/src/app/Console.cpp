@@ -195,9 +195,20 @@ void cmdOwner(const char *arg)
     WebInterface::ownerReset();
 }
 
-void cmdZero()
+// `zero [deg]`: theta is 0 (or deg) in the pose it's in now. With an angle,
+// any steady jig face will do.
+void cmdZero(const char *arg)
 {
     constexpr float kRadToDeg = 57.29578f;
+    float target = 0.0f;
+    if (*arg != '\0') {
+        char *end = nullptr;
+        target    = strtof(arg, &end);
+        if (end == arg || *end != '\0' || !(fabsf(target) <= 180.0f)) {
+            Serial.println("usage: zero [deg], -180 to 180");
+            return;
+        }
+    }
     ControlTask::Snapshot before;
     if (!ControlTask::read(before)) {
         Serial.println("zero: control task not running");
@@ -209,7 +220,7 @@ void cmdZero()
         return;
     }
     float mount = 0.0f;
-    if (!ControlTask::zero(mount)) {
+    if (!ControlTask::zero(mount, target / kRadToDeg)) {
         Serial.println("zero: no answer from the control task");
         return;
     }
@@ -326,11 +337,11 @@ void cmdAccelCal(const char *arg)
         }
         const bool saved = Settings::saveAccelCal(c);
         ControlTask::setAccelCal(c);
-        Serial.printf("accelcal: %s; now `zero` on the 0 face\n", saved ? "saved" : "NOT SAVED (NVS error)");
+        Serial.printf("accelcal: %s; now `zero`\n", saved ? "saved" : "NOT SAVED (NVS error)");
     } else if (strcmp(arg, "clear") == 0) {
         const bool cleared = Settings::clearAccelCal();
         ControlTask::setAccelCal(AccelCal());
-        Serial.printf("accelcal: %s; now `zero` on the 0 face\n", cleared ? "cleared" : "NOT CLEARED (NVS error)");
+        Serial.printf("accelcal: %s; now `zero`\n", cleared ? "cleared" : "NOT CLEARED (NVS error)");
     } else {
         Serial.println("usage: accelcal [start|add|fit|clear]");
     }
@@ -594,8 +605,8 @@ void handleLine(char *line)
         cmdDiag(arg);
     } else if (strcmp(line, "imu") == 0 && *arg == '\0') {
         cmdImu();
-    } else if (strcmp(line, "zero") == 0 && *arg == '\0') {
-        cmdZero();
+    } else if (strcmp(line, "zero") == 0) {
+        cmdZero(arg);
     } else if (strcmp(line, "gyrozero") == 0) {
         cmdGyroZero();
     } else if (strcmp(line, "accelcal") == 0) {
@@ -604,7 +615,7 @@ void handleLine(char *line)
         cmdPeak(arg);
     } else {
         Serial.printf("unknown command: %s%s%s\n", line, *arg ? " " : "", arg);
-        Serial.println("commands: ver, imuid [n], imu, stream e|off, diag on|off, zero, gyrozero, "
+        Serial.println("commands: ver, imuid [n], imu, stream e|off, diag on|off, zero [deg], gyrozero, "
                        "accelcal [start|add|fit|clear], peak [start], "
                        "canping, canloop, drv, start, cur <L> <R>, stop, balance, drive <m/s> <deg/s>, get, "
                        "set <key> <value>, save, web, wifi [ap], bin on|off, timing");

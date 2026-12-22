@@ -244,10 +244,10 @@ struct State {
         sflpZeroDue = true;
     }
 
-    // `zero`: theta = 0 now.
-    void zero()
+    // `zero [deg]`: theta = target (rad) now.
+    void zero(float target)
     {
-        const float d = filter.theta();
+        const float d = wrapPi(filter.theta() - target);
         setMount(wrapPi(mount + d));
         filter.rotateAboutY(d);
         filterNoComp.rotateAboutY(d);
@@ -610,7 +610,7 @@ void handleRequests(State &s)
                 s.who.id       = r.id;
                 break;
             case ReqKind::Zero:
-                s.zero();
+                s.zero(r.left);
                 s.snap.zeroAck = r.id;
                 break;
             case ReqKind::PeakStart:
@@ -832,9 +832,9 @@ bool ControlTask::whoAmI(uint32_t n, WhoAmIResult &out)
     return false;
 }
 
-bool ControlTask::zero(float &newMountPitch)
+bool ControlTask::zero(float &newMountPitch, float target)
 {
-    const Request r = {ReqKind::Zero, 0, nextId()};
+    const Request r = {ReqKind::Zero, 0, nextId(), target};
     if (!send(r)) return false;
     const TickType_t t0 = xTaskGetTickCount();
     while (xTaskGetTickCount() - t0 < pdMS_TO_TICKS(500)) {

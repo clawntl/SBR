@@ -156,9 +156,9 @@ bool requestDiag(bool on);
 // the caller (console) until done or timeout. False on timeout.
 bool whoAmI(uint32_t n, WhoAmIResult &out);
 
-// `zero`: adds the current tilt to the mounting offset so theta = 0 now.
+// `zero [deg]`: changes the mounting offset so theta = target (rad) now.
 // Blocks until done; returns the new offset (rad). False on timeout.
-bool zero(float &newMountPitch);
+bool zero(float &newMountPitch, float target = 0.0f);
 
 // `peak start`: restarts the peak-error window.
 bool peakStart();

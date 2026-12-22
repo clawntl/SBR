@@ -11,7 +11,7 @@ and writes the results with pass/fail to test-results/stage3/:
 Run it with PlatformIO's Python (it already has pyserial):
   & "$env:USERPROFILE\\.platformio\\penv\\Scripts\\python.exe" tools\\stage3_test.py
 Options: --port COM17, --tests angle,slide,swing, --warmup 120 (s), --still-std 0.02 (deg)
-Calibrate, then check (roadmap W-29, C-6): --tests accelcal,angle
+Calibrate, then check (roadmap W-29, C-6): --tests accelcal,angle; --auto runs it without Enter
 
 Close any other serial monitor first (the port can only be opened once).
 Uses only the existing console commands: ver, imu, zero, peak, stream e/off, diag on/off, accelcal
@@ -252,8 +252,74 @@ def peak_run(link, seconds, go_text):
 
 # ---------------------------------------------------------------- user interaction
 
-def ask(prompt, choices="", default=""):
-    """Enter = default. choices: allowed single letters."""
+def beep(ok=True):
+    try:
+        import winsound
+        winsound.Beep(1400 if ok else 350, 250 if ok else 600)
+    except (ImportError, RuntimeError):
+        print("\a", end="")
+
+
+class Auto:
+    """--auto: no Enter. Tells the face from theta and goes on once it's still."""
+    LABELS = (0, 10, 45, 90, 135, 180)
+
+    def __init__(self, link, still_std):
+        self.link, self.still_std = link, still_std
+        self.last = None  # the last face measured, or warned about
+        self.restart()
+
+    def restart(self):
+        self.first_side = 0
+        self.psi = None
+
+    def wait(self, want, following=None, other=False):
+        """"" once it rests on `want`; "s" if a 10 face was passed by."""
+        if "side" in want:
+            return "s"
+        self.link.stream_on()
+        try:
+            while True:
+                time.sleep(0.25)
+                win = self.link.recent(1.5)
+                if not self.link.running:
+                    raise RuntimeError("serial port closed")
+                if len(win) < 50 or angle_std([s[2] for s in win]) > self.still_std:
+                    continue
+                theta, psi = angle_mean([s[2] for s in win]), angle_mean([s[3] for s in win])
+                label = min(self.LABELS, key=lambda v: abs(abs(theta) - v))
+                side = 1 if theta >= 0 else -1
+                if want == "turned":
+                    if label == 0 and self.psi is not None and abs(wrap180(psi - self.psi)) > 140:
+                        return ""
+                    continue
+                right_side = label in (0, 180) or not self.first_side or (side != self.first_side) == other
+                if label == int(want) and right_side:
+                    if label not in (0, 180) and not self.first_side:
+                        self.first_side = side
+                    self.psi = psi
+                    self.last = (label, side)
+                    return ""
+                if want == "10" and following is not None and label == int(following):
+                    return "s"
+                here = (label, side)
+                if self.last is None or (here != self.last and not label == self.last[0] in (0, 180)):
+                    self.last = here
+                    print(f"    on {theta:+.1f} deg, waiting for the {want} face"
+                          f"{' on the other side' if other else ''}", flush=True)
+                    beep(False)
+        finally:
+            self.link.stream_off()
+
+
+AUTO = None
+
+
+def ask(prompt, choices="", default="", want=None, following=None, other=False):
+    """Enter = default. choices: allowed single letters. want...: Auto.wait's."""
+    if AUTO:
+        print(f"  {prompt}", flush=True)
+        return AUTO.wait(want, following, other) if want else default
     while True:
         a = input(f"  {prompt} ").strip().lower()
         if a == "":
@@ -268,30 +334,24 @@ def ask(prompt, choices="", default=""):
 def angle_test(link, args, results, save):
     print("\n=== Angle test (jig plates on) ===")
     print("  Keep the robot on the same spot facing the same way all through:")
-    print("  roll it over from face to face, never lift and turn it round.")
-    rows = results.setdefault("angle", {"rows": []})["rows"]
-    rows.clear()
-
-    ask("Stand it on the 0 face, let go, then press Enter.")
-    m = measure_still(link, args.still_std)
-    if m is None:
-        print("  Never settled; check nothing is touching it and rerun.")
-        return
-    _, z = link.command("zero", RE_ZERO, timeout=5)
-    results["angle"]["zero"] = {"theta_before": float(z[1]), "offset_old": float(z[2]),
-                                "offset_new": float(z[3]), "status": z[4]}
-    print(f"  zero: theta was {float(z[1]):+.2f} deg, mounting offset now {float(z[3]):+.2f} deg ({z[4]})")
-    time.sleep(1.0)
+    print("  roll it over from face to face, never lift and turn it round until asked.")
+    print("  Errors are against the first 0 face, so a sloping table doesn't matter.")
+    ang = results.setdefault("angle", {})
+    ang.clear()
+    rows = ang["rows"] = []
 
     # One full turn, always rolling the same way.
     sequence = [("0", 0), ("10", 10), ("45", 45), ("90", 90), ("135", 135), ("180", 180),
                 ("135", 225), ("90", 270), ("45", 315), ("10", 350), ("0", 360)]
+    if AUTO:
+        AUTO.restart()
     side = 0
+    ref = None  # theta on the first 0 face
     i = 0
     while i < len(sequence):
         label, nominal = sequence[i]
         if i == 0:
-            print("  Measuring the 0 face again after zero (hands off)...")
+            a = ask("Stand it on the 0 face, let go, then press Enter.  [q = stop]", "q", want="0")
         else:
             if i == 1:
                 prompt = "Roll it onto a '10' face (either side), let go, press Enter."
@@ -301,23 +361,26 @@ def angle_test(link, args, results, save):
                 prompt = "Keep rolling the same way back onto '0', let go, press Enter."
             else:
                 prompt = f"Keep rolling the same way onto '{label}' on the other side, let go, press Enter."
-            a = ask(prompt + "  [s = skip, q = stop]", "sq")
-            if a == "q":
-                break
-            if a == "s":
-                i += 1
-                continue
+            following = sequence[i + 1][0] if i + 1 < len(sequence) else None
+            a = ask(prompt + "  [s = skip, q = stop]", "sq", want=label, following=following, other=nominal > 180)
+        if a == "q":
+            break
+        if a == "s":
+            i += 1
+            continue
         m = measure_still(link, args.still_std)
         if m is None:
             print("    Never settled; try again.")
             continue
+        if ref is None:
+            ref = m["theta"]
         if side == 0 and nominal % 180 != 0:
             # The first tilted face sets which way theta runs for this roll.
-            positive = m["theta"] >= 0
+            positive = wrap180(m["theta"] - ref) >= 0
             side = 1 if positive == (nominal < 180) else -1
             print(f"    rolling direction: theta {'positive' if side > 0 else 'negative'} first")
         expected = wrap180((side or 1) * nominal)
-        err = wrap180(m["theta"] - expected)
+        err = wrap180(m["theta"] - ref - expected)
         imu = read_imu(link)
         row = {"face": label, "expected": expected, "theta": m["theta"], "error": err,
                "theta_std": m["theta_std"], "lean": m["lean"],
@@ -330,17 +393,60 @@ def angle_test(link, args, results, save):
         if abs(err) > WRONG_FACE_DEG and i > 0:
             if ask(f"That's {err:+.1f} deg off: wrong face? [r = redo (default), a = keep]",
                    "ra", "r") == "r":
+                if len(rows) == 1:
+                    side = 0  # maybe the wrong face set the direction
                 continue
         rows.append(row)
         save()
+        if AUTO:
+            beep()
         i += 1
 
-    done = [r for r in rows]
-    results["angle"]["pass"] = bool(done) and all(r["pass"] for r in done) and len(done) == len(sequence)
-    results["angle"]["complete"] = len(done) == len(sequence)
-    print(f"  Angle test: {'PASS' if results['angle']['pass'] else 'NOT PASSED'} "
-          f"({len(done)}/{len(sequence)} faces, worst error "
-          f"{max((abs(r['error']) for r in done), default=float('nan')):.2f} deg)")
+    ang["skipped"] = len(sequence) - len(rows)
+    ang["complete"] = len(rows) == len(sequence)
+    ang["within"] = len(rows) > 1 and all(r["pass"] for r in rows)
+    ang["pass"] = ang["complete"] and ang["within"]
+    print(f"  Angle test: {'PASS' if ang['pass'] else 'NOT PASSED'} "
+          f"({len(rows)}/{len(sequence)} faces, worst error "
+          f"{max((abs(r['error']) for r in rows), default=float('nan')):.2f} deg)")
+    save()
+    if len(rows) > 1:
+        level_zero(link, args, ang)
+
+
+def level_zero(link, args, ang):
+    """The true zero on a sloping table: the 0 face facing one way, then the other.
+
+    theta reads m + s, then m - s (m: mounting error, s: slope). `zero <-s>` in
+    the second pose takes out m and leaves the slope."""
+    print("\n  Last step, the mounting offset. The robot stays on this spot.")
+    readings = []
+    for want, prompt in (("0", "Stand it on the 0 face, facing as before, let go, press Enter."),
+                         ("turned", "Now turn it half round on the spot (front where the back was), "
+                                    "on the 0 face, let go, press Enter.")):
+        while True:
+            if ask(prompt + "  [s = skip: offset not changed]", "s", want=want) == "s":
+                print("  Mounting offset NOT changed: `zero` it on a level surface before balancing.")
+                return
+            m = measure_still(link, args.still_std)
+            if m is None:
+                print("    Never settled; try again.")
+            elif abs(m["theta"]) > WRONG_FACE_DEG + 3:
+                print(f"    theta {m['theta']:+.2f} deg: that isn't the 0 face; try again.")
+            else:
+                break
+        print(f"    theta {m['theta']:+.2f} deg")
+        readings.append(m["theta"])
+        if AUTO:
+            beep()
+    slope = (readings[0] - readings[1]) / 2
+    if abs(slope) > 5:
+        print(f"  A slope of {slope:+.1f} deg can't be right: offset NOT changed.")
+        return
+    _, z = link.command(f"zero {-slope:.3f}", RE_ZERO, timeout=5)
+    ang["zero"] = {"facing": readings, "slope": slope, "offset_old": float(z[2]),
+                   "offset_new": float(z[3]), "status": z[4]}
+    print(f"  Table slope {abs(slope):.2f} deg, mounting offset {float(z[2]):+.2f} -> {float(z[3]):+.2f} deg ({z[4]})")
 
 
 def accelcal_test(link, args, results, save):
@@ -361,12 +467,14 @@ def accelcal_test(link, args, results, save):
              ("135", "Keep rolling onto '135'"), ("180", "Keep rolling onto '180'"),
              ("135", "Keep rolling onto '135' on the other side"), ("90", "Keep rolling onto '90' on the other side"),
              ("45", "Keep rolling onto '45' on the other side"),
+             # any still pose will do: the fit needs no known angles
              ("side", "Lay it on one ring's side, axle upright (s = skip both sides)"),
              ("other side", "Turn it over onto the other ring's side")]
     i = 0
     while i < len(faces):
         label, prompt = faces[i]
-        a = ask(prompt + ", let go, press Enter.  [s = skip, q = stop]", "sq")
+        a = ask(prompt + ", let go, press Enter.  [s = skip, q = stop]", "sq",
+                want=label, other="other side" in prompt)
         if a == "q":
             break
         if a == "s":
@@ -393,6 +501,8 @@ def accelcal_test(link, args, results, save):
             if f := RE_FACES.search(line):
                 pose["faces"], pose["missing"] = f[2].strip(), f[3].strip()
         cal["poses"].append(pose)
+        if AUTO:
+            beep()
         print(f"    {pose['accel_g'][0]:+.4f} {pose['accel_g'][1]:+.4f} {pose['accel_g'][2]:+.4f} g, "
               f"|a| {pose['norm_g']:.4f} g;  faces {pose.get('faces', '?')}")
         save()
@@ -486,12 +596,15 @@ def write_report(path, results):
 
     ang = results.get("angle")
     if ang:
-        verdict = "PASS" if ang.get("pass") else ("FAIL" if ang.get("complete") else "INCOMPLETE")
+        verdict = ("PASS" if ang.get("pass") else f"within the limit, {ang['skipped']} faces skipped"
+                   if ang.get("within") else "FAIL" if "within" in ang else "INCOMPLETE")
         L.append(f"## Angle test (limit ±{ANGLE_LIMIT_DEG}°): {verdict}\n")
         if "zero" in ang:
             z = ang["zero"]
-            L.append(f"`zero` on the 0 face: θ was {z['theta_before']:+.2f}°, mounting offset "
+            L.append(f"0 face facing one way and the other: θ {z['facing'][0]:+.2f}° and {z['facing'][1]:+.2f}°, so the "
+                     f"table slopes {abs(z['slope']):.2f}°. Mounting offset without the slope: "
                      f"{z['offset_old']:+.2f}° → {z['offset_new']:+.2f}° ({z['status']}).\n")
+        L.append("Errors are against the first 0 face.\n")
         L.append("| Face | Expected θ | Measured θ | Error | Noise (σ) | no comp | SFLP | Lean | Mode | Result |")
         L.append("|---|---|---|---|---|---|---|---|---|---|")
         for r in ang["rows"]:
@@ -569,12 +682,17 @@ def main():
     ap.add_argument("--still-std", type=float, default=0.02,
                     help="theta noise (deg, 1 sigma over 2 s) that counts as still")
     ap.add_argument("--swing-seconds", type=int, default=15)
+    ap.add_argument("--auto", action="store_true",
+                    help="accelcal and angle without Enter: tells the face from the angle, beeps when it's measured")
     ap.add_argument("--slide-seconds", type=int, default=10)
     args = ap.parse_args()
     tests = [t.strip() for t in args.tests.split(",") if t.strip()]
     for t in tests:
         if t not in ("accelcal", "angle", "slide", "swing"):
             sys.exit(f"unknown test '{t}'")
+
+    if args.auto and not set(tests) <= {"accelcal", "angle"}:
+        sys.exit("--auto is for accelcal and angle only")
 
     port = args.port or find_port()
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -590,6 +708,10 @@ def main():
         link = Link(port, paths["log"])
     except serial.SerialException as e:
         sys.exit(f"Can't open {port}: {e}\nClose the VS Code serial monitor / IMU-Visualiser first.")
+
+    if args.auto:
+        global AUTO
+        AUTO = Auto(link, args.still_std)
 
     try:
         link.send("stream off")
@@ -623,6 +745,8 @@ def main():
             {"accelcal": accelcal_test, "angle": angle_test, "slide": slide_test,
              "swing": swing_test}[t](link, args, results, save)
             save()
+        if args.auto:
+            beep(), beep(), beep()
 
         results["imu_after"] = read_imu(link)
         a = results["imu_after"]

@@ -128,8 +128,8 @@ fitted so that every still pose reads 1 g:
 $$a_{cal,i} = (a_{raw,i} - b_i)\,s_i \qquad \min_{\mathbf{b},\mathbf{s}} \sum_k \big(\lVert D(\mathbf{a}_k - \mathbf{b}) \rVert - 1\big)^2,\quad D = \text{diag}(\mathbf{s})$$
 
 The poses are the angle jig's faces (every 45° about the axle: the two axes in the pitch plane) and, if you can, the
-robot on each ring's side (the third axis). Without it, θ read about 1.3° short at ±90° on the jig (2026-12-12), as
-an offset of about 23 mg on the vertical axis would do. Run it over USB, batteries out:
+robot on each ring's side (the third axis). Measured 2026-12-22: offsets +2.3 and +6.5 mg,
+scales 0.9983 and 1.0008. All jig faces then read within 0.26° (limit 0.5°; before, up to 1.4°). Run it over USB, batteries out:
 `tools/stage3_test.py --tests accelcal,angle` (the calibration, then the jig check). Spec
 [§5.4](../implementation-plan.md#54-accelerometer-calibration).
 

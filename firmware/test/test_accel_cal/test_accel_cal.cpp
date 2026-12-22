@@ -80,6 +80,24 @@ void test_jig_only_fits_the_pitch_plane()
     expectCal(c, 0x5, 1e-4f);
 }
 
+void test_without_the_0_face()
+{
+    // The 0 face is hard to stand on: the 45 deg faces give z its up side.
+    // Body tilts of a few degrees (floor slope, IMU mounting) don't matter.
+    for (float off = -5.0f; off <= 5.0f; off += 2.5f) {
+        AccelFit f;
+        for (int deg = 45; deg <= 315; deg += 45) {
+            const float a = (deg + off) * kDeg;
+            TEST_ASSERT_TRUE(f.add(raw(Vec3(sinf(a), 0.0f, cosf(a)))));
+        }
+        TEST_ASSERT_EQUAL_HEX8(0x5, f.axes());
+        AccelCal c;
+        float rms = 1.0f;
+        TEST_ASSERT_TRUE(f.fit(c, rms) == AccelFitResult::Ok);
+        expectCal(c, 0x5, 1e-4f);
+    }
+}
+
 void test_a_pitch_error_at_90_goes()
 {
     // The Stage 3 jig check: a z offset makes theta = atan2(x, z) read short
@@ -158,6 +176,7 @@ int main(int, char **)
     UNITY_BEGIN();
     RUN_TEST(test_all_six_faces);
     RUN_TEST(test_jig_only_fits_the_pitch_plane);
+    RUN_TEST(test_without_the_0_face);
     RUN_TEST(test_a_pitch_error_at_90_goes);
     RUN_TEST(test_noise_and_a_bent_pose);
     RUN_TEST(test_refusals);

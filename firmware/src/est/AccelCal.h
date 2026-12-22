@@ -4,7 +4,7 @@
 //
 // The fit is Gauss-Newton on r_k = |D (a_k - b)| - 1 (D = diag(scale)), which
 // needs a pose with each fitted axis up and one with it down: the angle jig's
-// faces (0, ±45, ±90, ±135, 180°) give the two axes in the pitch plane; the
+// faces (±45, ±90, ±135, 180°; 0 isn't needed) give the two axes in the pitch plane; the
 // robot on each ring's side gives the third. An axis without both faces keeps
 // offset 0 and scale 1.
 #pragma once
@@ -29,7 +29,7 @@ enum class AccelFitResult : uint8_t { Ok, TooFew, NoFit, OutOfRange };
 class AccelFit {
 public:
     static constexpr int kMaxPoses      = 16;
-    static constexpr float kFaceG       = 0.7f;   // an axis this far up or down is a face
+    static constexpr float kFaceG       = 0.5f;   // an axis this far up or down is a face: a 45 deg pose counts for two
     static constexpr float kMinNormG    = 0.8f;   // a still pose reads near 1 g
     static constexpr float kMaxNormG    = 1.2f;
     static constexpr float kMaxOffsetG  = 0.1f;   // wide: a working sensor is far inside these two
