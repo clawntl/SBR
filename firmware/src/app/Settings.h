@@ -48,7 +48,7 @@ bool unstored();
 // stored, or the limits from theirs.
 BalanceLimits loadLimits();
 bool saveLimits(const BalanceLimits &l);
-bool balanceDirty(const BalanceParams &p, const BalanceLimits &l);
+bool balanceDirty(const BalanceParams &p, const SpeedCurve &c, const BalanceLimits &l);
 
 // Several people (People.h): the owner password and the remembered devices,
 // one blob in NVS ("owner"). people(): the HTTP server task only (and the

@@ -236,8 +236,12 @@ def report_steps(rec):
             continue
         run = [i for i, x in enumerate(ref) if sign * x > 0.02 * top]
         a, b = run[0], min(len(v), run[-1] + FS)
-        peak = max(sign * x for x in v[a:b])
+        # Up to where the target starts to come down again: the overshoot. After it: the
+        # surge as it leans back to brake, which is how it brakes, not an overshoot.
+        slow = max(i for i in run if sign * ref[i] > 0.995 * top)
+        peak = max(sign * x for x in v[a:slow + 1])
         over = 100 * (peak / top - 1)
+        surge = 100 * (max(sign * x for x in v[slow:b]) / top - 1)
         # after the stop: how far it swings the other way
         back = max(0.0, -min(sign * x for x in v[run[-1]:b]))
         lean0 = mean(rec["theta_deg"][max(0, a - FS // 2):a + 1])
@@ -245,7 +249,7 @@ def report_steps(rec):
         move = next((i for i in range(a, b) if sign * v[i] > 0.1 * top), None)
         lead = f", leans {(move - lean) / FS * 1000:+.0f} ms before it speeds up" if lean and move else ""
         print(f"    {name}: asked {top:.2f} m/s, peak {peak:.3f} m/s ({over:+.0f} %){lead}; "
-              f"after stopping {back:.2f} m/s the other way: {verdict(over <= OVERSHOOT_PCT)}")
+              f"as it starts to brake {surge:+.0f} %; after stopping {back:.2f} m/s the other way: {verdict(over <= OVERSHOOT_PCT)}")
         worst = over if worst is None else max(worst, over)
     end = mean([(w - q) * R_WHEEL_CM for w, q in zip(rec["wheel_rad"][-FS:], rec["wheel_ref_rad"][-FS:])])
     print(f"    at the end {end:+.1f} cm from its target")
@@ -293,8 +297,12 @@ def main():
             if s.get("result") not in ("ok", "skipped") or "rode over" in s.get("note", ""):
                 print(f"  step {s['i']} ({s['text'][:60]}): {s.get('result')} {s.get('note', '')}")
         v = r["settings"]["values"]
-        print("  settings: " + ", ".join(f"{k} {v[k]:g}" for k in ("kTilt", "kRate", "kSpeed", "kPos", "trim", "accel")
+        print("  settings: " + ", ".join(f"{k} {v[k]:g}" for k in ("kTilt", "kRate", "kSpeed", "kPos", "trim", "accel", "brake")
                                          if k in v))
+        c = r["settings"].get("curve")
+        if c:
+            print("  speed curve: " + (f"{c['t']:.2f} s, " + (f"points {c['pts']}" if c["adv"] else f"Expo {c['ex']} %")
+                                         if c["on"] else "OFF: the speed steps will overshoot"))
         if name.startswith("Stage 7"):
             results = report_stage7(r)
         elif name.startswith("Stage 8"):

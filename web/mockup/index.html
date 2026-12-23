@@ -1027,6 +1027,9 @@
   .cedit .now { fill: var(--text); pointer-events: none; }
   #pSliders { display: grid; gap: 6px; margin-top: 12px; } .cedit .dsl { grid-template-columns: 1fr auto; gap: 0 8px; } .cedit .dsl input { grid-row: 2; grid-column: 1 / -1; } .cedit .dsl input:disabled { opacity: .45; }
   .pbtn { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; } .pbtn[hidden] { display: none; } .pbtn .btn { padding: 0 6px; }
+  .scg { min-width: 0; } .scx { display: flex; justify-content: space-between; padding: 4px 4% 0; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .scs { display: grid; gap: 6px; margin-top: 12px; }
+  @media (max-width: 500px) { .scx { width: min(100%, 270px); margin: 0 auto; } }
   @media (max-width: 500px) { .cedit { grid-template-columns: minmax(0, 1fr); gap: 14px; } .cedit svg { width: min(100%, 270px); margin: 0 auto; } }
   .bvals { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
   .bvals span { min-width: 28px; height: 24px; padding: 0 5px; display: grid; place-items: center; border-radius: 6px; font-size: 11.5px; font-weight: 650;
@@ -1933,13 +1936,18 @@
     ["kHeading", "Heading", "Heading gain", "A/rad", 0, 1, 0.01, 0.79, "Holds the way it points. Too high: wags."],
     ["vMax", "Driving", "Top speed", "m/s", 0, 1.5, 0.05, 0.95, "Speed at full joystick."],
     ["accel", "Driving", "Acceleration", "m/s²", 0.1, 1.5, 0.05, 1.1, "How quickly it gets to the speed asked for."],
+    ["brake", "Driving", "Braking", "m/s²", 0.1, 2, 0.05, 1.5, "How fast it slows down. Higher stops shorter, but it surges forwards a little first, to lean back."],
     ["turnMax", "Driving", "Turn rate", "°/s", 0, 360, 5, 90, "Turning at full joystick."],
     ["iMax", "Limits", "Current limit per wheel", "A", 0.1, 2, 0.05, 0.8, "Start at 0.8 A."],
     ["engage", "Limits", "Start window", "°", 1, 10, 0.5, 5, "How near upright it must be held before it takes over."],
   ];
   const val = Object.fromEntries(PARAMS.map((p) => [p[0], p[7]]));
+  // Speed curve (user, 2026-12-23; in the page since 0.14.0): the robot leans first, and its speed target follows along this
+  // curve. The joystick axes' curves, without a deadzone; saved in the tune profile.
+  val.curve = { on: true, t: 0.2, c: { dz: 0, ex: 50 } };
 
   // ---- Diagrams (viewBox 120 x 72; ground at y 66; the wheel's centre at y 58)
+  let CV = null;  // the page's own curves (src/lib/curve.ts), once loaded
   const f1 = (n) => Math.round(n * 10) / 10;
   const R = Math.PI / 180;
   function head(x, y, ang, cls) {  // ang: direction of travel, radians
@@ -1987,6 +1995,11 @@
       return [`<path class="gnd" d="M${x0} 8V${y0}H${x0 + w + 4}"/><path class="ref" d="M${x0} ${f1(y0 - h * vt / 1.5)}H${x0 + w}"/>`
         + `<path class="fx" d="M${x0} ${y0}L${f1(xr)} ${f1(yr)}${tr < T ? `H${x0 + w}` : ""}"/><text x="${x0 - 2}" y="69">0</text><text x="${x0 + w - 10}" y="69">3 s</text>`,
         `Top speed in ${tr.toFixed(1)} s`]; },
+    brake: () => { const T = 3, x0 = 12, w = 100, y0 = 58, h = 46, vt = Math.max(val.vMax, 0.05), tr = vt / val.brake, lead = 0.5;
+      const y = f1(y0 - h * vt / 1.5), end = Math.min(T, lead + tr), left = Math.max(0, 1 - (T - lead) / tr);
+      return [`<path class="gnd" d="M${x0} 8V${y0}H${x0 + w + 4}"/><path class="ref" d="M${x0} ${y}H${x0 + w}"/>`
+        + `<path class="fx" d="M${x0} ${y}H${f1(x0 + w * lead / T)}L${f1(x0 + w * end / T)} ${f1(y0 - h * vt / 1.5 * left)}${end < T ? `H${x0 + w}` : ""}"/><text x="${x0 - 2}" y="69">0</text><text x="${x0 + w - 10}" y="69">3 s</text>`,
+        `Stops in ${tr.toFixed(1)} s`]; },
     turnMax: () => { const a = Math.min(val.turnMax, 359);
       return [topView(60, 38, a, "Ghost") + topView(60, 38) + arc(60, 38, 30, 0, a) + `<text class="v" x="4" y="12">${val.turnMax}°</text>`,
         "Turns this far in 1 s"]; },
@@ -2000,7 +2013,70 @@
   };
   const figHtml = (k) => { const [svg, cap] = FIGS[k](norm(k));
     return `<svg viewBox="0 0 120 72" aria-hidden="true">${svg}</svg><div class="cap">${cap}</div>`; };
-  function drawFigs() { for (const [k] of PARAMS) { const el = document.getElementById("f-" + k); if (el) el.innerHTML = figHtml(k); } }
+  const curveLine = (x, y, w, h) => Array.from({ length: 41 }, (_, i) => `${i ? "L" : "M"}${f1(x + w * i / 40)} ${f1(y - h * (CV ? CV.shaped(i / 40, val.curve.c) : (i / 40) ** 2))}`).join("");
+  const secs = (t) => t.toFixed(2) + " s";
+  function curveFig() {
+    const { on, t } = val.curve, el = document.getElementById("f-curve");
+    if (!el) return;
+    el.innerHTML = `<svg viewBox="0 0 120 72" aria-hidden="true"><path class="gnd" d="M12 6V58H116"/><path class="ref" d="M12 12H84V58"/>
+      <path class="fx"${on ? "" : ` style="opacity:.4"`} d="${on ? curveLine(12, 58, 72, 46) : "M12 58V12"}H114"/><text x="8" y="69">0</text><text class="${on ? "v" : ""}" x="70" y="69">${on ? secs(t) : ""}</text></svg>
+      <div class="cap">${on ? "Speed follows the lean" : "Speed doesn't wait"}</div>`;
+  }
+  const curveRow = () => `
+    <div class="param${dirty.has("curve") ? " chg" : ""}" id="curveParam">
+      <div class="fig" id="f-curve"></div>
+      <div class="top"><div class="name">Speed curve<small id="curveT"></small></div><button class="info" onclick="openDlg('curveHelp')">i</button>
+        <input type="checkbox" class="switch" aria-label="Speed curve" ${val.curve.on ? "checked" : ""} onchange="val.curve.on = this.checked; curveChanged()"></div>
+      <div class="ctl"><button class="btn sm" id="curveEdit" style="flex:1" onclick="openDlg('curve')">Edit curve</button></div>
+    </div>`;
+  function drawCurveRow() {
+    if (!document.getElementById("curveParam")) return;
+    curveT.textContent = val.curve.on ? secs(val.curve.t) : "Off"; curveEdit.disabled = !val.curve.on; curveFig();
+  }
+  function curveChanged() {
+    dirty.add("curve"); document.getElementById("curveParam")?.classList.add("chg"); drawCurveRow(); dirtyShow();
+  }
+  // How much further it rolls when it stops from top speed: the target's average delay x the speed
+  const curveExtra = () => { let a = 0; for (let i = 0; i < 100; i++) a += 1 - CV.shaped((i + 0.5) / 100, val.curve.c); return a / 100 * val.curve.t * val.vMax * 100; };
+  let scPt = 1, scDrag = null;
+  const curveDlg = () => ({ title: "Speed curve", done: true, wide: true, body: `
+      <div class="cedit speedc"><div class="scg"><svg id="scSvg" viewBox="0 0 100 100" aria-label="Speed curve"></svg>
+          <div class="scx"><span>0 s</span><span>Time</span><span id="scEnd"></span></div></div>
+        <div><div class="seg wide" id="scMode"><button data-m="">Expo</button><button data-m="1">Points</button></div>
+          <div class="scs" id="scSliders"></div>
+          <div class="pbtn" id="scPts"><button class="btn sm" id="scAdd">Add point</button><button class="btn sm" id="scDel">Delete point</button></div>
+          <p class="muted small" id="scNote" style="margin:12px 0 0;text-wrap:balance"></p></div></div>`,
+    after: () => {
+      const set = (c) => { val.curve.c = { ...c, dz: 0 }; curveChanged(); };
+      scMode.querySelectorAll("button").forEach((b) => (b.onclick = () => { set(b.dataset.m ? CV.toPoints(val.curve.c) : { ...val.curve.c, adv: false }); drawCurveDlg(); }));
+      scAdd.onclick = () => { const a = CV.addPoint(val.curve.c); if (a) { set(a.curve); scPt = a.i; drawCurveDlg(); } };
+      scDel.onclick = () => { set(CV.removePoint(val.curve.c, scPt)); drawCurveDlg(); };
+      scSvg.onpointerdown = (e) => { scDrag = CV.graphPress(scSvg, clone(val.curve.c), false, e, true); if (!scDrag) return;
+        scSvg.setPointerCapture(e.pointerId); set(scDrag.curve); if (scDrag.sel >= 0) scPt = scDrag.sel; drawCurveDlg(); };
+      scSvg.onpointermove = (e) => { if (scDrag) { set(scDrag.move(e)); drawCurveDlg(); } };
+      scSvg.onpointerup = scSvg.onpointercancel = () => (scDrag = null);
+      cvReady.then(drawCurveDlg);
+    } });
+  function drawCurveDlg() {
+    const C = val.curve, adv = !!C.c.adv;
+    scMode.querySelectorAll("button").forEach((b) => b.classList.toggle("on", !!b.dataset.m === adv));
+    if (adv) scPt = Math.max(0, Math.min(scPt, C.c.pts.length - 1));
+    const last = adv && scPt === C.c.pts.length - 1;
+    const rows = [["Time", 0.05, 0.6, 0.01, C.t, secs(C.t), (v) => (C.t = v)],
+      ...(adv ? [["Point time", 0, 100, 1, C.c.pts[scPt][0], secs(C.c.pts[scPt][0] / 100 * C.t), (v) => (C.c = CV.setPoint(C.c, scPt, v, C.c.pts[scPt][1])), last],
+        ["Point speed", 0, 100, 1, C.c.pts[scPt][1], C.c.pts[scPt][1] + "%", (v) => (C.c = CV.setPoint(C.c, scPt, C.c.pts[scPt][0], v)), last]]
+        : [["Expo", 0, 100, 1, C.c.ex, C.c.ex + "%", (v) => (C.c = { ...C.c, ex: v })]])];
+    if (scSliders.children.length !== rows.length) scSliders.innerHTML = rows.map(() => `<label class="dsl"><span></span><input type="range"><b></b></label>`).join("");
+    rows.forEach(([n, lo, hi, st, v, txt, to, off], i) => {
+      const [a, e, b] = scSliders.children[i].children;
+      a.textContent = n; Object.assign(e, { min: lo, max: hi, step: st, disabled: !!off }); e.value = v; b.textContent = txt;
+      e.oninput = () => { to(Number(e.value)); curveChanged(); drawCurveDlg(); };
+    });
+    scPts.hidden = !adv; scAdd.disabled = adv && !CV.addPoint(C.c); scDel.disabled = last;
+    scSvg.innerHTML = CV.graphSvg(C.c, false, scPt, true); scEnd.textContent = secs(C.t);
+    scNote.textContent = `Stops about ${Math.round(curveExtra())} cm further on from top speed.`;
+  }
+  function drawFigs() { drawCurveRow(); for (const [k] of PARAMS) { const el = document.getElementById("f-" + k); if (el) el.innerHTML = figHtml(k); } }
 
   const dirty = new Set();
   let group = "Balance";
@@ -2014,7 +2090,7 @@
       <div class="ctl"><button class="step" data-i="${i}" data-d="-1">−</button>
         <input type="range" min="${lo}" max="${hi}" step="${st}" value="${val[k]}" data-i="${i}">
         <button class="step" data-i="${i}" data-d="1">+</button></div>
-    </div>`).join("");
+    </div>${k === "brake" ? curveRow() : ""}`).join("");
     params.querySelectorAll("input[type=range]").forEach((r) => r.addEventListener("input", () => changed(r.dataset.i, r.value)));
     params.querySelectorAll(".step").forEach((b) => b.addEventListener("click", () => {
       const r = params.querySelector(`input[type=range][data-i="${b.dataset.i}"]`);
@@ -2035,11 +2111,11 @@
   // The lock (kept on this device) greys the settings out against accidental changes.
   // Switching applies at once, even while it balances (the firmware blends new gains in over about 0.5 s).
   const BASE = clone(val);
-  const TUNE_PRESET = { Normal: { def: true, v: clone(val) }, Safe: { def: true, v: { ...clone(val), vMax: 0.4, accel: 0.6, turnMax: 45 } } };
-  const tune = { name: "", all: JSON.parse(localStorage.getItem("mock.tune3") || "null") ?? clone(TUNE_PRESET),
+  const TUNE_PRESET = { Normal: { def: true, v: clone(val) }, Safe: { def: true, v: { ...clone(val), vMax: 0.4, accel: 0.6, brake: 1, turnMax: 45 } } };
+  const tune = { name: "", all: JSON.parse(localStorage.getItem("mock.tune5") || "null") ?? clone(TUNE_PRESET),
     locked: localStorage.getItem("mock.tuneLock") === "1" };
   tune.name = Object.keys(tune.all)[0];
-  const keepTune = () => localStorage.setItem("mock.tune3", JSON.stringify(tune.all));
+  const keepTune = () => localStorage.setItem("mock.tune5", JSON.stringify(tune.all));
   const isDev = () => document.body.classList.contains("dev");
   const canSave = (n) => !tune.all[n].def || isDev();
   // Rename and delete: a default profile only in developer mode
@@ -2147,6 +2223,9 @@
     const el = document.getElementById("v" + i);
     val[PARAMS[i][0]] = Number(v); drawFigs();
     el.value = v; el.classList.add("changed"); el.closest(".param").classList.add("chg"); dirty.add(String(i));
+    dirtyShow();
+  }
+  function dirtyShow() {
     dirtyN.textContent = dirty.size; savebar.lastElementChild.previousElementSibling; savebar.classList.add("show");
     dirtyW.textContent = dirty.size > 1 ? " changes" : " change";
     drawTuneProf(); drawGroupDots();
@@ -2154,7 +2233,7 @@
   function clean() { dirty.clear(); savebar.classList.remove("show"); params.querySelectorAll(".val").forEach((e) => e.classList.remove("changed"));
     params.querySelectorAll(".param").forEach((e) => e.classList.remove("chg")); drawGroupDots(); }
   function drawGroupDots() {
-    const groupsChanged = new Set([...dirty].map((i) => PARAMS[i][1]));
+    const groupsChanged = new Set([...dirty].map((i) => (i === "curve" ? "Driving" : PARAMS[i][1])));
     groupSeg.querySelectorAll("button").forEach((b) => b.classList.toggle("chg", groupsChanged.has(b.textContent)));
   }
 
@@ -2374,6 +2453,9 @@
   let recSecs = 10, recTrig = "balance";
   const DLG = {
     tuneAs: () => tuneAsDlg(),
+    curve: () => curveDlg(),
+    curveHelp: () => ({ title: "Speed curve", done: true, body: `<p style="margin-top:0">To change speed, the robot has to lean first. With the curve on, its speed target waits for that and then follows the curve, so it doesn't go over the speed you ask for.</p>
+      <p>Longer, or a higher Expo: smoother, but it stops further on.</p><p class="muted small">Default on, 0.20 s, Expo 50%.</p>` }),
     power: () => ({ title: "Power", body: `<div id="battD">${D.batt("Li-Ion", 3)}</div>
       <div class="r2"><span class="lab">Battery</span><div class="seg" id="bType"><button class="on">Li-Ion</button><button>LiPo</button><button>LiHV</button><button>DC supply</button></div></div>
       <div class="r2" id="cellsRow"><span class="lab">Cells</span><div class="seg" id="bCells"><button>2</button><button class="on">3</button><button>4</button><button>5</button></div></div>
@@ -2955,8 +3037,7 @@
   const felt = (i, v) => (CV ? CV.shaped(v, pm().curves[i]) : shape(v, pm().curves[i].dz / 100, 0));
   const feltB = (b, st) => (b === 6 || b === 7 ? felt(b - 2, st.b[b] || 0) : st.b[b] || 0);
   // The page's own picture of a curve: a stick both ways in one, a trigger as a line
-  let CV = null;
-  const cvReady = import("/src/lib/curve.ts").then((m) => (CV = m));
+  const cvReady = import("/src/lib/curve.ts").then((m) => { CV = m; drawCurveRow(); });
   let pTab = "keys", part = 0, pti = 1, drag = null;
   const both = () => part < 4, curve = () => pm().curves[part];
   const setCurve = (c) => { pm().curves[part] = c; saveMap(); };

@@ -22,10 +22,10 @@
 <text x="618.0" y="204.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">every 100 ms while held</text>
 <rect x="758" y="100" width="214" height="144" rx="10" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.6"/>
 <text x="865.0" y="141.0" font-size="15" fill="#1a7f37" font-weight="650" text-anchor="middle">The robot</text>
-<text x="865.0" y="159.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">top speed, acceleration and</text>
-<text x="865.0" y="177.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">turn rate (Tune tab)</text>
-<text x="865.0" y="195.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">ramp the set points;</text>
-<text x="865.0" y="213.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">the balance law follows</text>
+<text x="865.0" y="159.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">leans at once; the speed</text>
+<text x="865.0" y="177.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">follows (speed curve),</text>
+<text x="865.0" y="195.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">within the Tune tab's</text>
+<text x="865.0" y="213.0" font-size="13" fill="#57606a" font-weight="400" text-anchor="middle">speed and braking limits</text>
 <path d="M218 131L256 150" fill="none" stroke="#8250df" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-purple)"/>
 <path d="M218 213L256 196" fill="none" stroke="#8250df" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-purple)"/>
 <path d="M478 172L516 172" fill="none" stroke="#0969da" stroke-width="2" stroke-linejoin="round" marker-end="url(#h-blue)"/>

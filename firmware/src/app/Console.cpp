@@ -493,7 +493,11 @@ void cmdGet()
     for (int i = 0; i < P_COUNT; ++i) {
         Serial.printf("  %-9s %-8g %s\n", kBalanceParams[i].key, s.target.v[i], kBalanceParams[i].label);
     }
-    if (Settings::balanceDirty(s.target, ControlTask::limits())) Serial.println("  (not saved)");
+    const SpeedCurve c = ControlTask::curve();  // changed on the page only
+    Serial.printf("  %-9s %s, %.2f s, %s\n", "curve", c.on ? "on" : "off", c.time * 0.01f, c.adv ? "points" : "expo");
+    if (!c.adv) Serial.printf("  %-9s %u %%\n", "", c.expo);
+    for (int i = 0; c.adv && i < c.count; ++i) Serial.printf("  %-9s %u %% of the time: %u %%\n", "", c.pts[i][0], c.pts[i][1]);
+    if (Settings::balanceDirty(s.target, c, ControlTask::limits())) Serial.println("  (not saved)");
 }
 void cmdSet(char *arg)
 {
@@ -513,7 +517,7 @@ void cmdSave()
     if (s.state != RunState::Disabled) {
         Serial.println("save: refused, not Disabled");
     } else {
-        Settings::profiles().save(s.target, true);  // the console may save over a default profile
+        Settings::profiles().save(s.target, ControlTask::curve(), true);  // the console may save over a default profile
         const bool ok = Settings::storeProfiles() && Settings::saveLimits(ControlTask::limits());
         Serial.println(ok ? "saved" : "NOT SAVED (NVS error)");
     }

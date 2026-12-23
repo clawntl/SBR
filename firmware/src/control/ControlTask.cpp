@@ -8,6 +8,8 @@
 #include <freertos/task.h>
 #include <math.h>
 
+#include <atomic>
+
 #include "Config.h"
 #include "PinConfig.h"
 #include "app/TelemetryFrame.h"
@@ -32,7 +34,7 @@ constexpr float kDegToRad           = 0.017453292519943f;
 // the ODR (so INTERNAL_FREQ_FINE scales both). Checked with `imu`.
 constexpr float kTsTicksPerSecond   = 46080.0f;
 
-enum class ReqKind : uint8_t { Diag, WhoAmI, Zero, PeakStart, StartDrivers, TestCurrent, ResetTiming, Balance, SetParam, BlendParam, Drive, GyroZero, RefreshDrivers, AccelPose, AccelCal };
+enum class ReqKind : uint8_t { Diag, WhoAmI, Zero, PeakStart, StartDrivers, TestCurrent, ResetTiming, Balance, SetParam, BlendParam, Drive, GyroZero, RefreshDrivers, AccelPose, AccelCal, Curve };
 struct Request {
     ReqKind kind;
     uint32_t arg;
@@ -53,6 +55,14 @@ Vec3 gStartGyroBias;
 AccelCal gStartAccelCal;
 ::Snapshot<AccelCal> gAccelCalIn;  // setAccelCal -> the AccelCal request
 BalanceParams gStartParams;
+
+// The speed curve in use, and its weights: the control task reads one set
+// while setCurve fills the other.
+SpeedCurve gCurve;
+float gWeights[2][SpeedCurve::kMaxTaps];  // internal RAM (.bss)
+int gTaps[2] = {1, 1};
+int gCurveSet = 0;                        // the set last sent
+std::atomic<int> gCurveUsed{0};           // the set the control task uses
 
 void IRAM_ATTR int1Isr(void *)
 {
@@ -660,6 +670,10 @@ void handleRequests(State &s)
             case ReqKind::BlendParam:
                 s.blend.start(s.snap.target, s.snap.params, static_cast<int>(r.arg), r.left, nowMs());
                 break;
+            case ReqKind::Curve:
+                s.balance.setCurve(gWeights[r.arg], gTaps[r.arg]);
+                gCurveUsed.store(static_cast<int>(r.arg), std::memory_order_release);
+                break;
             case ReqKind::TestCurrent:
                 if ((s.snap.state != RunState::Disabled && s.snap.state != RunState::Test) || measuring(s.snap)) break;
                 s.testL  = fminf(fmaxf(r.left, -kTestCurrentMaxA), kTestCurrentMaxA);
@@ -713,6 +727,7 @@ SBR_HOT void controlTask(void *)
     s.init(gStartMountPitch);
     s.snap.params = gStartParams;
     s.snap.target = gStartParams;
+    s.balance.setCurve(gWeights[0], gTaps[0]);
     s.snap.link[0].node = kNodeLeft;
     s.snap.link[1].node = kNodeRight;
     s.snap.int1Ok   = err == ESP_OK;
@@ -790,8 +805,10 @@ uint32_t nextId()
 }  // namespace
 
 bool ControlTask::start(float mountPitch, const Vec3 &gyroBias, const AccelCal &accelCal,
-                        const BalanceParams &params)
+                        const BalanceParams &params, const SpeedCurve &curve)
 {
+    gCurve   = curve;
+    gTaps[0] = curve.weights(gWeights[0]);
     gStartGyroBias = gyroBias;
     gStartAccelCal = accelCal;
     gStartParams     = params;
@@ -801,6 +818,8 @@ bool ControlTask::start(float mountPitch, const Vec3 &gyroBias, const AccelCal &
     return xTaskCreatePinnedToCore(controlTask, "control", 4096, nullptr,
                                    configMAX_PRIORITIES - 2, &gTask, 1) == pdPASS;
 }
+
+bool ControlTask::running() { return gTask != nullptr; }
 
 bool ControlTask::read(Snapshot &out) { return gSnap.version() > 0 && gSnap.read(out); }
 
@@ -879,6 +898,25 @@ bool ControlTask::blendParam(int index, float value)
 {
     return index >= 0 && index < P_COUNT &&
            send({ReqKind::BlendParam, static_cast<uint32_t>(index), 0, gLimits.clamp(index, value)});
+}
+
+const SpeedCurve &ControlTask::curve() { return gCurve; }
+
+bool ControlTask::setCurve(const SpeedCurve &c)
+{
+    if (!c.valid()) return false;
+    if (c == gCurve) return true;
+    // The other set is free once the control task has gone over to the last one
+    for (int i = 0; gCurveUsed.load(std::memory_order_acquire) != gCurveSet; ++i) {
+        if (i >= 20) return false;
+        vTaskDelay(pdMS_TO_TICKS(1));
+    }
+    const int next = 1 - gCurveSet;
+    gTaps[next]    = c.weights(gWeights[next]);
+    if (!send({ReqKind::Curve, static_cast<uint32_t>(next), 0})) return false;
+    gCurveSet = next;
+    gCurve    = c;
+    return true;
 }
 
 const BalanceLimits &ControlTask::limits() { return gLimits; }

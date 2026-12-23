@@ -76,8 +76,13 @@ Notes:
 - **Settings**: Balance, Heading, Driving and Limits, each with a drawing of what it does. Changes act at once; an
   unsaved change shows as a dot on its group and a bar beside the setting, and the bar at the bottom has **Revert**,
   **Save as…** and **Save**. Saving is refused while balancing.
+- **Speed curve** (Driving): to change speed the robot has to lean first. With the curve on, its target speed waits
+  for that and then follows the curve, so it doesn't go over the speed you ask for. **Edit curve** opens it: the time
+  it takes (0.05–0.60 s), and an Expo or points to drag. Longer is smoother but stops further on; the dialog says how
+  far. **Braking** is how fast it slows down: higher stops shorter, with a short surge forwards first. How both work:
+  [the reference generator](how-it-works.md#the-reference-generator).
 - **Tune profiles**: named sets of every setting, kept on the robot, picked above the groups. It comes with
-  **Normal** and **Safe** (Normal's balance settings, gentler driving: 0.4 m/s, 0.6 m/s², 45 °/s). Switch any time,
+  **Normal** and **Safe** (Normal's balance settings, gentler driving: 0.4 m/s, 0.6 m/s², braking 1 m/s², 45 °/s). Switch any time,
   even while it balances: the gains blend in over 0.5 s. Normal and Safe are *default profiles*: they can't be saved
   over, renamed or deleted (**Save as…** makes your own), except in developer mode, which can also make any profile
   a default. Up to 8 profiles.
@@ -94,6 +99,8 @@ Notes:
 ![Tune settings: profiles, lock, files and resets](../images/page-tune-settings.webp)
 
 Which gain fixes which wobble is on the Info tab, and in [Getting started](getting-started.md#when-somethings-wrong).
+
+![The speed curve](../images/page-speed-curve.webp)
 
 ## Drivers
 

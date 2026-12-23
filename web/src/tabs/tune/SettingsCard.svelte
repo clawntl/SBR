@@ -13,17 +13,20 @@
   import Seg from "../../lib/ui/Seg.svelte";
   import Modal from "../../lib/ui/Modal.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
-  import { figure, type Look } from "./figures";
+  import { curveFigure, figure, type Look } from "./figures";
   import TuneSettings from "./TuneSettings.svelte";
+  import SpeedCurveDialog from "./SpeedCurveDialog.svelte";
   import { robot } from "../../lib/robot.svelte";
   import { ask } from "../../lib/ask.svelte";
   import { toast, log } from "../../lib/log.svelte";
   import { storageGet, storageSet } from "../../lib/storage";
   import { dev } from "../../lib/dev.svelte";
+  import type { SpeedCurve } from "../../lib/types";
   import {
     settings, editing, changed, unsavedCount, setValue, save, revert, factoryDefaults, fmtValue,
     setLimits, defaultLimits, exportFile, planImport, applyImport, type Setting, type ImportPlan,
     canChange, useProfile, saveAs, nameProblem, setLocked, profileOf, PROFILES_MAX,
+    curveChanged, curveText, sameCurve, seconds, setCurve, CURVE_DEFAULT,
   } from "../../lib/settings.svelte";
   import { canTune, isOwner, askingFor, ask as askRole, cancelAsk, people } from "../../lib/people.svelte";
 
@@ -40,11 +43,14 @@
 
   const unsaved = $derived(unsavedCount());
   // Groups with unsaved changes (a dot on their tab)
-  const marked = $derived(new Set(settings.list.filter((p) => changed(p)).map((p) => p.group)));
+  const marked = $derived(new Set([...settings.list.filter((p) => changed(p)).map((p) => p.group), ...(curveChanged() ? ["Driving"] : [])]));
   const L = $derived(settings.locked);
   const tunes = $derived(canTune());
   const own = $derived(isOwner());
   const off = $derived(!robot.connected || L || !tunes);
+  // The speed curve: its row is under Braking
+  let curveOpen = $state(false);
+  $effect(() => { if (off || !settings.curve?.on) curveOpen = false; });
   // Watching with an owner here: Ask to tune (or Cancel)
   const askable = $derived(!tunes && !!people.msg?.owner && people.msg.gone < 0);
 
@@ -148,7 +154,7 @@
     toast(`Imported ${n} setting${n === 1 ? "" : "s"}` + (alsoSave ? " and saved" : ": not saved yet"));
     plan = null;
   }
-  const chosen = $derived(plan ? plan.changes.filter((c) => c.use).length : 0);
+  const chosen = $derived(plan ? plan.changes.filter((c) => c.use).length + (plan.curve?.use ? 1 : 0) : 0);
 
   // ---- Slider limits
   let limitsOpen = $state(false);
@@ -241,10 +247,45 @@
                     onclick={(e) => { if (e.detail === 0) setValue(p, v + p.step, true); }}>+</button>
           </div>
         </div>
+        {#if p.key === "brake" && settings.curve}{@render curveRow(settings.curve)}{/if}
       {/each}
     </div>
   {/if}
 </Card>
+
+{#snippet curveRow(c: SpeedCurve)}
+  {@const fig = curveFigure(c)}
+  <div class="param hasfig" class:chg={curveChanged()}>
+    <button type="button" class="fig" title="Speed curve: {fig.cap}" aria-label="Help: Speed curve" onclick={() => (helpKey = "curve")}>
+      <svg viewBox="0 0 120 72" aria-hidden="true">{@html fig.svg}</svg><span class="cap">{fig.cap}</span>
+    </button>
+    <div class="top">
+      <label class="name" for="v-curve">Speed curve<small>{c.on ? seconds(c.t) : "Off"}</small></label>
+      <button type="button" class="info" class:on={helpKey === "curve"} aria-label="Help: Speed curve" onclick={() => (helpKey = "curve")}>i</button>
+      <input id="v-curve" type="checkbox" role="switch" class="switch" checked={c.on} disabled={off}
+             onchange={(e) => setCurve({ ...c, on: e.currentTarget.checked }, true)} />
+    </div>
+    <div class="ctl"><button type="button" class="btn sm wide" disabled={off || !c.on} onclick={() => (curveOpen = true)}>Edit curve</button></div>
+  </div>
+{/snippet}
+
+{#if curveOpen && settings.curve}<SpeedCurveDialog curve={settings.curve} onclose={() => (curveOpen = false)} />{/if}
+
+{#if helpKey === "curve" && settings.curve}
+  {@const c = settings.curve}
+  {@const fig = curveFigure(c)}
+  <Modal title="Speed curve" done onclose={() => (helpKey = "")}>
+    <div class="gfig"><svg viewBox="0 0 120 72" aria-hidden="true">{@html fig.svg}</svg><span>{fig.cap}</span></div>
+    <p class="lead">To change speed, the robot has to lean first. With the curve on, its speed target waits for that and then
+      follows the curve, so it doesn't go over the speed you ask for.</p>
+    <p class="lead">Longer, or a higher Expo: smoother, but it stops further on.</p>
+    <p class="fine">Default on, {curveText(CURVE_DEFAULT)}.</p>
+    {#snippet actions()}
+      <button type="button" class="btn ghost" disabled={off || sameCurve(c, CURVE_DEFAULT)}
+              onclick={() => setCurve(structuredClone(CURVE_DEFAULT), true)}>Use the default</button>
+    {/snippet}
+  </Modal>
+{/if}
 
 <div class="savebar" class:show={settings.dirty && robot.connected} role="status">
   <!-- A phone upright: "2 unsaved", so three buttons fit -->
@@ -307,7 +348,7 @@
         </select></div>
     {/if}
     {#if plan.fwWarning}<div class="callout">{plan.fwWarning}</div>{/if}
-    {#if plan.changes.length}
+    {#if plan.changes.length || plan.curve}
       <h4>Will change</h4>
       <table class="imp">
         <tbody>
@@ -322,6 +363,14 @@
               <td class="num"><b>{fmtValue(c.p, c.to)}</b></td>
             </tr>
           {/each}
+          {#if plan.curve}
+            <tr>
+              <td><input type="checkbox" bind:checked={plan.curve.use} aria-label="Speed curve" /></td>
+              <td>Speed curve</td>
+              <td class="num">{curveText(plan.curve.from)}</td><td>→</td>
+              <td class="num"><b>{curveText(plan.curve.to)}</b></td>
+            </tr>
+          {/if}
         </tbody>
       </table>
     {:else}
@@ -430,6 +479,7 @@
     font-weight: 700; font-size: 17px; flex: none; touch-action: manipulation; user-select: none; -webkit-user-select: none;
   }
   .step:disabled { opacity: .45; }
+  .ctl .wide { flex: 1; }
   .savebar {
     position: fixed; left: 50%; bottom: calc(16px + var(--nav) + var(--dockpad) + env(safe-area-inset-bottom));
     /* Away: under the tab bar too, and out of reach of taps */

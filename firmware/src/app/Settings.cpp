@@ -135,7 +135,7 @@ static BalanceParams loadOldBalance()
 
 void Settings::loadProfiles()
 {
-    static uint8_t blob[ProfileList::kBlobSize + 64];  // room for a blob from firmware with more settings
+    static uint8_t blob[ProfileList::kBlobSize + 256];  // room for a blob from firmware with more settings
     size_t n     = 0;
     bool updated = false;
     Preferences p;
@@ -235,8 +235,9 @@ bool Settings::saveLimits(const BalanceLimits &l)
     return ok;
 }
 
-bool Settings::balanceDirty(const BalanceParams &b, const BalanceLimits &l)
+bool Settings::balanceDirty(const BalanceParams &b, const SpeedCurve &c, const BalanceLimits &l)
 {
+    if (c != gProfiles.current().c) return true;
     for (int i = 0; i < P_COUNT; ++i) {
         if (b.v[i] != gProfiles.current().p.v[i] || l.lo[i] != gSavedLimits.lo[i] || l.hi[i] != gSavedLimits.hi[i]) return true;
     }

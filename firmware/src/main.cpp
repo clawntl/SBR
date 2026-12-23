@@ -50,8 +50,8 @@ bool startControl(bool verbose)
                        "(check Config.h, spec 7.1)");
     }
     ControlTask::setLimits(Settings::loadLimits());
-    const BalanceParams params = Settings::profiles().current().p;
-    if (ControlTask::start(mount, Settings::loadGyroBias(), Settings::loadAccelCal(), params)) return true;
+    const TuneProfile &tune = Settings::profiles().current();
+    if (ControlTask::start(mount, Settings::loadGyroBias(), Settings::loadAccelCal(), tune.p, tune.c)) return true;
     Serial.println("control task: start FAILED");
     return true;  // not the IMU: trying again won't help
 }

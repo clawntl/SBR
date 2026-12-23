@@ -36,10 +36,10 @@ void test_defaults_protected_unless_dev()
 {
     ProfileList l = fresh();
     BalanceParams p;
-    TEST_ASSERT_NOT_NULL(l.save(p, false));
+    TEST_ASSERT_NOT_NULL(l.save(p, SpeedCurve(), false));
     TEST_ASSERT_NOT_NULL(l.rename("Safe", "Gentle", false));
     TEST_ASSERT_NOT_NULL(l.remove("Safe", false));
-    TEST_ASSERT_NOT_NULL(l.saveAs("Safe", false, p, false));
+    TEST_ASSERT_NOT_NULL(l.saveAs("Safe", false, p, SpeedCurve(), false));
     TEST_ASSERT_NULL(l.rename("Safe", "Gentle", true));
     TEST_ASSERT_NULL(l.remove("Gentle", true));
     TEST_ASSERT_EQUAL(1, l.count());
@@ -51,10 +51,10 @@ void test_save_as_copy_rename_delete()
     ProfileList l = fresh();
     BalanceParams p;
     p.set(P_VMAX, 1.2f);
-    TEST_ASSERT_NULL(l.saveAs("Kitchen floor", false, p, false));
+    TEST_ASSERT_NULL(l.saveAs("Kitchen floor", false, p, SpeedCurve(), false));
     TEST_ASSERT_EQUAL_STRING("Kitchen floor", l.current().name);
     TEST_ASSERT_EQUAL_FLOAT(1.2f, l.current().p.v[P_VMAX]);
-    TEST_ASSERT_NULL(l.save(p, false));  // own profiles can be saved over
+    TEST_ASSERT_NULL(l.save(p, SpeedCurve(), false));  // own profiles can be saved over
 
     // A copy goes right after its original, as an ordinary profile
     TEST_ASSERT_NULL(l.copy("Normal", "Normal copy"));
@@ -89,10 +89,10 @@ void test_at_most_eight()
     char name[8] = "P0";
     for (int i = 0; i < 6; ++i) {
         name[1] = static_cast<char>('0' + i);
-        TEST_ASSERT_NULL(l.saveAs(name, false, p, false));
+        TEST_ASSERT_NULL(l.saveAs(name, false, p, SpeedCurve(), false));
     }
     TEST_ASSERT_EQUAL(8, l.count());
-    TEST_ASSERT_NOT_NULL(l.saveAs("One more", false, p, false));
+    TEST_ASSERT_NOT_NULL(l.saveAs("One more", false, p, SpeedCurve(), false));
     TEST_ASSERT_NOT_NULL(l.copy("Normal", "One more"));
 }
 
@@ -100,7 +100,7 @@ void test_put_defaults_back()
 {
     ProfileList l = fresh();
     BalanceParams p;
-    TEST_ASSERT_NULL(l.saveAs("Mine", false, p, false));
+    TEST_ASSERT_NULL(l.saveAs("Mine", false, p, SpeedCurve(), false));
     TEST_ASSERT_NULL(l.remove("Normal", true));
     TEST_ASSERT_NULL(l.setDefault("Safe", false));
     TEST_ASSERT_NULL(l.putDefaultsBack());
@@ -120,7 +120,7 @@ void test_update_rest_once_for_untouched_defaults()
     old.set(P_ACCEL, 0.65f);
     ProfileList l;
     l.makeDefaults(old);
-    TEST_ASSERT_NULL(l.saveAs("Lino", false, old, false));
+    TEST_ASSERT_NULL(l.saveAs("Lino", false, old, SpeedCurve(), false));
     TEST_ASSERT_TRUE(l.updateRest());
     for (int i = 0; i < 2; ++i) {
         TEST_ASSERT_EQUAL_FLOAT(0.12f, l.at(i).p.v[P_POS]);
@@ -142,10 +142,10 @@ void test_pack_unpack()
     ProfileList l = fresh();
     BalanceParams p;
     p.set(P_HEADING, 0.5f);
-    l.saveAs("Lino", false, p, false);
+    l.saveAs("Lino", false, p, SpeedCurve(), false);
     uint8_t blob[ProfileList::kBlobSize];
     const size_t n = l.pack(blob, sizeof(blob));
-    TEST_ASSERT_EQUAL(ProfileList::kHead + 3 * ProfileList::kEntry, n);
+    TEST_ASSERT_EQUAL(ProfileList::kHead + 3 * (ProfileList::kEntry + ProfileList::kCurve) + 1, n);
 
     ProfileList back;
     TEST_ASSERT_TRUE(back.unpack(blob, n));
@@ -157,7 +157,7 @@ void test_pack_unpack()
     TEST_ASSERT_EQUAL_FLOAT(7.0f, back.at(0).p.v[P_TILT]);
 
     // Bad blobs leave the list as it was
-    TEST_ASSERT_FALSE(back.unpack(blob, n - 1));
+    TEST_ASSERT_FALSE(back.unpack(blob, ProfileList::kHead + 3 * ProfileList::kEntry - 1));
     blob[0] = 99;
     TEST_ASSERT_FALSE(back.unpack(blob, n));
     TEST_ASSERT_EQUAL(3, back.count());
@@ -168,8 +168,8 @@ void test_unpack_older_blob_gives_new_settings_defaults()
     ProfileList l = fresh();
     uint8_t full[ProfileList::kBlobSize];
     l.pack(full, sizeof(full));
-    // The same with one setting fewer per profile, as an older firmware wrote it
-    const int fewer = P_COUNT - 1;
+    // The same without the last two settings, as a much older firmware would have written it
+    const int fewer = P_TURNMAX;
     const size_t entry = 36 + 4 * fewer;
     uint8_t old[ProfileList::kBlobSize];
     memcpy(old, full, ProfileList::kHead);
@@ -177,8 +177,56 @@ void test_unpack_older_blob_gives_new_settings_defaults()
     for (int i = 0; i < 2; ++i) memcpy(old + ProfileList::kHead + i * entry, full + ProfileList::kHead + i * ProfileList::kEntry, entry);
     ProfileList back;
     TEST_ASSERT_TRUE(back.unpack(old, ProfileList::kHead + 2 * entry));
-    TEST_ASSERT_EQUAL_FLOAT(kBalanceParams[P_COUNT - 1].def, back.at(1).p.v[P_COUNT - 1]);
+    TEST_ASSERT_EQUAL_FLOAT(kBalanceParams[P_TURNMAX].def, back.at(1).p.v[P_TURNMAX]);
     TEST_ASSERT_EQUAL_FLOAT(7.0f, back.at(1).p.v[P_TILT]);
+}
+
+// A blob from 0.13 (12 settings, no curves): the firmware's own profiles get
+// the new braking and curve, the user's go on driving as they did.
+void test_unpack_blob_from_before_the_speed_curve()
+{
+    ProfileList l = fresh();
+    BalanceParams mine;
+    mine.set(P_ACCEL, 0.65f);
+    l.saveAs("Lino", false, mine, SpeedCurve(), false);
+    uint8_t full[ProfileList::kBlobSize], old[ProfileList::kBlobSize];
+    l.pack(full, sizeof(full));
+    const size_t entry = 36 + 4 * 12;
+    memcpy(old, full, ProfileList::kHead);
+    old[3] = 12;
+    for (int i = 0; i < 3; ++i) memcpy(old + ProfileList::kHead + i * entry, full + ProfileList::kHead + i * ProfileList::kEntry, entry);
+    ProfileList back;
+    TEST_ASSERT_TRUE(back.unpack(old, ProfileList::kHead + 3 * entry));
+    TEST_ASSERT_EQUAL_FLOAT(1.5f, back.at(0).p.v[P_BRAKE]);
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, back.at(1).p.v[P_BRAKE]);
+    TEST_ASSERT_EQUAL_FLOAT(0.65f, back.at(2).p.v[P_BRAKE]);
+    TEST_ASSERT_TRUE(back.at(0).c == SpeedCurve() && back.at(1).c == SpeedCurve());
+    TEST_ASSERT_EQUAL(0, back.at(2).c.on);
+}
+
+void test_curve_kept_with_its_profile()
+{
+    ProfileList l = fresh();
+    SpeedCurve c;
+    c.adv   = 1;
+    c.count = 2;
+    c.time  = 35;
+    c.pts[0][0] = 40;
+    c.pts[0][1] = 10;
+    c.pts[1][0] = c.pts[1][1] = 100;
+    l.saveAs("Lino", false, BalanceParams(), c, false);
+    l.copy("Lino", "Lino 2");
+    uint8_t blob[ProfileList::kBlobSize];
+    const size_t n = l.pack(blob, sizeof(blob));
+    ProfileList back;
+    TEST_ASSERT_TRUE(back.unpack(blob, n));
+    TEST_ASSERT_TRUE(back.current().c == c && back.at(3).c == c);
+    TEST_ASSERT_TRUE(back.at(0).c == SpeedCurve());
+    // A curve that isn't one: off, the rest of the profile as it was
+    blob[ProfileList::kHead + 4 * ProfileList::kEntry + 1 + 2 * ProfileList::kCurve + 1] = 200;
+    TEST_ASSERT_TRUE(back.unpack(blob, n));
+    TEST_ASSERT_EQUAL(0, back.current().c.on);
+    TEST_ASSERT_TRUE(back.at(3).c == c);
 }
 
 void test_blend_smooth_over_half_a_second()
@@ -220,6 +268,8 @@ int main()
     RUN_TEST(test_update_rest_once_for_untouched_defaults);
     RUN_TEST(test_pack_unpack);
     RUN_TEST(test_unpack_older_blob_gives_new_settings_defaults);
+    RUN_TEST(test_unpack_blob_from_before_the_speed_curve);
+    RUN_TEST(test_curve_kept_with_its_profile);
     RUN_TEST(test_blend_smooth_over_half_a_second);
     return UNITY_END();
 }

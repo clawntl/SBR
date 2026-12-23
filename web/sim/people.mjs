@@ -226,7 +226,7 @@ export class People {
 /** What a command needs (firmware needOf); the rest: the owner. */
 export function needOf(m) {
   if (m.cmd === "pause" || m.cmd === "motorRetry") return "pause";
-  if (["set", "load", "capture", "captureCancel", "profileValues"].includes(m.cmd)) return "tune";
+  if (["set", "curve", "load", "capture", "captureCancel", "profileValues"].includes(m.cmd)) return "tune";
   if (m.cmd === "profile" && m.op === "use") return "tune";
   return "own";
 }

@@ -67,7 +67,7 @@ try {
 
   // ---- The first device sets the owner password; the dialog can't be skipped
   const DLG_TITLE = `document.querySelector('[role="dialog"]')?.getAttribute("aria-label") ?? ""`;
-  check("people: first device asked to set a password", (await page.eval(DLG_TITLE)) === "Set an owner password");
+  check("people: first device asked to set a password", await until(async () => (await page.eval(DLG_TITLE)) === "Set an owner password", 10000));  // the server may still be compiling the page
   await page.eval(`dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))`);
   await sleep(200);
   check("people: Escape doesn't skip it, no Cancel", (await page.eval(DLG_TITLE)) === "Set an owner password"
@@ -371,6 +371,72 @@ try {
   check("Save as: a new profile, in use, nothing unsaved", await until(async () => { const r = await sim();
     return r.profile === "Kitchen floor" && r.profiles.length === 3 && !r.profiles[2].def; }, 3000)
     && await until(() => page.eval(`getComputedStyle(document.querySelector(".savebar")).visibility === "hidden"`), 2000));
+  // ---- Braking and the speed curve (Driving), saved with the profile
+  await press("Driving", `document.querySelector(".seg.groups")`);
+  await sleep(150);
+  const rows = `[...document.querySelectorAll(".param .name")].map((n) => n.firstChild.textContent.trim())`;
+  check("Driving: Braking under Acceleration, then the speed curve", (await page.eval(`${rows}.join()`)) === "Top speed,Acceleration,Braking,Speed curve,Turn rate",
+    await page.eval(`${rows}.join()`));
+  check("speed curve: on as it comes (0.20 s, Expo 50%)", await until(async () => JSON.stringify((await sim()).curve) === `{"on":true,"t":0.2,"ex":50,"adv":false,"pts":[]}`, 2000));
+  const CDLG = `document.querySelector('[role="dialog"][aria-label="Speed curve"]')`;
+  const slideTo = (label, v) => page.eval(`(() => { const i = [...${CDLG}.querySelectorAll(".cs")].find((l) => l.textContent.trim().startsWith(${JSON.stringify(label)})).querySelector("input");
+    i.value = ${v}; i.dispatchEvent(new Event("input", { bubbles: true })); return i.disabled; })()`);
+  await press("Edit curve");
+  await sleep(200);
+  check("speed curve: no deadzone, the time under the graph", await page.eval(`!/Deadzone/.test(${CDLG}.textContent) && !${CDLG}.querySelector(".now")
+    && ${CDLG}.querySelectorAll(".hd").length === 1 && ${CDLG}.querySelector(".axis").textContent.endsWith("0.20 s")`));
+  await slideTo("Time", 0.35);
+  await slideTo("Expo", 20);
+  check("speed curve: the sliders change it on the robot", await until(async () => { const c = (await sim()).curve; return c.t === 0.35 && c.ex === 20; }, 2000));
+  await press("Points", CDLG);
+  await sleep(150);
+  await slideTo("Point speed", 40);
+  check("speed curve: points", await until(async () => { const c = (await sim()).curve; return c.adv && c.pts.length === 4 && c.pts[1][1] === 40 && c.pts[3].join() === "100,100"; }, 2000),
+    JSON.stringify((await sim()).curve));
+  // Its last point stays at 100%: dragged down it doesn't move
+  await page.eval(`(() => { const s = ${CDLG}.querySelector("svg"), r = s.getBoundingClientRect(), at = (x, y, type) => s.dispatchEvent(new PointerEvent(type,
+      { bubbles: true, pointerId: 1, pointerType: "touch", clientX: r.left + r.width * x / 100, clientY: r.top + r.height * y / 100 }));
+    s.setPointerCapture = () => {}; at(93, 7, "pointerdown"); at(93, 60, "pointermove"); at(93, 60, "pointerup"); })()`);
+  await sleep(300);
+  check("speed curve: it always ends at the speed asked for", (await sim()).curve.pts[3].join() === "100,100"
+    && await page.eval(`[...${CDLG}.querySelectorAll(".cs input")].slice(1).every((i) => i.disabled)`));
+  check("speed curve: the dialog fits", await page.eval(`(() => { const b = ${CDLG}.querySelector(".body"); return b.scrollWidth <= b.clientWidth; })()`));
+  await press("Done", CDLG);
+  check("speed curve: one unsaved change, on its row and group", await until(() => page.eval(`/^1 unsaved/.test(document.querySelector(".savebar").textContent.trim())
+    && document.querySelectorAll(".param.chg").length === 1 && !!document.querySelector(".seg.groups button.on.mark")`), 2000));
+  await press("Revert", `document.querySelector(".savebar")`);
+  check("speed curve: Revert puts it back", await until(async () => { const c = (await sim()).curve; return c.t === 0.2 && !c.adv; }, 2000)
+    && await until(async () => (await bar()).off, 2000));
+  await page.click("#v-curve");
+  check("speed curve: off, and Edit curve with it", await until(async () => (await sim()).curve.on === false, 2000)
+    && await page.eval(`[...document.querySelectorAll(".param button")].find((b) => b.textContent.trim() === "Edit curve").disabled`));
+  await press("Save", `document.querySelector(".savebar")`);  // the first one that starts so: Save as
+  await sleep(200);
+  await press("Cancel", TDLG);
+  await page.eval(`[...document.querySelectorAll(".savebar button")].find((b) => b.textContent.trim() === "Save").click()`);
+  check("speed curve: saved with the profile", await until(async () => (await bar()).off, 3000));
+  await pickProf("Normal");
+  check("speed curve: Normal has its own", await until(async () => (await sim()).curve.on === true, 3000)
+    && await until(() => page.eval(`${profSel}.value === "Normal" && document.querySelector("#v-curve").checked`), 2000));
+  await pickProf("Kitchen floor");
+  check("speed curve: and this profile its own", await until(async () => (await sim()).curve.on === false, 3000));
+  await page.click('[aria-label="Help: Speed curve"]');
+  await sleep(150);
+  await press("Use the default", TDLG);
+  await press("Done", TDLG);
+  check("speed curve: Use the default", await until(async () => (await sim()).curve.on === true, 2000));
+  // From a settings file: shown in the list, set on Import
+  await page.eval(`(() => { const inp = document.querySelector('input[type=file][accept*="json"]'), dt = new DataTransfer();
+    dt.items.add(new File([JSON.stringify({ type: "ebs-sbr-settings", format: 2, settings: { brake: 1.2 }, curve: { on: true, t: 0.4, ex: 0, adv: false, pts: [] } })], "s.json"));
+    inp.files = dt.files; inp.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+  check("import: the speed curve in the list", await until(() => page.eval(`/Speed curve\\s*0.20 s, Expo 50%\\s*→\\s*0.40 s, Expo 0%/.test(${TDLG}?.textContent ?? "")`), 2000),
+    await page.eval(`${TDLG}?.querySelector("table")?.textContent ?? "no dialog"`));
+  await press("Import", `${TDLG}.querySelector(".actions")`);
+  check("import: braking and the curve set", await until(async () => { const r = await sim(); return r.values.brake === 1.2 && r.curve.t === 0.4 && r.curve.ex === 0; }, 2000));
+  await press("Revert", `document.querySelector(".savebar")`);
+  await until(async () => (await bar()).off, 2000);
+  await press("Balance", `document.querySelector(".seg.groups")`);
+  await sleep(150);
   // Tune settings: rename, copy, delete
   await page.click('[aria-label="Tune settings"]');
   await sleep(200);

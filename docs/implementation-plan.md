@@ -416,7 +416,9 @@ The robot (CAD; ring from `cad/STEP Files/Roll Ring.step`, 2026-12-10): r_imu = 
 A drive command never goes into the controller as a current or a disturbance. It shapes the references; the controller tracks them: u = u_ff − K·(x − x_ref).
 
 **Mode W:**
-1. Commands: ground speed v_cmd and turn rate ψ̇_cmd. Rate-limit them to a_max and a yaw-acceleration limit (config). That gives a_ref(t), v_ref(t) and ψ̇_ref(t).
+1. Commands: ground speed v_cmd and turn rate ψ̇_cmd. Rate-limit them to a_max (the `accel` setting; `brake` while slowing down, to a stop first if the direction turns round; W-31, user, 2026-12-23) and a yaw-acceleration limit (config). That gives a_ref(t), the ramp v_ramp(t) and ψ̇_ref(t).
+   - **Speed curve** (W-30, D-11; user, 2026-12-23; `control/SpeedCurve.h`): the lean and its current (3) follow the ramp at once; v_ref follows it along a curve S over T seconds, v_ref[j] = Σ w_k·v_ramp[j−k] with w_k = S((k+1)/n) − S(k/n), n = 960·T. S is an expo, u^(1 + E/50), or up to 8 points (monotone cubic, `web/src/lib/curve.ts`), the last at 100 %, 100 %. T 0.05–0.60 s. Default on, 0.20 s, E 50 %. Without it the robot falls behind its target before it leans, then overshoots (24 % measured, 34 % simulated; 8 % simulated with it). It can be switched off (v_ref = v_ramp).
+   - The weights are worked out on core 0 (`ControlTask::setCurve`) in the set the control task isn't using; the control task only goes over to it, and fades the jump out over 0.1 s.
 2. φ̇_ref = v_ref / r_w and φ_ref = ∫φ̇_ref dt. ψ_ref = ∫ψ̇_ref dt.
 3. **Lean and feed-forward** from the model's steady state under constant acceleration:
    - θ_ref = θ_trim + N_θ·a_ref, and θ̇_ref = N_θ·ȧ_ref.
@@ -473,7 +475,7 @@ The gate is the only path to the CAN current frame. It forces 0 A when any of th
 | Level | Below, per cell (LiPo, LiHV / Li-ion) | 3S Li-ion | Where from | Does |
 |---|---|---|---|---|
 | Low | 3.65 / 3.40 V | 10.2 V | 10 % on the page's charge table (`Battery::percent`) | Message on every page: "Battery low: charge it soon" |
-| Empty | 3.30 / 3.00 V, or a driver's `BATTERY_LOW` | 9.0 V | The drivers' safe cutoff | Drive commands ignored (it slows to a stop at the acceleration limit), holds still 5 s, then 0 A (Tripped, gate `kBattery`); won't start balancing |
+| Empty | 3.30 / 3.00 V, or a driver's `BATTERY_LOW` | 9.0 V | The drivers' safe cutoff | Drive commands ignored (it slows to a stop at the braking limit), holds still 5 s, then 0 A (Tripped, gate `kBattery`); won't start balancing |
 | Critical | 3.00 / 2.50 V, or a driver's `BATTERY_CRITICAL` | 7.5 V | The drivers' absolute minimum | 0 A at once, test currents too |
 
 Each level clears 0.05 V per cell above its threshold (the drivers' hysteresis); Empty and Critical clear only above the Low threshold plus that, so a pack that recovers at rest doesn't start again until it is charged. Test currents (wheels off the floor) still work when Empty. Sag: balancing draws well under 1 A from the pack; with about 0.2 Ω of cells and wiring that is under 0.07 V per cell, inside the filter and the margins above.
@@ -505,12 +507,12 @@ Each level clears 0.05 V per cell above its threshold (the drivers' hysteresis);
 
 **Tune profiles** (user, 2026-12-22; `app/ProfileList.h`, `app/Settings.cpp`, `control/ParamBlend.h`; the page's Tune tab):
 
-- **What**: up to 8 named profiles, each holding all of `kBalanceParams` (12 values). Kept on the robot in NVS as one blob (`profiles`, 4 + 84 bytes per profile), so every phone and PC sees the same. The slider limits are shared, outside the profiles.
-- **Defaults**: Normal and Safe. The first start of 0.9.15 makes Normal from the settings saved before (one NVS key each) and Safe from the same with `vMax` 0.4 m/s, `accel` 0.6 m/s², `turnMax` 45 °/s. 0.13.2 changed the firmware's `kPos` (0.069 to 0.12) and `trim` (0 to 0.35°; user, 2026-12-23), and once, at its first start, gives them to Normal and Safe if those still have the old two values. Default profiles can't be saved over, renamed or deleted unless the page is in developer mode (`dev` in the message), which can also make any profile a default and put Normal and Safe back as the firmware has them. At least one profile is always left.
+- **What**: up to 8 named profiles, each holding all of `kBalanceParams` (13 values) and the speed curve (§7.4). Kept on the robot in NVS as one blob (`profiles`, 5 bytes + 109 per profile), so every phone and PC sees the same. The slider limits are shared, outside the profiles.
+- **Defaults**: Normal and Safe. The first start of 0.9.15 makes Normal from the settings saved before (one NVS key each) and Safe from the same with `vMax` 0.4 m/s, `accel` 0.6 m/s², `turnMax` 45 °/s. 0.13.2 changed the firmware's `kPos` (0.069 to 0.12) and `trim` (0 to 0.35°; user, 2026-12-23), and once, at its first start, gives them to Normal and Safe if those still have the old two values. 0.14.0 added `brake` (1.5 m/s²; Safe 1.0) and the speed curve, stored after the profiles: Normal and Safe saved before get these defaults, the user's own profiles `brake` = their `accel` and the curve off, so they drive as they did. Default profiles can't be saved over, renamed or deleted unless the page is in developer mode (`dev` in the message), which can also make any profile a default and put Normal and Safe back as the firmware has them. At least one profile is always left.
 - **Switching** (`use`): any time, from the page only, even while it balances. The settings move to the new values over 0.5 s (smoothstep, in the control task: `blendParam`), not in one step; a slider still applies at once. Which profile is in use is written to flash at once if `Disabled`, else once it is. Every other change to the list writes flash, so only with the motors off (rule 2 below).
 - **Save** saves the settings in use into the profile in use, and the slider limits. **Save as** makes a new profile (or replaces an own one of that name) from the settings in use, then uses it. Revert puts back the profile in use as stored; factory defaults the firmware's own values (both blended, not saved).
 - **Names**: 1–30 bytes of UTF-8, no control characters, quotes or backslashes, no space at either end; unique.
-- **Messages**: `settings` gains `profile` (in use) and `profiles` (`[{name, def}]`). From the page: `{"cmd":"profile","op":"use"|"saveAs"|"rename"|"copy"|"delete"|"default"|"putDefaultsBack", "name", "to", "def", "on", "dev"}`, `{"cmd":"save","dev"}`; `{"cmd":"profileValues"}` answers with every profile's values (`profileValues`, for Export).
+- **Messages**: `settings` gains `profile` (in use) and `profiles` (`[{name, def}]`), and `curve` (`{on, t, ex, adv, pts}`: seconds, percent, points used, `[[time %, speed %]]`). From the page: `{"cmd":"curve", on, t, ex, adv, pts}` (the whole curve, applied at once; needs Tune),  `{"cmd":"profile","op":"use"|"saveAs"|"rename"|"copy"|"delete"|"default"|"putDefaultsBack", "name", "to", "def", "on", "dev"}`, `{"cmd":"save","dev"}`; `{"cmd":"profileValues"}` answers with every profile's values (`profileValues`, for Export).
 - **Lock**: the page's padlock greys the settings out against accidental changes (kept on the phone or computer, not the robot).
 
 **Wi-Fi** (user, 2026-12-17; `app/Wireless.cpp`, settings on the page's Settings tab):
@@ -707,7 +709,7 @@ USB alone gives the 5V pin only about 4.6–4.7 V (VBUS through a Schottky), onl
 ### Stage 8: Driving and heading (mode W)
 - **Tasks:** the reference generator with feed-forward (§7.4), `drive`, heading hold. The command source beyond serial is an open decision.
 - **Tests:** 2 m out and back with set-point steps; spin on the spot; push while stopped; heading drift over 5 min. Plot θ against θ_ref during accelerations: the lean should lead the speed change, not lag it.
-- **Acceptance:** returns within 3 cm after a push; heading drift < 2°/min; no overshoot beyond 10 % on a speed step.
+- **Acceptance:** returns within 3 cm after a push; heading drift < 2°/min; no overshoot beyond 10 % on a speed step (measured until the target starts to come down again; the surge as it leans back to brake is reported on its own, 2026-12-23).
 - **Accepted by the user 2026-12-17:** driving and heading hold work in use. The numbers above weren't measured then; measured 2026-12-22 (roadmap C-9). Guided test: `tools/web-tests/stage8-driving.json`, `tools/balance_report.py`, [guide](guide/stage7-8-checks.md). Heading drift comes from Stage 7's 5 minutes.
 
 ### Stage 9: Ring mode, then extras

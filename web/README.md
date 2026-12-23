@@ -126,6 +126,10 @@ the robot's first profiles.
 - `src/lib/ui/`: shared components (card, segmented control, dialog, chart,
   icons, toast). A sub-menu is a dialog (`Modal.svelte`), not a pop-down menu.
 - `src/tabs/tune/figures.ts`: the small drawings beside the Tune sliders.
+- `src/tabs/tune/SpeedCurveDialog.svelte`: the speed curve's dialog. The curve itself is in
+  `settings.svelte.ts` (`curve`, `setCurve`; the whole curve goes in one message).
+- `src/lib/ui/CurveEdit.svelte`: a curve to edit (graph, Expo or points, sliders), for the
+  speed curve and the controller's inputs.
 - `src/tabs/tune/TuneSettings.svelte`: the Settings card's ⋯ dialog (tune profiles, lock, files, resets).
 - `sim/`: the simulated robot (dev and preview servers only).
 - `tools/`: screenshots and page tests (`cdp.mjs` drives the browser).

@@ -24,6 +24,8 @@ const SIM_NETS = [
 ];
 // As WifiText::hostName: "SBR-1A2B" -> "sbr-1a2b".
 const hostName = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "sbr";
+// The speed curve as the firmware comes (firmware/src/control/SpeedCurve.h)
+const CURVE = { on: true, t: 0.2, ex: 50, adv: false, pts: [] };
 const WHEEL_R = 0.029;  // kWheelRadiusM, firmware/include/Config.h
 
 function readVersion(repo) {
@@ -69,11 +71,12 @@ class Robot {
     this.repo = repo;
     this.schema = readSchema(repo);
     this.values = Object.fromEntries(this.schema.map((d) => [d.key, d.default]));
+    this.curve = structuredClone(CURVE);
     this.limits = Object.fromEntries(this.schema.map((d) => [d.key, [d.min, d.max]]));
     this.saved = { limits: structuredClone(this.limits) };
     // Tune profiles (firmware/src/app/ProfileList.h): each holds every setting
-    this.profiles = [{ name: "Normal", def: true, values: { ...this.values } },
-      { name: "Safe", def: true, values: this.safe(this.values) }];
+    this.profiles = [{ name: "Normal", def: true, values: { ...this.values }, curve: structuredClone(CURVE) },
+      { name: "Safe", def: true, values: this.safe(this.values), curve: structuredClone(CURVE) }];
     this.use = 0;
     this.state = "paused";          // paused | waiting | balancing | tipped
     this.stateSince = Date.now();
@@ -160,7 +163,8 @@ class Robot {
     const still = this.bg.level === "empty" || this.bg.level === "critical";
     const vMax = this.get("vMax") || 0.5, accel = this.get("accel") || 1, turnMax = this.get("turnMax") || 180;
     const vWant = active && !still ? jy * vMax : 0;
-    const dv = Math.max(-accel * dt, Math.min(accel * dt, vWant - this.v));
+    const slower = Math.abs(vWant) < Math.abs(this.v) || vWant * this.v < 0, a = slower ? this.get("brake") || accel : accel;
+    const dv = Math.max(-a * dt, Math.min(a * dt, vWant - this.v));
     this.acc = dt > 0 ? dv / dt : 0;
     this.v = active ? this.v + dv : 0;
     this.phi += (this.v / WHEEL_R) * dt;
@@ -273,12 +277,12 @@ class Robot {
   }
 
   settings() {
-    const dirty = JSON.stringify([this.values, this.limits]) !== JSON.stringify([this.profiles[this.use].values, this.saved.limits]);
-    return { type: "settings", values: { ...this.values }, limits: structuredClone(this.limits), dirty,
+    const dirty = JSON.stringify([this.values, this.curve, this.limits]) !== JSON.stringify([this.profiles[this.use].values, this.profiles[this.use].curve, this.saved.limits]);
+    return { type: "settings", values: { ...this.values }, limits: structuredClone(this.limits), curve: structuredClone(this.curve), dirty,
       profile: this.profiles[this.use].name, profiles: this.profiles.map(({ name, def }) => ({ name, def })) };
   }
 
-  safe(v) { return { ...v, vMax: 0.4, accel: 0.6, turnMax: 45 }; }
+  safe(v) { return { ...v, vMax: 0.4, accel: 0.6, brake: 1, turnMax: 45 }; }
   find(name) { return this.profiles.findIndex((x) => x.name === name); }
   /** Null if the name will do, else why not (ProfileList::checkName). */
   checkName(n) {
@@ -289,7 +293,7 @@ class Robot {
     return null;
   }
   /** Values of the profile in use, clamped to the sliders (blended on the robot). */
-  applyProfile() { this.values = { ...this.profiles[this.use].values }; this.clampAll(); }
+  applyProfile() { this.values = { ...this.profiles[this.use].values }; this.curve = structuredClone(this.profiles[this.use].curve); this.clampAll(); }
 
   profileCommand(m) {
     const P = this.profiles, dev = m.dev === true;
@@ -309,7 +313,7 @@ class Robot {
       if (!why && i >= 0 && P[i].def && !dev) why = "That's a default profile: pick another name";
       if (!why && i < 0 && P.length >= 8) why = "No room: 8 profiles at most";
       if (!why) {
-        const prof = { name: m.name, def: dev && m.def === true, values: { ...this.values } };
+        const prof = { name: m.name, def: dev && m.def === true, values: { ...this.values }, curve: structuredClone(this.curve) };
         if (i >= 0) P[i] = prof; else P.push(prof);
         this.use = this.find(m.name);
         this.saved.limits = structuredClone(this.limits);
@@ -321,7 +325,7 @@ class Robot {
     } else if (m.op === "copy") {
       why = i < 0 ? "No such profile" : this.checkName(m.to) ?? (this.find(m.to) >= 0 ? "There is already a profile of that name"
         : P.length >= 8 ? "No room: 8 profiles at most" : null);
-      if (!why) { P.splice(i + 1, 0, { name: m.to, def: false, values: { ...P[i].values } }); this.use = P.indexOf(used); }
+      if (!why) { P.splice(i + 1, 0, { name: m.to, def: false, values: { ...P[i].values }, curve: structuredClone(P[i].curve) }); this.use = P.indexOf(used); }
     } else if (m.op === "delete") {
       why = i < 0 ? "No such profile" : P[i].def && !dev ? "A default profile can't be deleted"
         : P.length <= 1 ? "The last profile can't be deleted" : null;
@@ -339,8 +343,8 @@ class Robot {
       if (!why) {
         for (const [at, name, values] of [[0, "Normal", base], [1, "Safe", this.safe(base)]]) {
           const k = this.find(name);
-          if (k >= 0) P[k] = { name, def: true, values: { ...values } };
-          else P.splice(Math.min(at, P.length), 0, { name, def: true, values: { ...values } });
+          if (k >= 0) P[k] = { name, def: true, values: { ...values }, curve: structuredClone(CURVE) };
+          else P.splice(Math.min(at, P.length), 0, { name, def: true, values: { ...values }, curve: structuredClone(CURVE) });
         }
         const was = used.name;
         this.use = Math.max(0, this.find(was));
@@ -598,6 +602,16 @@ class Robot {
         }
         this.settingsChanged = true;
         break;
+      case "curve": {  // readCurve (WebInterface.cpp) and SpeedCurve::valid
+        const pts = m.pts ?? [];
+        const ok = m.t >= 0.05 && m.t <= 0.6 && m.ex >= 0 && m.ex <= 100 && Array.isArray(pts) && pts.length <= 8 && (pts.length > 0 || !m.adv)
+          && pts.every(([x, y], i) => x > (pts[i - 1]?.[0] ?? 0) && y >= (pts[i - 1]?.[1] ?? 0) && x <= 100 && y <= 100)
+          && (!pts.length || pts.at(-1).join() === "100,100");
+        if (ok) this.curve = { on: m.on === true, t: r2(m.t), ex: Math.round(m.ex), adv: m.adv === true, pts };
+        else this.notice("Speed curve not changed", false);
+        this.settingsChanged = true;
+        break;
+      }
       case "pause":
         if (m.paused === false) {
           if (this.bg.level === "empty" || this.bg.level === "critical") { this.notice("Battery empty: charge it first", false); break; }
@@ -609,7 +623,7 @@ class Robot {
         let why = this.motorsOn();
         const prof = this.profiles[this.use];
         if (!why && prof.def && m.dev !== true) why = "A default profile can't be saved over: use Save as";
-        if (!why) { prof.values = { ...this.values }; this.saved = { limits: structuredClone(this.limits) }; }
+        if (!why) { prof.values = { ...this.values }; prof.curve = structuredClone(this.curve); this.saved = { limits: structuredClone(this.limits) }; }
         this.notice(why ?? "Saved", !why);
         this.settingsChanged = true;
         break;
@@ -627,6 +641,7 @@ class Robot {
         break;
       case "defaults":
         for (const d of this.schema) { this.values[d.key] = d.default; this.limits[d.key] = [d.min, d.max]; }
+        this.curve = structuredClone(CURVE);
         this.settingsChanged = true;
         break;
       case "limits": {
@@ -728,7 +743,7 @@ export function simRobot(repo) {
       if (url === "/sim/state") {  // for the page tests (web/tools/test-*.mjs)
         const d = robot.drive;
         res.setHeader("Content-Type", "application/json");
-        res.end(JSON.stringify({ state: robot.state, values: robot.values, frames: robot.frames, fw: robot.fw,
+        res.end(JSON.stringify({ state: robot.state, values: robot.values, curve: robot.curve, frames: robot.frames, fw: robot.fw,
           boards: robot.boards.map(({ node, link, cfg, lim, batt, cells, fw }) => ({ node, link, cfg, lim, batt, cells, fw })),
           drive: { x: d.x, y: d.y, ageMs: Date.now() - (d.until - 350), held: Date.now() < d.until },
           wifi: robot.wifiMsg(), profile: robot.profiles[robot.use].name, profiles: robot.profiles,

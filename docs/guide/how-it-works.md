@@ -292,25 +292,80 @@ within 6 rad of wheel and 0.5 rad of heading: a long push doesn't store up an er
 ## Driving by set points
 
 A stick never sets a current. It sets a **target speed and turn rate**; the robot ramps them at a limited
-acceleration and works out where it should be (position, heading) and how far it should lean to accelerate. The
-balance law then follows those set points. That's why it leans *before* it speeds up, and why letting go makes it
-stop and hold its place.
+acceleration (and a separate limit for braking) and works out where it should be (position, heading) and how far it
+should lean to accelerate. The balance law then follows those set points. That's why it leans *before* it speeds up,
+and why letting go makes it stop and hold its place. The **speed curve** gives the lean its head start: the lean
+follows the ramp at once, the target speed a moment later.
 
 ![From a stick to the wheels](../images/drive-path.svg)
 
 ### The reference generator
 
 From the stick's forward $s_f$ and turn $s_t$ (each −1 to 1), with the Tune tab's top speed $v_{max}$, acceleration
-$a_{max}$ and turn rate $\dot\psi_{max}$, each cycle:
+$a_{acc}$, braking $a_{brk}$ and turn rate $\dot\psi_{max}$, each cycle:
+
+**1. The ramp** $\rho$ goes to the asked wheel speed at a limited rate:
 
 $$
-\dot\varphi_{ref} \leftarrow \dot\varphi_{ref} + \text{clamp}\!\left(\frac{s_f v_{max}}{r_w} - \dot\varphi_{ref},\ \pm\frac{a_{max}}{r_w}\Delta t\right),
+\rho \leftarrow \rho + \text{clamp}\!\left(\frac{s_f v_{max}}{r_w} - \rho,\ \pm\frac{a}{r_w}\Delta t\right),
+\qquad
+a = \begin{cases} a_{brk} & \text{slowing down, or the other way asked (then to 0 first)}\\ a_{acc} & \text{otherwise}\end{cases}
+$$
+
+The acceleration $a_{ref}$ is the ramp's rate of change, smoothed over 80 ms. It sets the lean and the current (below)
+at once.
+
+**2. The speed curve** $S$ (0 to 1 over the time $T$) spreads each step of the ramp over the next $T$ seconds, to give
+the target speed and, summed up, the target position:
+
+$$
+\dot\varphi_{ref}[j] = \sum_{k=0}^{n-1} w_k\,\rho[j-k],
+\qquad
+w_k = S\!\left(\tfrac{k+1}{n}\right) - S\!\left(\tfrac{k}{n}\right),
+\qquad
+n = 960\,T,
 \qquad
 \varphi_{ref} \leftarrow \varphi_{ref} + \dot\varphi_{ref}\,\Delta t
 $$
 
-The same for the turn rate (limited to 10 rad/s²) and heading. The acceleration $a_{ref}$ is the change in
-$\dot\varphi_{ref}$, smoothed over 80 ms.
+The weights add up to 1, so it always ends at the speed asked for. $S$ is an Expo, $S(u) = u^{1+E/50}$ ($E$ in
+percent: 0 a straight line, 50 squared), or a smooth curve that never overshoots through up to 8 points (monotone
+cubic, as for the joystick axes), ending at 100 %. Off is $n = 1$. As it comes: $T$ = 0.20 s, $E$ = 50 % ($n$ = 192).
+
+The turn rate has its own ramp (10 rad/s², no curve), and heading is its sum.
+
+**Why the lean goes first.** The robot can only change speed once it leans, and to lean forwards its wheels first have
+to roll *back* a little. If the target speed rises at once, the robot falls behind it, the speed and position gains
+push harder to catch up, and it goes past the target. With the head start it is already leaning when the target
+moves. Smoothing the lean too hardly helps (34 % over becomes 30 %).
+
+| Simulated: 0 to 0.5 m/s at 0.65 m/s² | Over the speed asked for | Swings back after stopping |
+|---|---|---|
+| Curve off | 34 % (measured on the robot: 24 % forwards, 15 % back) | 0.15 m/s |
+| 0.20 s, Expo 50 % (default) | 8 % | 0.03 m/s |
+| 0.25 s, Expo 50 % | 3 % | |
+| 0.30 s, Expo 0 % | 9 % | |
+
+8–9 % also with 15 % more mass, 15 % less motor torque or more friction. The cost: it stops further on, by the speed
+times the curve's average delay, $v\,T\,(1 - \int_0^1 S\,du)$: 13 cm from 0.95 m/s with the default. The page shows it.
+
+**Braking.** With the default curve, simulated:
+
+| Braking | Leans back | From 0.5 m/s: rolls on, first surges to | From 0.95 m/s: rolls on, first surges to |
+|---|---|---|---|
+| 0.65 m/s² | 7° | 27 cm, +9 % | 83 cm, +4 % |
+| 1.0 m/s² (Safe) | 10° | 20 cm, +14 % | 59 cm, +7 % |
+| 1.5 m/s² (Normal) | 15° | 16 cm, +21 % | 44 cm, +11 % |
+| 2.0 m/s² (the most) | 18–20° | 14 cm, +27 % | 37 cm, +15 % |
+
+The surge can't be avoided: to lean back, the wheels have to run ahead of the body for a moment. 2 m/s² is the most
+because the motors cut out 25° from the balance angle. None of this has been measured on the robot yet
+([roadmap](../ROADMAP.md) C-9, W-30, W-31).
+
+**In the control cycle** the ramp's last 576 values (0.6 s) are kept, and the sum is only worked out while the ramp
+has moved in the last $n$ cycles, so standing still costs nothing. The weights are worked out on the other core. When
+the curve changes while it drives, the jump in the target is taken out and fades over 0.1 s. Code:
+`firmware/src/control/SpeedCurve.h`, `Balance.h`.
 
 **Lean and current to accelerate.** In a steady acceleration $\ddot\varphi = a$ with the tilt constant, the model's
 two rows give the lean and current that hold it:
@@ -397,9 +452,9 @@ Settings live in flash (NVS) and are written **only when paused**: writing flash
 task can't afford while balancing. The page changes them live; **Save** keeps them. Each slider's range can be moved
 on the page, but never past the hard range below (no negative gains, never more than 2 A).
 
-**Tune profiles** (0.9.15 on): the settings are kept as up to 8 named profiles, each with all 12 values; the slider
-limits are shared. The first start of 0.9.15 makes **Normal** from the settings saved before and **Safe** from the
-same with top speed 0.4 m/s, acceleration 0.6 m/s² and turn rate 45 °/s. Switching applies at once, even while it
+**Tune profiles** (0.9.15 on): the settings are kept as up to 8 named profiles, each with all 13 values and the speed
+curve; the slider limits are shared. The first start of 0.9.15 makes **Normal** from the settings saved before and **Safe** from the
+same with top speed 0.4 m/s, acceleration 0.6 m/s², braking 1 m/s² and turn rate 45 °/s. Switching applies at once, even while it
 balances; the control task then moves each setting from its old value x₀ to the new one x₁ over T = 0.5 s:
 
 $$x(t) = x_0 + (x_1 - x_0)\,s\!\left(\tfrac{t}{T}\right),\qquad s(u) = 3u^2 - 2u^3,\quad 0 \le u \le 1$$
@@ -409,12 +464,14 @@ still applies at once. Which profile is in use is written to flash once it's pau
 
 | NVS key | Holds | Size |
 |---|---|---|
-| `profiles` | Format 1: `[format][count][in use][settings per profile]`, then per profile: name (32 bytes, UTF-8, up to 30), default flag (1 byte, 3 spare), the values as 32-bit floats in `BalanceParams.h` order | 4 + 84 × count bytes (676 for 8) |
+| `profiles` | Format 1: `[format][count][in use][settings per profile]`, then per profile: name (32 bytes, UTF-8, up to 30), default flag (1 byte, 3 spare), the values as 32-bit floats in `BalanceParams.h` order. Then (0.14.0 on) `[bytes per curve = 21]` and per profile its speed curve: on, time (× 10 ms), Expo (%), points used, number of points, 8 × (time %, speed %) | 5 + 109 × count bytes (877 for 8) |
 | `tuneRev` | 1 once Normal and Safe have the position gain and balance angle of 0.13.2 (only if they still had the old 0.069 and 0) | 1 byte |
 | `<key>.lo`, `<key>.hi` | A slider limit, only where moved | 4 bytes each |
 | `<key>` (e.g. `kTilt`) | Settings saved before 0.9.15: read once, to make Normal | 4 bytes each |
 
 A new setting goes at the end of the table: a blob with fewer values per profile gives it its default.
+Profiles saved before 0.14.0 have no braking or speed curve: Normal and Safe get the firmware's, your own go on
+driving as they did (braking = their acceleration, the curve off).
 Code: `firmware/src/app/ProfileList.h`, `app/Settings.cpp`, `control/ParamBlend.h`.
 
 | Setting | Key | Default | Slider | Hard range | Unit |
@@ -430,6 +487,8 @@ Code: `firmware/src/app/ProfileList.h`, `app/Settings.cpp`, `control/ParamBlend.
 | Start window | `engage` | 5 | 1–10 | 0.5–20 | ° |
 | Top speed | `vMax` | 0.95 | 0–1.5 | 0–5 | m/s |
 | Acceleration | `accel` | 1.1 | 0.1–1.5 | 0.1–3 | m/s² (it leans about 10° per m/s²) |
+| Braking | `brake` | 1.5 (Safe: 1.0) | 0.1–2 | 0.1–2 | m/s² (it leans back about 10° per m/s²) |
+| Speed curve | `curve` | On, 0.20 s, Expo 50 % | 0.05–0.60 s; Expo 0–100 %, or up to 8 points | the same | |
 | Turn rate | `turnMax` | 90 | 0–360 | 0–1080 | °/s |
 
 Source: `firmware/src/control/BalanceParams.h`. The robot may have other values saved.

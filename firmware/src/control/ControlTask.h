@@ -136,13 +136,17 @@ struct WhoAmIResult {
 // bias (see GyroZeroStatus::bias) and accelerometer calibration. It
 // installs the GPIO ISR service and the INT1 handler from there (spec §8.2
 // rule 1). Call after the IMU is configured.
-bool start(float mountPitch, const Vec3 &gyroBias, const AccelCal &accelCal, const BalanceParams &params);
+bool start(float mountPitch, const Vec3 &gyroBias, const AccelCal &accelCal, const BalanceParams &params,
+           const SpeedCurve &curve);
 
 // The robot's wheels-touch limit from Config.h (spec §7.1), rad: the wheels
 // touch the floor for |theta| < this; 0 if they never do. profileOk: false if
 // the ring flats in Config.h can't be built (the ring is then modelled as a
 // plain ellipse).
 float robotWheelContactLimit(bool *profileOk = nullptr);
+
+// Started (it isn't without an IMU).
+bool running();
 
 // Latest snapshot. False if none yet.
 bool read(Snapshot &out);
@@ -186,6 +190,11 @@ bool blendParam(int index, float value);
 // settings that are now outside them to the nearest limit.
 const BalanceLimits &limits();
 void setLimits(const BalanceLimits &l);
+// The speed curve (SpeedCurve.h; tasks on core 0 only, like setParam). Works
+// out its weights here, not in the control task, which only goes over to them.
+// False if it isn't valid or the control task didn't take the last one.
+const SpeedCurve &curve();
+bool setCurve(const SpeedCurve &c);
 // `stop`, BOOT button: Disabled, 0 A. Also ends a measurement a driver runs
 // by itself (anti-cogging, motor identification).
 void stop();

@@ -13,11 +13,13 @@
 #include <string.h>
 
 #include "control/BalanceParams.h"
+#include "control/SpeedCurve.h"
 
 struct TuneProfile {
     char name[31];  // up to kNameMax bytes of UTF-8
     bool def;
     BalanceParams p;
+    SpeedCurve c;
 };
 
 class ProfileList {
@@ -27,18 +29,24 @@ public:
     // Blob: format, count, in use, settings per profile; then per profile
     // name[32], default flag (and 3 spare bytes), the values in
     // kBalanceParams order. New settings go at the end of that table: an
-    // older blob then gives them their defaults.
+    // older blob then gives them their defaults (Braking: see unpack). After
+    // the profiles, since 0.14.0: the bytes per speed curve, then each
+    // profile's SpeedCurve in the same order; firmware before that ignores it.
     static constexpr uint8_t kFormat  = 1;
     static constexpr size_t kHead     = 4;
     static constexpr size_t kEntry    = 36 + 4 * P_COUNT;
-    static constexpr size_t kBlobSize = kHead + kMax * kEntry;
+    static constexpr size_t kCurve    = 5 + 2 * SpeedCurve::kMaxPoints;
+    static constexpr size_t kBlobSize = kHead + kMax * (kEntry + kCurve) + 1;
+
+    static constexpr float kSafeBrake = 1.0f;
 
     // Safe: the given values with gentler driving (top speed 0.4 m/s,
-    // acceleration 0.6 m/s^2, turn rate 45 deg/s).
+    // acceleration 0.6 m/s^2, braking 1 m/s^2, turn rate 45 deg/s).
     static BalanceParams safe(BalanceParams p)
     {
         p.set(P_VMAX, 0.4f);
         p.set(P_ACCEL, 0.6f);
+        p.set(P_BRAKE, kSafeBrake);
         p.set(P_TURNMAX, 45.0f);
         return p;
     }
@@ -61,7 +69,7 @@ public:
         bool changed = false;
         for (int i = 0; i < mN; ++i) {
             TuneProfile &t = mP[i];
-            if (!t.def || (strcmp(t.name, "Normal") != 0 && strcmp(t.name, "Safe") != 0)) continue;
+            if (!asItCame(t)) continue;
             if (t.p.v[P_POS] != 0.069f || t.p.v[P_TRIM] != 0.0f) continue;  // tuned by hand: leave it
             t.p.set(P_POS, kBalanceParams[P_POS].def);
             t.p.set(P_TRIM, kBalanceParams[P_TRIM].def);
@@ -107,28 +115,30 @@ public:
     }
 
     // Into the profile in use.
-    const char *save(const BalanceParams &p, bool dev)
+    const char *save(const BalanceParams &p, const SpeedCurve &c, bool dev)
     {
         TuneProfile &t = mP[mUse];
         if (t.def && !dev) return "A default profile can't be saved over: use Save as";
         t.p = p;
+        t.c = c;
         return nullptr;
     }
 
     // A new profile, or over the one of that name; then it is in use.
-    const char *saveAs(const char *name, bool def, const BalanceParams &p, bool dev)
+    const char *saveAs(const char *name, bool def, const BalanceParams &p, const SpeedCurve &c, bool dev)
     {
         if (const char *why = checkName(name)) return why;
         const int i = find(name);
         if (i >= 0) {
             if (mP[i].def && !dev) return "That's a default profile: pick another name";
             mP[i].p   = p;
+            mP[i].c   = c;
             mP[i].def = def;
             mUse      = i;
             return nullptr;
         }
         if (mN >= kMax) return "No room: 8 profiles at most";
-        add(name, def, p);
+        add(name, def, p, c);
         mUse = mN - 1;
         return nullptr;
     }
@@ -195,7 +205,8 @@ public:
 
     size_t pack(uint8_t *out, size_t n) const
     {
-        const size_t size = kHead + static_cast<size_t>(mN) * kEntry;
+        const size_t curves = kHead + static_cast<size_t>(mN) * kEntry;
+        const size_t size   = curves + 1 + static_cast<size_t>(mN) * kCurve;
         if (n < size) return 0;
         memset(out, 0, size);
         out[0] = kFormat;
@@ -207,11 +218,20 @@ public:
             memcpy(e, mP[i].name, strlen(mP[i].name));
             e[32] = mP[i].def ? 1 : 0;
             memcpy(e + 36, mP[i].p.v, 4 * P_COUNT);
+            const SpeedCurve &c = mP[i].c;
+            uint8_t *q          = out + curves + 1 + i * kCurve;
+            const uint8_t head[5] = {c.on, c.time, c.expo, c.adv, c.count};
+            memcpy(q, head, 5);
+            memcpy(q + 5, c.pts, 2 * c.count);
         }
+        out[curves] = kCurve;
         return size;
     }
 
-    // False (and the list as it was) if the blob isn't one.
+    // False (and the list as it was) if the blob isn't one. What a blob from
+    // before 0.14.0 doesn't have: Normal and Safe get the firmware's braking
+    // and speed curve; the user's own profiles go on driving as they did
+    // (braking = their acceleration, no curve).
     bool unpack(const uint8_t *in, size_t n)
     {
         if (n < kHead || in[0] != kFormat) return false;
@@ -231,6 +251,22 @@ public:
                 memcpy(&f, e + 36 + 4 * k, 4);
                 t.p.set(k, f);  // clamped; NaN leaves the default
             }
+            if (params <= P_BRAKE) {
+                if (!asItCame(t)) t.p.set(P_BRAKE, t.p.v[P_ACCEL]);
+                else if (strcmp(t.name, "Safe") == 0) t.p.set(P_BRAKE, kSafeBrake);
+            }
+            const uint8_t *q = curveAt(in, n, kHead + count * entry, count, i);
+            SpeedCurve c;
+            if (q != nullptr) {
+                c.on = q[0];
+                c.time = q[1];
+                c.expo = q[2];
+                c.adv = q[3];
+                c.count = q[4];
+                if (c.count <= SpeedCurve::kMaxPoints) memcpy(c.pts, q + 5, 2 * c.count);
+            }
+            if (q != nullptr && c.valid()) t.c = c;
+            else t.c.on = asItCame(t);
         }
         for (int i = 0; i < count; ++i) mP[i] = got[i];
         mN   = count;
@@ -242,13 +278,27 @@ private:
     TuneProfile mP[kMax];
     int mN = 0, mUse = 0;
 
-    void add(const char *name, bool def, const BalanceParams &p)
+    static bool asItCame(const TuneProfile &t)
+    {
+        return t.def && (strcmp(t.name, "Normal") == 0 || strcmp(t.name, "Safe") == 0);
+    }
+    // Profile i's curve in a blob of n bytes whose profiles end at `end`; null: none.
+    static const uint8_t *curveAt(const uint8_t *in, size_t n, size_t end, int count, int i)
+    {
+        if (n <= end) return nullptr;
+        const size_t each = in[end];
+        if (each < kCurve || n < end + 1 + static_cast<size_t>(count) * each) return nullptr;
+        return in + end + 1 + static_cast<size_t>(i) * each;
+    }
+
+    void add(const char *name, bool def, const BalanceParams &p, const SpeedCurve &c = SpeedCurve())
     {
         TuneProfile t;
         memset(t.name, 0, sizeof(t.name));
         strncpy(t.name, name, kNameMax);
         t.def = def;
         t.p   = p;
+        t.c   = c;
         insert(mN, t);
     }
     void insert(int at, const TuneProfile &t)
@@ -263,6 +313,7 @@ private:
         const int i = find(name);
         if (i >= 0) {
             mP[i].p   = p;
+            mP[i].c   = SpeedCurve();
             mP[i].def = true;
             return;
         }

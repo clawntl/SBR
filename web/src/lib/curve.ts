@@ -79,6 +79,7 @@ export function cleanPoints(v: unknown): [number, number][] | undefined {
 export const removePoint = (c: Curve, i: number): Curve => ({ ...c, pts: c.pts!.filter((_, k) => k !== i) });
 
 // ---- The graph: what goes in across, what is sent up; inside <svg viewBox="0 0 100 100">
+// fixed: from 0 to 100% with no deadzone, so neither end moves (the speed curve).
 const px = (x: number, both: boolean) => (both ? 50 + 43 * x : 7 + 86 * x);
 const py = (y: number, both: boolean) => (both ? 50 - 43 * y : 93 - 86 * y);
 const n1 = (v: number) => v.toFixed(1);
@@ -88,17 +89,18 @@ function handles(c: Curve): [number, number][] {
   return [[d, 0], ...(c.adv ? c.pts!.map(([x, y]) => [at(x / 100), y / 100] as [number, number]) : [[at(0.5), shaped(at(0.5), c)] as [number, number]])];
 }
 /** sel: the point chosen. */
-export function graphSvg(c: Curve, both: boolean, sel = -1): string {
+export function graphSvg(c: Curve, both: boolean, sel = -1, fixed = false): string {
   const X = (v: number) => n1(px(v, both)), Y = (v: number) => n1(py(v, both)), d = c.dz / 100, lo = both ? -1 : 0;
   let line = "";
   for (let i = 0; i <= 100; i++) { const x = lo + (1 - lo) * i / 100; line += `${i ? "L" : "M"}${X(x)} ${Y(shaped(x, c))}`; }
   const grid = (both ? [-1, -0.5, 0.5, 1] : [0.25, 0.5, 0.75, 1]).map((v) => `M${X(v)} 7V93M7 ${Y(v)}H93`).join("");
   const dots = handles(c).flatMap(([x, y], i) => {
+    if (fixed && i === 0) return [];
     const on = c.adv && i - 1 === sel ? " on" : "", one = (s: number, k: string) => `<circle class="hd${k}${on}" cx="${X(s * x)}" cy="${Y(s * y)}" r="3.4"/>`;
     return both && x > 0 ? [one(-1, " mir"), one(1, "")] : [one(1, "")];
   });
   return `<path class="grid" d="${grid}"/><rect class="dz" x="${X(both ? -d : 0)}" y="7" width="${n1(86 * d)}" height="86"/>`
-    + `<path class="axes" d="M${X(0)} 7V93M7 ${Y(0)}H93"/><path class="gl" d="M${X(lo)} ${Y(lo)}L${X(1)} ${Y(1)}"/><path class="line" d="${line}"/>${dots.join("")}<circle class="now" r="2.6"/>`;
+    + `<path class="axes" d="M${X(0)} 7V93M7 ${Y(0)}H93"/><path class="gl" d="M${X(lo)} ${Y(lo)}L${X(1)} ${Y(1)}"/><path class="line" d="${line}"/>${dots.join("")}` + (fixed ? "" : `<circle class="now" r="2.6"/>`);
 }
 /** Moves the dot to where the input is. */
 export function graphDot(svg: Element, c: Curve, both: boolean, v: number): void {
@@ -111,7 +113,7 @@ const NEAR = 8;                        // how close a press has to be, in the 10
 const NEAR_MOUSE = 4;                  // to a handle, so a click between two points adds one
 /** A press on the graph: takes the handle there, or adds a point on the curve.
  *  sel: the point taken (-1: the deadzone or the expo). move(): the curve as it's dragged. */
-export function graphPress(svg: Element, c0: Curve, both: boolean, e: PointerEvent): { curve: Curve; sel: number; move: (e: PointerEvent) => Curve } | null {
+export function graphPress(svg: Element, c0: Curve, both: boolean, e: PointerEvent, fixed = false): { curve: Curve; sel: number; move: (e: PointerEvent) => Curve } | null {
   const raw = (p: PointerEvent) => {
     const r = svg.getBoundingClientRect(), x = (p.clientX - r.left) / r.width * 100, y = (p.clientY - r.top) / r.height * 100;
     return both ? [(x - 50) / 43, (50 - y) / 43] : [(x - 7) / 86, (93 - y) / 86];
@@ -120,6 +122,7 @@ export function graphPress(svg: Element, c0: Curve, both: boolean, e: PointerEve
   const where = (p: PointerEvent) => raw(p).map((v) => v * side);
   const [x, y] = where(e);
   const far = handles(c0).map(([hx, hy]) => Math.hypot(x - hx, y - hy) * unit);
+  if (fixed) far[0] = Infinity;
   let c = c0, k = far.indexOf(Math.min(...far));
   const travel = (v: number) => (v - c.dz / 100) / (1 - c.dz / 100) * 100;
   if (far[k] > (c.adv && e.pointerType !== "touch" ? NEAR_MOUSE : NEAR)) {
@@ -134,6 +137,7 @@ export function graphPress(svg: Element, c0: Curve, both: boolean, e: PointerEve
     move(p) {
       const [mx, my] = where(p);
       if (k === 0) return { ...c, dz: round(mx * 100, 0, DEADZONE_MAX) };
+      if (c.adv && fixed && k === c.pts!.length) return c;
       if (c.adv) return setPoint(c, k - 1, travel(mx), my * 100);
       return { ...c, ex: round((Math.log(Math.max(0.125, Math.min(0.5, my))) / Math.log(0.5) - 1) * 50, 0, 100) };
     },

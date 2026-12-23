@@ -113,17 +113,30 @@ void schemaJson(Text &t)
     t.add("]}");
 }
 
+// The speed curve (SpeedCurve.h) as the page keeps it: seconds, percent.
+void curveJson(Text &t, const SpeedCurve &c)
+{
+    t.add("\"curve\":{\"on\":%s,\"t\":%.2f,\"ex\":%u,\"adv\":%s,\"pts\":[", c.on ? "true" : "false", c.time * 0.01,
+          c.expo, c.adv ? "true" : "false");
+    for (int i = 0; i < c.count; ++i) t.add("%s[%u,%u]", i ? "," : "", c.pts[i][0], c.pts[i][1]);
+    t.add("]}");
+}
+
 // The settings in use, the slider limits and the tune profiles (names, which
 // are defaults, the one in use; spec §8.1, Tune profiles).
 void settingsJson(Text &t, const ControlTask::Snapshot &s)
 {
+    const ProfileList &pl = Settings::profiles();
+    // Without a control task (no IMU): the profile's
+    const SpeedCurve &c = ControlTask::running() ? ControlTask::curve() : pl.current().c;
     t.add("{\"type\":\"settings\",\"values\":{");
     for (int i = 0; i < P_COUNT; ++i) t.add("%s\"%s\":%g", i ? "," : "", kBalanceParams[i].key, s.target.v[i]);
     const BalanceLimits &l = ControlTask::limits();
     t.add("},\"limits\":{");
     for (int i = 0; i < P_COUNT; ++i) t.add("%s\"%s\":[%g,%g]", i ? "," : "", kBalanceParams[i].key, l.lo[i], l.hi[i]);
-    const ProfileList &pl = Settings::profiles();
-    t.add("},\"dirty\":%s,\"profile\":\"%s\",\"profiles\":[", Settings::balanceDirty(s.target, l) ? "true" : "false",
+    t.add("},");
+    curveJson(t, c);
+    t.add(",\"dirty\":%s,\"profile\":\"%s\",\"profiles\":[", Settings::balanceDirty(s.target, c, l) ? "true" : "false",
           Esc(pl.current().name).s);
     for (int i = 0; i < pl.count(); ++i) {
         t.add("%s{\"name\":\"%s\",\"def\":%s}", i ? "," : "", Esc(pl.at(i).name).s, pl.at(i).def ? "true" : "false");
@@ -140,7 +153,9 @@ void profileValuesJson(Text &t)
         t.add("%s{\"name\":\"%s\",\"def\":%s,\"values\":{", i ? "," : "", Esc(pl.at(i).name).s,
               pl.at(i).def ? "true" : "false");
         for (int k = 0; k < P_COUNT; ++k) t.add("%s\"%s\":%g", k ? "," : "", kBalanceParams[k].key, pl.at(i).p.v[k]);
-        t.add("}}");
+        t.add("},");
+        curveJson(t, pl.at(i).c);
+        t.add("}");
     }
     t.add("]}");
 }
@@ -568,7 +583,7 @@ People::Need needOf(const char *cmd, const char *msg)
 {
     using N = People::Need;
     if (isString(cmd, "pause") || isString(cmd, "motorRetry")) return N::Pause;
-    if (isString(cmd, "set") || isString(cmd, "load") || isString(cmd, "capture") || isString(cmd, "captureCancel") ||
+    if (isString(cmd, "set") || isString(cmd, "curve") || isString(cmd, "load") || isString(cmd, "capture") || isString(cmd, "captureCancel") ||
         isString(cmd, "profileValues")) {
         return N::Tune;
     }
@@ -838,10 +853,41 @@ bool isTrue(const char *msg, const char *key)
 }
 
 // Settings to new values over 0.5 s (ParamBlend.h), so a switch while it
-// balances doesn't step the gains.
-void applyParams(const BalanceParams &p)
+// balances doesn't step the gains. The speed curve goes over by itself
+// (Balance::setCurve).
+void applyTune(const BalanceParams &p, const SpeedCurve &c)
 {
     for (int i = 0; i < P_COUNT; ++i) ControlTask::blendParam(i, p.v[i]);
+    ControlTask::setCurve(c);
+}
+
+// {"cmd":"curve","on":true,"t":0.2,"ex":50,"adv":false,"pts":[[25,6],[100,100]]}:
+// the whole curve each time. False if it isn't one.
+bool readCurve(const char *msg, SpeedCurve &c)
+{
+    const float t = numberOf(msg, "t"), ex = numberOf(msg, "ex");
+    const char *p = valueOf(msg, "pts");
+    if (!(t >= 0.0f && t <= 2.0f && ex >= 0.0f && ex <= 100.0f)) return false;
+    c       = SpeedCurve();
+    c.on    = isTrue(msg, "on") ? 1 : 0;
+    c.time  = static_cast<uint8_t>(lroundf(t * 100.0f));
+    c.expo  = static_cast<uint8_t>(lroundf(ex));
+    c.adv   = isTrue(msg, "adv") ? 1 : 0;
+    if (p != nullptr && *p++ == '[') {
+        while (*p == '[' || *p == ',') {
+            unsigned x = 0, y = 0;
+            int used   = 0;
+            if (*p == ',') ++p;
+            if (c.count >= SpeedCurve::kMaxPoints || sscanf(p, "[%3u,%3u]%n", &x, &y, &used) != 2 || used == 0 ||
+                x > 100 || y > 100) {
+                return false;
+            }
+            c.pts[c.count][0]   = static_cast<uint8_t>(x);
+            c.pts[c.count++][1] = static_cast<uint8_t>(y);
+            p += used;
+        }
+    }
+    return c.valid();
 }
 
 // Tune profiles (spec §8.1): {"cmd":"profile","op":...}. use: any time, even
@@ -861,7 +907,7 @@ void profileCommand(const char *msg)
             notice(why, false);
             return;
         }
-        applyParams(pl.current().p);
+        applyTune(pl.current().p, pl.current().c);
         ControlTask::Snapshot s;
         if (ControlTask::read(s) && s.state == RunState::Disabled) Settings::storeProfiles();
         else Settings::markUnstored();
@@ -876,7 +922,7 @@ void profileCommand(const char *msg)
     const char *why  = "Not understood";
     bool apply       = false;  // the profile in use has other values now
     if (isString(op, "saveAs")) {
-        why = ControlTask::read(s) ? pl.saveAs(name, dev && isTrue(msg, "def"), s.target, dev) : kNoImu;
+        why = ControlTask::read(s) ? pl.saveAs(name, dev && isTrue(msg, "def"), s.target, ControlTask::curve(), dev) : kNoImu;
         if (why == nullptr && !Settings::saveLimits(ControlTask::limits())) why = "Not saved (flash error)";
     } else if (isString(op, "rename")) {
         why = pl.rename(name, to, dev);
@@ -899,7 +945,7 @@ void profileCommand(const char *msg)
         notice(why, false);
         return;
     }
-    if (apply) applyParams(pl.current().p);
+    if (apply) applyTune(pl.current().p, pl.current().c);
 }
 
 void handleMessage(int fd, const char *msg)
@@ -931,6 +977,10 @@ void handleMessage(int fd, const char *msg)
             if (end != val) ControlTask::setParam(i, v);
             gSettingsChanged = true;
         }
+    } else if (isString(cmd, "curve")) {
+        SpeedCurve c;
+        if (!readCurve(msg, c) || !ControlTask::setCurve(c)) notice("Speed curve not changed", false);
+        gSettingsChanged = true;
     } else if (isString(cmd, "pause")) {
         const char *v = valueOf(msg, "paused");
         ControlTask::Snapshot s;
@@ -944,14 +994,15 @@ void handleMessage(int fd, const char *msg)
         const char *why = motorsOn();
         ControlTask::Snapshot s;
         if (why == nullptr && !ControlTask::read(s)) why = kNoImu;
-        if (why == nullptr) why = Settings::profiles().save(s.target, isTrue(msg, "dev"));
+        if (why == nullptr) why = Settings::profiles().save(s.target, ControlTask::curve(), isTrue(msg, "dev"));
         const bool ok = why == nullptr && Settings::storeProfiles() && Settings::saveLimits(ControlTask::limits());
         notice(ok ? "Saved" : why ? why : "Not saved (flash error)", ok);
         gSettingsChanged = true;
     } else if (isString(cmd, "load") || isString(cmd, "defaults")) {  // Revert; factory defaults (not saved)
         const bool load = isString(cmd, "load");
         ControlTask::setLimits(load ? Settings::loadLimits() : BalanceLimits());
-        applyParams(load ? Settings::profiles().current().p : BalanceParams());
+        const TuneProfile &use = Settings::profiles().current();
+        applyTune(load ? use.p : BalanceParams(), load ? use.c : SpeedCurve());
         gSettingsChanged = true;
     } else if (isString(cmd, "profile")) {
         profileCommand(msg);

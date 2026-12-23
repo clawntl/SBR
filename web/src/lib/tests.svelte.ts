@@ -102,7 +102,7 @@ async function run(test: TestFile): Promise<void> {
     type: "sbr-test-results", format: 1, test, started: new Date().toISOString(),
     page: { firmware: robot.info?.fw, build: robot.info?.build, robot: robot.info?.name, userAgent: navigator.userAgent,
       screen: `${screen.width}x${screen.height}`, window: `${innerWidth}x${innerHeight}` },
-    settings: { values: { ...settings.values }, limits: Object.fromEntries(settings.list.map((p) => [p.key, [p.min, p.max]])) },
+    settings: { values: { ...settings.values }, limits: Object.fromEntries(settings.list.map((p) => [p.key, [p.min, p.max]])), curve: $state.snapshot(settings.curve) },
     steps: [] as StepResult[], events: [] as [number, string][], messages: [] as [number, unknown][],
     recordings: {} as Record<string, string>, restored: {} as Record<string, number>,
   } as Record<string, unknown> & { steps: StepResult[]; events: [number, string][]; messages: [number, unknown][];

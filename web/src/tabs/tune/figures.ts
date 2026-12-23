@@ -2,6 +2,9 @@
 // 120 x 72; ground at y 66, the wheel's centre at y 58). Built from numbers
 // only, so the markup is safe to insert.
 
+import type { SpeedCurve } from "../../lib/types";
+import { curveAt, seconds } from "../../lib/settings.svelte";
+
 export interface Figure { svg: string; cap: string }
 /** A setting's value, and where it sits between its slider's ends (0..1). */
 export type Look = (key: string) => { v: number; t: number };
@@ -65,6 +68,14 @@ const FIGS: Record<string, (look: Look) => Figure> = {
       + `<path class="fx" d="M${x0} ${y0}L${f1(xr)} ${f1(yr)}${tr < T ? `H${x0 + w}` : ""}"/><text x="${x0 - 2}" y="69">0</text><text x="${x0 + w - 10}" y="69">3 s</text>`,
       cap: tr <= 10 ? `Top speed in ${tr.toFixed(1)} s` : "Slowly to top speed" };
   },
+  brake: (l) => {
+    const T = 3, x0 = 12, w = 100, y0 = 58, h = 46, top = Math.min(1.5, Math.max(l("vMax").v, 0.05)), a = Math.max(l("brake").v, 0.01);
+    const lead = 0.5, tr = top / a, y = f1(y0 - h * top / 1.5), end = Math.min(T, lead + tr), left = Math.max(0, 1 - (T - lead) / tr);
+    return { svg: `<path class="gnd" d="M${x0} 8V${y0}H${x0 + w + 4}"/><path class="ref" d="M${x0} ${y}H${x0 + w}"/>`
+      + `<path class="fx" d="M${x0} ${y}H${f1(x0 + w * lead / T)}L${f1(x0 + w * end / T)} ${f1(y0 - h * top / 1.5 * left)}${end < T ? `H${x0 + w}` : ""}"/>`
+      + `<text x="${x0 - 2}" y="69">0</text><text x="${x0 + w - 10}" y="69">3 s</text>`,
+      cap: tr <= 10 ? `Stops in ${tr.toFixed(1)} s` : "Slowly to a stop" };
+  },
   turnMax: (l) => {
     const v = l("turnMax").v, a = Math.min(v, 359);
     return { svg: above(60, 38, a, "ghost") + above(60, 38) + arc(60, 38, 30, 0, a) + `<text class="v" x="4" y="12">${num(v)}°</text>`,
@@ -82,6 +93,15 @@ const FIGS: Record<string, (look: Look) => Figure> = {
       + `<text class="v" x="${f1(Math.min(96, 66 + r * Math.sin(e * R)))}" y="16">±${num(v)}°</text>`, cap: "Takes over inside this" };
   },
 };
+
+/** The speed curve: how the speed target gets to what was asked. */
+export function curveFigure(c: SpeedCurve): Figure {
+  const line = Array.from({ length: 41 }, (_, i) => `${i ? "L" : "M"}${f1(12 + 72 * i / 40)} ${f1(58 - 46 * curveAt(c, i / 40))}`).join("");
+  return { svg: `<path class="gnd" d="M12 6V58H116"/><path class="ref" d="M12 12H84V58"/>`
+    + `<path class="fx"${c.on ? "" : ` style="opacity:.4"`} d="${c.on ? line : "M12 58V12"}H114"/><text x="8" y="69">0</text>`
+    + (c.on ? `<text class="v" x="70" y="69">${seconds(c.t)}</text>` : ""),
+    cap: c.on ? "Speed follows the lean" : "Speed doesn't wait" };
+}
 
 export const hasFigure = (key: string) => key in FIGS;
 export const figure = (key: string, look: Look): Figure | null => (FIGS[key] ? FIGS[key](look) : null);

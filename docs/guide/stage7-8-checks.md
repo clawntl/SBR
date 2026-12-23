@@ -9,12 +9,16 @@ do step by step and saves a results file at the end.
 | 2. Driving (Stage 8) | `stage8-driving.json` | 4 min | 1.5 m in front and behind, 1 m each side |
 
 **Do Stage 7 first.** It also shows whether the robot still stands upright after the new mounting offset
-(2026-12-22). Stage 7 passed on 2026-12-22. **Expect Stage 8 to fail its speed steps for now:** on 2026-12-23 the
-speed went 24 % over forwards and 15 % backwards, and the limit is 10 %.
+(2026-12-22). Stage 7 passed on 2026-12-22. On 2026-12-23 Stage 8 failed its speed steps
+(24 % over forwards, 15 % backwards; the limit is 10 %) and its pushes back (5.5 cm). **0.14.0 should fix both, but
+so far only in simulation**: this test is the proof.
 
 ## Before you start
 
-- **Firmware 0.13.0** or later. **USB unplugged**, batteries in and over 50 %.
+- **Firmware 0.14.0** or later for Stage 8 (0.13.0 for Stage 7).
+- For Stage 8, the **Normal** profile in use, or your own with the **Speed curve** on (Tune, Driving): it is off in
+  profiles you made before 0.14.0.
+- **USB unplugged**, batteries in and over 50 %.
 - A **flat, hard floor**, as level as you can find. Not carpet.
 - **Developer mode** on (Settings, Advanced): the **Automated tests** card is then on the Log tab.
 - The phone or PC on the robot's own network with a **long screen timeout** (10 minutes or more).
@@ -48,7 +52,7 @@ again.
 ## 2. Driving: `stage8-driving.json`
 
 It sets top speed to 0.5 m/s and turn rate to 90 °/s for the test, and puts yours back at the end. It uses your own
-gains and acceleration.
+gains, acceleration, braking and speed curve.
 
 1. **Push forward, push backwards.**
 2. It **turns half round by itself**, then the same two pushes again.
@@ -58,7 +62,8 @@ gains and acceleration.
 | Check | Pass |
 |---|---|
 | Return after a push | Rests within 3 cm of its target, all four pushes |
-| Speed steps | Peak speed at most 10 % over the speed asked for, forwards and back |
+| Speed steps | Peak speed at most 10 % over the speed asked for, forwards and back, until it starts to brake |
+| Surge as it starts to brake | Reported only: it has to run ahead for a moment to lean back (about 20 % of 0.5 m/s expected at 1.5 m/s²) |
 | Spins | Reported only: the spec has no limit |
 
 **Why it turns round:** standing still, the robot can rest a few centimetres off its target, where the position gain

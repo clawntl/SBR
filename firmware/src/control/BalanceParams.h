@@ -10,7 +10,7 @@
 
 #include <string.h>
 
-enum BalanceParam { P_TILT, P_RATE, P_SPEED, P_POS, P_TRIM, P_IMAX, P_YAWRATE, P_HEADING, P_ENGAGE, P_VMAX, P_ACCEL, P_TURNMAX, P_COUNT };
+enum BalanceParam { P_TILT, P_RATE, P_SPEED, P_POS, P_TRIM, P_IMAX, P_YAWRATE, P_HEADING, P_ENGAGE, P_VMAX, P_ACCEL, P_TURNMAX, P_BRAKE, P_COUNT };
 
 struct BalanceParamDef {
     const char *key, *label, *group;
@@ -38,9 +38,13 @@ constexpr BalanceParamDef kBalanceParams[P_COUNT] = {
      "Starts balancing once held this close to the balance angle for 0.3 s."},
     {"vMax", "Top speed (m/s)", "Driving", 0, 1.5f, 0.05f, 0.95f, 0, 5, "Speed at full joystick."},
     {"accel", "Acceleration (m/s^2)", "Driving", 0.1f, 1.5f, 0.05f, 1.1f, 0.1f, 3,
-     "How fast the speed changes. It leans about 10 deg per m/s^2 to do it."},
+     "How fast it speeds up. It leans about 10 deg per m/s^2 to do it."},
     {"turnMax", "Turn rate (deg/s)", "Driving", 0, 360, 5, 90, 0, 1080,
      "Turn rate at full joystick. If it turns weakly, raise Turn damping; for exact turns, raise Heading gain."},
+    // Last, so profiles stored before 0.14.0 still read right (ProfileList.h). At most 2: it leans
+    // back about 10 deg per m/s^2, and the motors cut out at 25.
+    {"brake", "Braking (m/s^2)", "Driving", 0.1f, 2.0f, 0.05f, 1.5f, 0.1f, 2.0f,
+     "How fast it slows down. Higher stops shorter, but it surges forwards a little first, to lean back."},
 };
 
 inline int findBalanceParam(const char *key)
