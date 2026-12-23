@@ -34,7 +34,8 @@ itself after 30 s without the joined one.
 
 ![The page on a phone](../images/page-drive-phone.webp)
 
-1. Check both drivers say **RUN** (Tune tab). If the top-right button says **Start motors**, press it.
+1. Switch it on. The motors start by themselves after about 6 s: both drivers say **RUN** (Tune tab). If the top-right
+   button still says **Start motors**, press it.
 2. Press **Resume** (top right). The light turns yellow: it's waiting.
 3. Hold it **upright and still**. Within 5° of its balance angle, and still for 0.3 s, it takes over: the light
    turns white.
@@ -85,7 +86,7 @@ it up and hold it still.
 | 🟣 Magenta, fast breathing | Anti-cogging calibration running |
 | 🟢 Green | Running, currents arriving |
 | 🟠 Orange | Running, no currents arriving (0 A) |
-| 🟢 Green, breathing | Waiting for Start motors |
+| 🟢 Green, breathing | Motors not started yet |
 | 🔴 Red, double blink | Motors failed to start (Start motors tries again) |
 | 🔵 Blue, blink | No node ID set (Drivers tab) |
 
@@ -96,7 +97,7 @@ it up and hold it still.
 | Wobbles or falls over | Change one gain at a time, in small steps (Tune, Balance). The Info tab shows which wobble needs which gain |
 | Creeps forwards | Lower **Balance angle** (Tune). Creeps backwards: raise it |
 | Turns by itself | Pause, let it rest leaning on its ring, then **Tune, IMU, Zero…** and don't touch it for 3 s |
-| Won't start its motors | Driver lights orange: charge the battery. Magenta: set the battery type and cells (Drivers, Power). Or press **Start motors** |
+| Won't start its motors | Driver lights orange: charge the battery. Magenta: set the battery type and cells (Drivers, Power). It tries three times by itself, then press **Start motors** |
 | Stops by itself and lies down | "Battery empty": charge it; it won't start again until then. "Wheels ran away": it was lifted, or its wheels spun or slipped; stand it up and Resume |
 | Loses its IMU (bright red light) | A known fault until the controller PCB. It comes back by itself (0.15.0): stand it up and Resume. If the light stays red, check that the ESP32-S31 sits firmly in its header, then the IMU's wires |
 

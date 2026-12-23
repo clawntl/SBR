@@ -105,7 +105,8 @@ SBR_HOT void GravityFilter::update(const GravityInput &in)
 
     const Vec3 we = e * trust_;
     const Vec3 wc = w_ + we * cfg_.kp;
-    b_ -= we * (cfg_.ki * dt);
+    const float k = in.learn == BiasLearn::None ? 0.0f : cfg_.ki * dt;
+    b_ -= in.learn == BiasLearn::Axle ? Vec3(0.0f, we.y * k, 0.0f) : we * k;
     b_.x = clampf(b_.x, -cfg_.biasLimit, cfg_.biasLimit);
     b_.y = clampf(b_.y, -cfg_.biasLimit, cfg_.biasLimit);
     b_.z = clampf(b_.z, -cfg_.biasLimit, cfg_.biasLimit);
@@ -248,12 +249,4 @@ SBR_HOT ContactMode nextContactMode(ContactMode current, float theta, float thet
     if (current == ContactMode::Wheel && a > thetaC + hysteresis) return ContactMode::Ring;
     if (current == ContactMode::Ring && a < thetaC - hysteresis) return ContactMode::Wheel;
     return current;
-}
-
-SBR_HOT void GravityFilter::correctTurnRate(float trueRate, float gainDt)
-{
-    const Vec3 db = u_ * ((psiDot() - trueRate) * gainDt);
-    b_.x = clampf(b_.x + db.x, -cfg_.biasLimit, cfg_.biasLimit);
-    b_.y = clampf(b_.y + db.y, -cfg_.biasLimit, cfg_.biasLimit);
-    b_.z = clampf(b_.z + db.z, -cfg_.biasLimit, cfg_.biasLimit);
 }

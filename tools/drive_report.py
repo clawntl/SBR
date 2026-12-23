@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Numbers from the turning and surfaces tests (roadmap W-15, W-13).
+"""Numbers from the turning, surfaces and heading tests (roadmap W-15, W-13).
 
   python tools/drive_report.py <results files, .json or .json.gz>
 
-Results come from tools/web-tests/turning.json and surfaces.json. They have no pass or fail: they show what to
+Results come from tools/web-tests/turning.json, surfaces.json and heading.json. They have no pass or fail: they show what to
 fix. What each number means: docs/guide/driving-tests.md. Python only, nothing to install.
 """
 import argparse
@@ -196,6 +196,42 @@ def report_surfaces(r):
     print("  stopped: " + (", ".join(x["name"] for x in out if x["fell"]) or "never"))
 
 
+def report_heading(r):
+    """What it believes of each run; what the user measured against the tape says how wrong that is."""
+    print("  run            turned by gyro   by wheels   ends, by its own reckoning")
+    for name in r["recordings"]:
+        rec = recording(r, name)
+        h, w = rec["heading_deg"], rec["wheel_rad"]
+        by_wheels = math.degrees(sum(q - p for p, q in zip(rec["vel_l"], rec["vel_r"])) * R / TRACK_M / FS)
+        x = y = 0.0
+        for i in range(1, len(h)):
+            a, d = math.radians((h[i] + h[i - 1]) / 2 - h[0]), (w[i] - w[i - 1]) * R
+            x, y = x + d * math.cos(a), y + d * math.sin(a)
+        net = h[-1] - h[0]
+        print(f"  {name:14s} {net:+9.1f} deg {by_wheels:+10.1f}   {100 * x:+5.1f} cm forward, {100 * y:+5.1f} cm to the left, "
+              f"turned {net - 360 * round(net / 360):+.1f} deg to the left")
+
+
+def heading_drift(r):
+    """The gyro offset about the vertical the robot uses, the real one (lying still), and how fast the heading
+    drifted by how the user lined the robot up at each start, deg/s. None: not in this file."""
+    tele = [(t / 1000, m) for t, m in r["messages"] if isinstance(m, dict) and m.get("type") == "telemetry"]
+    used = [m["gz"] * math.cos(math.radians(m["tilt"])) - m["gx"] * math.sin(math.radians(m["tilt"])) - m["yaw"]
+            for _, m in tele if m["state"] == "balancing" and abs(m["rate"]) < 40 and abs(m["yaw"]) < 20]
+    rest = [m["gz"] for _, m in tele if m["state"] != "balancing" and max(abs(m[k]) for k in ("gx", "gy", "gz")) < 1]
+    starts = []
+    for s in r["steps"]:
+        hdg = next((m["hdg"] for t, m in tele if t * 1000 >= s["start"]), None) if s.get("kind") == "record" else None
+        if hdg is not None:
+            near = hdg if not starts else hdg - 360 * round((hdg - starts[-1][1]) / 360)
+            starts.append((s["start"] / 1000, near))
+    slope = None
+    if len(starts) > 3:
+        mt, mh = mean([t for t, _ in starts]), mean([h for _, h in starts])
+        slope = sum((t - mt) * (h - mh) for t, h in starts) / sum((t - mt) ** 2 for t, _ in starts)
+    return (sorted(used)[len(used) // 2] if used else None, sorted(rest)[len(rest) // 2] if len(rest) > 20 else None, slope)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("files", nargs="+")
@@ -211,6 +247,10 @@ def main():
         ways = [s.get("note") or s.get("result", "") for s in r["steps"] if s.get("kind") == "return"]
         if ways:
             print("  back to the start: " + "; ".join(ways))
+        used, rest, slope = heading_drift(r)
+        print("  gyro offset about the vertical, deg/s: "
+              + "; ".join(f"{k} {x:+.2f}" for k, x in (("in use", used), ("lying still", rest),
+                                                       ("heading drift by how it was lined up", slope)) if x is not None))
         v = r["settings"]["values"]
         print("  settings: " + ", ".join(f"{k} {x:g}" for k, x in v.items()))
         tm = next((m["tm"] for _, m in reversed(r["messages"]) if isinstance(m, dict) and "tm" in m), None)
@@ -221,8 +261,10 @@ def main():
             report_turning(r)
         elif name.startswith("Surfaces"):
             report_surfaces(r)
+        elif name.startswith("Heading"):
+            report_heading(r)
         else:
-            sys.exit(f"{path}: not a turning or surfaces test")
+            sys.exit(f"{path}: not a turning, surfaces or heading test")
 
 
 if __name__ == "__main__":

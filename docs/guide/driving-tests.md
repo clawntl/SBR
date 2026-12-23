@@ -1,26 +1,40 @@
-# Driving tests: turning and surfaces
+# Driving tests: turning, surfaces and heading
 
-Two recordings to find out what to fix. They have no pass or fail.
+Three recordings to find out what to fix. They have no pass or fail.
 
 | Test | File | For | Time | Space |
 |---|---|---|---|---|
 | Turning at speed | `turning.json` | The wobble in fast turns (roadmap W-15) | 3 min | 1.7 × 2.2 m of carpet or floor, best with bumps |
+| Heading | `heading.json` | Why it doesn't come back straight (W-13) | 5 min | 1.7 × 2.2 m, and four strips of tape |
 | Surfaces | `surfaces.json` | Bumps, and a rug and its edges (W-13) | 4 min | 1.7 × 2.2 m of carpet, and a rug or mat |
 
 ## Before you start
 
-- **Firmware 0.17.1** or later: the tests need its way back.
+- **Firmware 0.18.0** or later: the tests need its way back, a heading that doesn't drift, and a page that knows runs.
+- **Lay it down and leave it alone for 5 s** before you stand it up: that is when it measures its gyro.
 - **USB unplugged**, batteries over 50 %, the **Normal** profile (or yours with the Speed curve on).
 - **Developer mode** on (Settings, Advanced), then Log tab, **Load…**, the file from
   [tools/web-tests](../../tools/web-tests/README.md), **Start**.
 - Stay close enough to catch it: the fast runs may make it fall.
 
-**If it falls or lets go,** stand it up and press **Resume**. The test goes on with the next run, and keeps the recording of
-the fall. That includes the IMU dropping out (H-1): tell Claude which run it was. **To move the robot between runs,** drive it with the
+**If a run goes wrong** (started too close to a wall, missed the bump), do only that run again:
+
+| Button | When | What it does |
+|---|---|---|
+| **Start this run again** | During a run | Stops it and asks for the start position again |
+| **Redo run N** | Before the next run | Does the run you just did again |
+| **Redo**, in the list | Before a run, or at the end | Does that run again, then goes on where you were |
+| **Don't redo** | After choosing Redo | Keeps the old result |
+
+The new recording replaces the old one. After the last run the test waits for **Finish and save**, so any run can still be done
+again. **Touching the stick** takes over and ends only that run.
+
+**If it falls or lets go,** the run gets a ✕ and its recording is kept. Stand it up and press **Resume** (Continue waits for that),
+then redo the run or go on. If the IMU dropped out (H-1), redo it. **To move the robot between runs,** drive it with the
 stick while the box waits for Continue, or pause it, carry it and Resume. Don't lift it while it balances.
 
 **After each run it drives back to its start by itself** and turns the way it faced, so it only has to be moved when the text
-names a new start. It goes by its wheels and gyro, which can't see slipping, so nudge it back if it is a few cm off. If it fell
+names a new start. It goes by its wheels and gyro, which can't see the tyres creeping sideways, so nudge it back if it is off, and note how far and which way. If it fell
 during the run it doesn't know the way any more: put it back yourself.
 
 ## The room
@@ -81,7 +95,8 @@ grip, on bumps where furniture had stood. It happened only at 0.9 m/s, for 0.1 s
 99 rad/s where rolling is 31. The current limit wasn't the cause: turning takes up to 0.46 A. **0.16.0 leaves the slipping wheel
 out** ([how it works](how-it-works.md#speed-over-the-floor)): run again the same day, no falls, a wobble of 0.10 to 0.15°, and one
 short slip that reached 46 rad/s ([report](../../test-results/driving/report-20261223-0.16.0.txt)). The same on 0.17.0, apart from
-the IMU dropping out twice (H-1; [report](../../test-results/driving/report-20261223-0.17.0.txt)).
+the IMU dropping out twice (H-1; [report](../../test-results/driving/report-20261223-0.17.0.txt)). On 0.17.1 all five runs
+went through: 0.09 to 0.21° ([report](../../test-results/driving/report-20261223-0.17.1.txt)).
 
 ## 2. Surfaces: `surfaces.json`
 
@@ -102,13 +117,28 @@ speed from the accelerometer against that ([how it works](how-it-works.md#speed-
 what the carpet gives (2 to 6).
 
 At 0.3 m/s it didn't get onto the rug, and that is its limit: it can only push as hard as it leans, and the ring rests on
-the rug's edge at about 11°. In simulation 0.4 m/s gets it over nearly every time, so run 4 is now 0.4 m/s.
+the rug's edge at about 11°. In simulation 0.4 m/s gets it over nearly every time, so run 4 is now 0.4 m/s. On 0.17.1 it crossed at 0.4 and 0.5 m/s and at an angle
+([report](../../test-results/driving/report-20261223-0.17.1.txt)).
 
 A hard floor would be a third surface, but there is none in the room it is tested in.
 
+## 3. Heading: `heading.json`
+
+After driving, the robot ended up to 30 cm from its start and not parallel to the wall, while it believed it was back
+(0.17.1). Each run leaves only some of the possible causes, and strips of tape beside the wheels show how far it is really off.
+Write that down after each run.
+
+| Run | What it does | If it ends off its marks |
+|---|---|---|
+| 1 | Stands still for a minute | Always turned the same way: the gyro's offset. 0.2 °/s, as on 0.17.1, would be 12° |
+| 2, 3 | Ten turns on the spot, right then left | Turned too far or too little both times: the gyro's scale. 1 % is 36° |
+| 4, 5 | Fast circles, right then left (runs 2 and 4 of `turning.json`) | Straight after runs 1 to 3, but beside its start: the tyres creep sideways |
+
+It starts lying still, so the gyro's offset is fresh.
+
 ## Afterwards
 
-Put the results files (`sbr-turning-at-speed-….json`, `sbr-surfaces-….json`) in `test-results/driving/`. Git ignores them there,
+Put the results files (`sbr-turning-at-speed-….json`, `sbr-surfaces-….json`, `sbr-heading-….json`) in `test-results/driving/`. Git ignores them there,
 because they hold the robot's Wi-Fi details. The numbers:
 
 ```
@@ -123,4 +153,5 @@ python tools/drive_report.py <results files>
 | Shaking (surfaces) | RMS of the tilt rate above about 10 Hz, over the whole drive one way |
 | Grip | Turn rate from the gyro against $\frac{r_w}{b}(\omega_R - \omega_L)$ from the wheels; 100 % is no slip. This is the average: short slips are listed on their own, from 8 rad/s between the two |
 | Current to keep going | Mean of both wheels together at steady speed. Bumps minus smooth carpet is what the bumps cost |
+| Gyro offset about the vertical | In use: raw gyro less the turn rate, while balancing. Lying still: the real one, if the file has it. Drift: slope of the heading over the starts, if you line it up the same way each time. The first two should agree within 0.05 °/s |
 | Latency | INT1 to the current frame queued, since the test began (turning only; it resets the counters) |

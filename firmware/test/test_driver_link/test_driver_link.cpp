@@ -4,6 +4,7 @@
 
 #include "app/TelemetryFrame.h"
 #include "can/DriverLink.h"
+#include "can/MotorStart.h"
 #include "control/SafetyGate.h"
 #include "util/SpscRing.h"
 
@@ -154,6 +155,67 @@ void test_gate_each_reason_forces_zero()
     TEST_ASSERT_EQUAL_FLOAT(0.0f, r);
 }
 
+// Runs the start for a time; what each driver does after its command: -1 it
+// never takes it, 0 it fails, 1 it runs. Returns the commands sent.
+int startFor(MotorStart &m, DriverLink (&l)[2], uint32_t &now, uint32_t ms, int left, int right, bool allowed = true)
+{
+    int sent = 0;
+    for (const uint32_t end = now + ms; now < end; now += 20) {
+        const uint8_t go = m.poll(l, allowed, now);
+        for (int i = 0; i < 2; ++i) {
+            if (!(go >> i & 1)) continue;
+            ++sent;
+            const int does = i ? right : left;
+            if (does >= 0) l[i].state = does ? LinkState::Running : LinkState::Fault;
+        }
+    }
+    return sent;
+}
+
+// Both start once, after they have been ready for kReadyMs; not again when
+// one restarts later.
+void test_motors_start_by_themselves()
+{
+    MotorStart m;
+    DriverLink l[2];
+    uint32_t now = 100;
+    TEST_ASSERT_EQUAL(0, startFor(m, l, now, 5000, 1, 1));  // no batteries yet: Offline
+    l[0].state = l[1].state = LinkState::Idle;
+    TEST_ASSERT_EQUAL(0, startFor(m, l, now, MotorStart::kReadyMs - 100, 1, 1));
+    TEST_ASSERT_EQUAL(2, startFor(m, l, now, 1000, 1, 1));
+    l[1].state = LinkState::Idle;  // its settings were saved, or it was reset
+    TEST_ASSERT_EQUAL(0, startFor(m, l, now, 20000, 1, 1));
+}
+
+void test_motor_start_gives_up()
+{
+    MotorStart m;
+    DriverLink l[2];
+    uint32_t now = 100;
+    l[0].state = l[1].state = LinkState::Idle;
+    TEST_ASSERT_EQUAL(MotorStart::kTries + 1, startFor(m, l, now, 60000, 1, 0));
+    TEST_ASSERT_TRUE(l[0].state == LinkState::Running && l[1].state == LinkState::Fault);
+
+    MotorStart lost;  // a command that never arrives counts as a try
+    l[0].state = l[1].state = LinkState::Idle;
+    TEST_ASSERT_EQUAL(2 * MotorStart::kTries, startFor(lost, l, now, 60000, -1, -1));
+}
+
+void test_motor_start_waits()
+{
+    MotorStart m;
+    DriverLink l[2];
+    uint32_t now = 100;
+    l[0].state = l[1].state = LinkState::Idle;
+    TEST_ASSERT_EQUAL(0, startFor(m, l, now, 20000, 1, 1, false));  // not paused, an update, a measurement
+    l[0].flags = Minifoc::kFlagBatteryLow;
+    l[1].flags = Minifoc::kFlagBatteryMismatch;
+    TEST_ASSERT_EQUAL(0, startFor(m, l, now, 20000, 1, 1));
+    l[0].flags = l[1].flags = 0;
+    TEST_ASSERT_EQUAL(0, startFor(m, l, now, MotorStart::kReadyMs - 100, 1, 1));  // ready from now on
+    TEST_ASSERT_EQUAL(2, startFor(m, l, now, 1000, 1, 1));
+}
+
 void test_gate_open_clamps()
 {
     SafetyGate::Input in = good();
@@ -270,6 +332,9 @@ int main()
     RUN_TEST(test_start);
     RUN_TEST(test_interval_confirmed_and_lost_on_reset);
     RUN_TEST(test_gate_each_reason_forces_zero);
+    RUN_TEST(test_motors_start_by_themselves);
+    RUN_TEST(test_motor_start_gives_up);
+    RUN_TEST(test_motor_start_waits);
     RUN_TEST(test_gate_open_clamps);
     RUN_TEST(test_telemetry_frame_and_ring);
     RUN_TEST(test_driver_settings);

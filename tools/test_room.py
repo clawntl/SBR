@@ -4,7 +4,7 @@
   python tools/test_room.py [test files]      default: every file in tools/web-tests
 
 The user's room is 1.7 x 2.2 m (2026-12-23). Every run, from one instruction to the next, must fit in it with MARGIN
-to spare on all sides, from the start its instruction names (SPOTS; "Same start" keeps the last one): exits with 1 if one
+to spare on all sides, from its "place" or the start its instruction names (SPOTS): exits with 1 if one
 doesn't. The path is the one asked for: a push, or drifting off, comes on top. Python only.
 """
 import glob
@@ -18,7 +18,7 @@ ROBOT = 0.08          # m, from its middle to its edge, leaning or lying
 MARGIN = 0.20         # m
 # Where the instructions say to start, facing the front: m from the back wall, from the left wall (None: anywhere).
 SPOTS = {"BACK LEFT": (0.5, 0.5), "BACK RIGHT": (0.5, ROOM[1] - 0.5), "BACK MIDDLE": (0.5, ROOM[1] / 2),
-         "BACK, 50 cm": (0.5, None), "MIDDLE OF THE ROOM": (ROOM[0] / 2, ROOM[1] / 2)}
+         "BACK, in line": (0.5, None), "MIDDLE OF THE ROOM": (ROOM[0] / 2, ROOM[1] / 2)}
 PUSH = 0.35           # m it may move after a push (measured: 0.20)
 DEFAULTS = {"vMax": 1.0, "turnMax": 180.0, "accel": 0.65, "brake": 1.5}  # the user's settings, 2026-12-23
 TURN_ACCEL = 10.0     # rad/s^2 (Balance.h kTurnAccel)
@@ -40,12 +40,13 @@ def paths(steps):
     for s in steps:
         if "say" in s:
             close()
-            say = s["say"]
-            spot = next((k for k in SPOTS if k in say), spot)
+            say = s.get("run", s["say"])
+            name = s.get("run", "")
+            spot = next((k for k in SPOTS if k in s.get("place", s["say"])), spot)
         elif "set" in s:
             cfg.update({k: v for k, v in s["set"].items() if k in cfg})
         elif "record" in s:
-            name = name or s.get("name", "")
+            name = s.get("name", name)
             if s.get("text", "").startswith("Push"):
                 moves.append(("push", None, dict(cfg)))
         elif "drive" in s:

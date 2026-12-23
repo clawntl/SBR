@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -16 412 352" width="627" color="#1f2328" role="img" aria-label="Side view of the robot tilted 15 degrees forward. The body z axis leans forward from the world-up direction u by the tilt angle theta. The IMU sits on the body 56.5 mm above the axle; the elliptical ring surrounds the wheel."><style>.t { font-family: Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif; font-size: 12px; fill: currentColor; }
+.ts { font-family: ui-monospace, Cascadia Mono, Consolas, monospace; font-size: 10px; fill: #57606a; }
+.tb { font-family: Segoe UI, system-ui, -apple-system, Helvetica, Arial, sans-serif; font-size: 12.5px; font-weight: 600; fill: currentColor; }
+.ln { stroke: currentColor; stroke-width: 1.4; fill: none; }
+.thin { stroke: #57606a; stroke-width: 1; fill: none; }
+.dash { stroke: #57606a; stroke-width: 1.2; fill: none; stroke-dasharray: 4 4; }
+.box { fill: #ffffff; stroke: currentColor; stroke-width: 1.3; }
+.floor { stroke: #57606a; stroke-width: 2; }
+.ring { stroke: currentColor; stroke-width: 4; fill: none; stroke-linecap: round; }
+.wheel { stroke: currentColor; stroke-width: 2; fill: #f6f8fa; }
+.body { fill: #d0d7de; stroke: currentColor; stroke-width: 1.2; }
+.imu { fill: #8250df; }
+.dot { fill: currentColor; }
+.c-gyro { stroke: #0969da; }
+.c-accel { stroke: #bc4c00; }
+.c-corr { stroke: #8250df; }
+.f-gyro { fill: #0969da; }
+.f-accel { fill: #bc4c00; }
+.f-corr { fill: #8250df; }
+.f-fg { fill: currentColor; }
+.f-muted { fill: #57606a; }
+.box.c-gyro, .box.c-accel, .box.c-corr { stroke-width: 1.8; }</style>
+<rect x="-15" y="-15" width="410" height="350" rx="12" fill="#ffffff" stroke="#d0d7de"/>
+      <defs>
+        <marker id="aA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-fg"/></marker>
+        <marker id="aAm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-muted"/></marker>
+      </defs>
+      <line x1="170" y1="249.6" x2="170" y2="80" class="dash" marker-end="url(#aAm)"/>
+      <text x="170" y="24" class="t" text-anchor="middle">u = world up</text>
+      <g transform="translate(170 249.6) rotate(15)">
+        <circle cx="0" cy="0" r="52.8" class="dash"/>
+        <circle cx="0" cy="0" r="46.4" class="wheel"/>
+        <path d="M 49.21 19.13 A 4.8 4.8 0 0 0 55.72 25.22 L 67.79 19.59 A 40 40 0 0 0 81.21 9.42 A 112.32 124.8 0 1 0 -81.21 9.42 A 40 40 0 0 0 -67.79 19.59 L -55.72 25.22 A 4.8 4.8 0 0 0 -49.21 19.13" class="ring"/>
+        <rect x="-13" y="-104" width="26" height="110" rx="5" class="body"/>
+        <circle cx="0" cy="0" r="3.5" class="dot"/>
+        <rect x="-5" y="-95.4" width="10" height="10" rx="1.5" class="imu"/>
+        <circle cx="0" cy="-76.8" r="2.5" class="f-muted"/>
+        <line x1="0" y1="0" x2="0" y2="-168" class="ln" marker-end="url(#aA)"/>
+        <line x1="0" y1="0" x2="78" y2="0" class="ln" marker-end="url(#aA)"/>
+      </g>
+      <text x="219" y="84" class="t">z body</text>
+      <text x="266" y="284" class="t">x body (forward)</text>
+      <path d="M 170 99.6 A 150 150 0 0 1 208.8 104.7" class="ln c-corr" style="stroke-width:1.6"/>
+      <text x="184" y="95" class="tb" style="fill:#8250df">θ</text>
+      <text x="216" y="160" class="t">IMU</text>
+      <text x="62" y="258" class="t">wheel</text>
+      <text x="312" y="150" class="t">ring</text>
+    </svg>

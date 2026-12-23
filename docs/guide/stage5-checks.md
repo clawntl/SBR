@@ -76,7 +76,7 @@ so the report shows which part takes the time, and what balancing adds.
 | Part | What it covers, in the order the cycle runs |
 |---|---|
 | `wake` | From the IMU's INT1 edge to the control task running |
-| `misc` | Requests from the page and the settings blend, before the IMU read; wheel angle, heading drift and gyro zero after the CAN read |
+| `misc` | Requests from the page and the settings blend, before the IMU read; wheel angle and gyro zero after the CAN read (until 0.17.1 heading drift too) |
 | `spi` | The FIFO status and data reads on SPI (10 MHz): two transfers a cycle since 0.12.1, three before |
 | `est` | The rest of the FIFO drain: decoding the samples and the gravity filter |
 | `can` | Reading the drivers' CAN frames and updating the links |

@@ -123,8 +123,9 @@ the motor, align the sensor, anti-cogging table, a motor test and the wiring che
 ![Log](../images/page-log.webp)
 
 The robot's messages, and **Automated tests** (developer mode): load a test file from
-[tools/web-tests](../../tools/web-tests/README.md), press Start and follow the steps; the page saves a results file
-with everything the robot sent. The Stage 5 checks: [stage5-checks.md](stage5-checks.md); Stages 7 and 8: [stage7-8-checks.md](stage7-8-checks.md); turning and surfaces:
+[tools/web-tests](../../tools/web-tests/README.md), press Start and follow the instructions; the page saves a results file
+with everything the robot sent. A test is a list of runs. **Redo** does a finished run again, **Start this run again** the one
+that is on; the new recording takes the old one's place. On its side, the test fills the screen. The Stage 5 checks: [stage5-checks.md](stage5-checks.md); Stages 7 and 8: [stage7-8-checks.md](stage7-8-checks.md); turning, surfaces and heading:
 [driving-tests.md](driving-tests.md).
 
 The robot's warnings come up as messages on every page, and stay in the log: "Battery low: charge it soon",

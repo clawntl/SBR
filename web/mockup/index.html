@@ -930,18 +930,33 @@
   .logg { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 0 14px; align-items: stretch;
     height: calc(100dvh - var(--bar) - var(--nav) - 40px); min-height: 420px; max-width: 2000px; margin: 0 auto; }
   .logg > .card { display: flex; flex-direction: column; min-height: 0; }
-  .nowbox { background: var(--surface-2); border: 1px solid var(--accent); border-radius: var(--r-sm); padding: 12px 14px; }
-  .nowbox .k { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; }
-  .nowbox .what { font-size: 17px; font-weight: 650; margin: 4px 0 10px; }
-  .nowbox .row { margin-top: 12px; }
-  .stepper { list-style: none; margin: 12px 0 0; padding: 0; overflow: auto; flex: 1 1 auto; min-height: 0; }
-  .stepper li { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; font-size: 13.5px; color: var(--muted); position: relative; }
-  .stepper li::before { content: attr(data-n); width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line-2); display: grid; place-items: center;
-    font-size: 11px; font-weight: 700; flex: none; color: var(--muted); }
-  .stepper li.ok::before { content: "✓"; background: color-mix(in srgb, var(--ok) 18%, transparent); border-color: transparent; color: var(--ok); }
-  .stepper li.now { color: var(--text); font-weight: 650; }
-  .stepper li.now::before { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
-  .stepper li .res { font-weight: 400; color: var(--muted); }
+  /* Automated tests (built 2026-12-23): runs instead of steps, each one can be done again */
+  .tbody { display: flex; flex-direction: column; gap: 14px; flex: 1 1 auto; min-height: 0; }
+  .tnow { background: var(--surface-2); border: 1px solid var(--accent); border-radius: var(--r-sm); padding: 14px 16px; display: flex; flex-direction: column; }
+  .tnow .k { font-size: 12px; font-weight: 700; color: var(--accent); }
+  .tnow h4 { margin: 2px 0 8px; font-size: 19px; line-height: 1.25; text-wrap: balance; }
+  .tnow p { margin: 0 0 6px; font-size: 14.5px; line-height: 1.45; text-wrap: pretty; }
+  .tnow .place { font-weight: 700; }
+  .tnow .doing { display: flex; justify-content: space-between; gap: 10px; font-size: 16px; font-weight: 650; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+  .tnow .acts { display: flex; gap: 10px; margin-top: auto; padding-top: 12px; }
+  .tnow .acts .btn { height: 46px; justify-content: center; }
+  .tnow .acts .main { flex: 1 1 auto; }
+  .tnow { container-type: inline-size; }
+  /* Narrow: the main button on its own line, the other two side by side under it */
+  @container (max-width: 390px) { .tnow .acts { flex-wrap: wrap; } .tnow .acts .main:not(:only-child) { flex: 1 0 100%; } .tnow .acts .btn { flex: 1 1 0; } }
+  .truns { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1 1 auto; min-height: 0; }
+  .truns li { display: flex; align-items: center; gap: 12px; padding: 7px 2px; min-height: 52px; border-bottom: 1px solid var(--line); }
+  .truns li:last-child { border-bottom: 0; }
+  .truns .n { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--line-2); display: grid; place-items: center; font-size: 12px; font-weight: 700; flex: none; color: var(--muted); }
+  .truns .tx { flex: 1; min-width: 0; font-size: 14px; }
+  .truns .tx small { display: block; font-size: 12.5px; color: var(--muted); }
+  .truns .ok .n { background: color-mix(in srgb, var(--ok) 18%, transparent); border-color: transparent; color: var(--ok); }
+  .truns .fail .n { background: color-mix(in srgb, var(--bad) 18%, transparent); border-color: transparent; color: var(--bad); }
+  .truns .now .n { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+  .truns .now .tx { font-weight: 650; }
+  .truns .btn { flex: none; }
+  /* A test drives by itself, and touching the controls stops it: the pinned stick goes away meanwhile */
+  body.testing .dock { display: none !important; }
   .logc .log { flex: 1 1 auto; height: auto; min-height: 160px; }
   .log > div { display: flex; gap: 8px; }
   .log > div i { width: 6px; height: 6px; border-radius: 50%; background: var(--line-2); flex: none; margin-top: 7px; }
@@ -957,7 +972,28 @@
     .logg > .card { margin-bottom: 10px; }
     .logg { display: block; height: auto; }
     .logc .log { height: 52vh; flex: none; }
-    .stepper { max-height: 240px; }
+    .truns { overflow: visible; }
+  }
+  /* On its side, a test has the whole screen: what to do on the left, the runs on the right, no log */
+  @media (orientation: landscape) and (max-height: 600px) {
+    body.dev .logg { display: block; height: auto; min-height: 0; }
+    body.dev .logg .tests { height: calc(100dvh - var(--bar) - 20px); padding: 10px; margin-bottom: 14px; }
+    body.dev .logc .log { height: 60dvh; flex: none; }
+    body.testing:not(.on-drive) main { padding: 10px max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left)) !important; }
+    body.testing .logc, body.testing .tests > header { display: none; }
+    body.testing .logg .tests { margin-bottom: 0; }
+    .tests > header { margin-bottom: 6px; }
+    .tbody { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; }
+    .tnow { padding: 10px 14px; overflow: auto; }
+    .tnow h4 { font-size: 18px; margin-bottom: 5px; }
+    .tnow p { font-size: 14px; margin-bottom: 4px; }
+    .tnow .acts { padding-top: 8px; }
+    .truns li { min-height: 46px; padding: 4px 2px; }
+  }
+  @media (orientation: landscape) and (max-height: 600px) and (max-width: 700px) { .tnow .k { display: none; } .tnow .acts { gap: 8px; padding-top: 4px; } .tnow .acts { flex-wrap: nowrap !important; } .tnow .acts .btn { height: 38px; padding: 0 9px; font-size: 13px; white-space: nowrap; flex: 0 1 auto !important; } .tnow .acts .main { flex: 1 1 auto !important; } .tnow .acts svg.i { width: 16px; height: 16px; } }
+  @media (orientation: landscape) and (min-height: 400px) and (max-height: 600px) {
+    .tnow { padding: 16px 20px; } .tnow h4 { font-size: 24px; margin-bottom: 10px; } .tnow p, .tnow .doing { font-size: 18px; } .tnow .k { font-size: 14px; }
+    .tnow .acts .btn { height: 54px; font-size: 16px; } .truns li { min-height: 60px; } .truns .tx { font-size: 15.5px; }
   }
   /* The stick kept on screen (phone or Retroid on its side): every tab in one column of cards */
   @media (orientation: landscape) and (max-height: 600px) {
@@ -1504,24 +1540,8 @@
   <section class="page" id="p-log">
     <div class="logg">
       <div class="card tests">
-        <header><h3>Automated tests</h3><span class="sub">stage8-driving.json</span><div class="spacer"></div><button class="btn sm ghost">Load…</button></header>
-        <div class="nowbox">
-          <div class="k">Step 3 of 9 · recording 15 s</div>
-          <div class="what">Push it forwards gently and let go.</div>
-          <div class="bar-track"><div class="bar-fill" style="width:33%"></div></div>
-          <div class="row"><button class="btn primary">Continue</button><button class="btn danger">Stop test</button></div>
-        </div>
-        <ol class="stepper">
-          <li class="ok" data-n="1"><span>Wait until it balances <span class="res">· ok</span></span></li>
-          <li class="ok" data-n="2"><span>Top speed 0.5 m/s <span class="res">· set</span></span></li>
-          <li class="now" data-n="3"><span>Push forwards (record 15 s)</span></li>
-          <li data-n="4"><span>Push backwards (record 15 s)</span></li>
-          <li data-n="5"><span>Drive forwards 2 s</span></li>
-          <li data-n="6"><span>Drive backwards 2 s</span></li>
-          <li data-n="7"><span>Turn on the spot, 90° each way</span></li>
-          <li data-n="8"><span>Stop and hold for 5 s</span></li>
-          <li data-n="9"><span>Put the settings back</span></li>
-        </ol>
+        <header><h3>Automated tests</h3><span class="sub">Turning at speed</span><div class="spacer"></div><button class="btn sm ghost" id="tLoad">Load…</button></header>
+        <div class="tbody"><div class="tnow" id="tNow" aria-live="polite"></div><ol class="truns" id="tRuns"></ol></div>
       </div>
       <div class="card logc">
         <header><h3>Log</h3><div class="spacer"></div>
@@ -1587,7 +1607,7 @@
           <div><i style="--c:#ff20ff"></i>Anti-cogging calibration running</div>
           <div><i style="--c:#20ff40"></i>Motors running, currents arriving</div>
           <div><i style="--c:#ffa000"></i>Motors running, no currents arriving (0 A)</div>
-          <div><i style="--c:#20ff40"></i>Motors not started: waiting for Start motors</div>
+          <div><i style="--c:#20ff40"></i>Motors not started yet</div>
           <div><i class="flash" style="--c:#ff2020"></i>Motors failed to start (Start motors tries again)</div>
           <div><i class="flash" style="--c:#2040ff"></i>No node ID set (Drivers tab)</div>
         </div>
@@ -2660,8 +2680,8 @@
   const HOW = [
     ["Driving", [
       ["start", "play", "Start balancing", "Resume, then hold it upright", () => HD.start() + ol(
-        "Switch it on. After about 3 s, both drivers show RUN (Tune).", "Press Resume (top right).", "Hold it upright and still: it takes over.")
-        + fine("It takes over within 5° of upright (Start window, Tune, Limits). If the top right button says Start motors, press that first.")],
+        "Switch it on. After about 6 s, both drivers show RUN (Tune).", "Press Resume (top right).", "Hold it upright and still: it takes over.")
+        + fine("It takes over within 5° of upright (Start window, Tune, Limits). If the top right button still says Start motors, press that first.")],
       ["stop", "stop", "Stop", "Pause, a gamepad button or BOOT", () => HD.stop()
         + `<p class="lead">Press Pause (top right), any face button on a gamepad, or BOOT on the controller board.</p>` + fine("Hold it first: it falls over when the motors stop.")],
       ["fall", "fall", "After a fall", "Resume, then stand it up", () => HD.fall()
@@ -3519,6 +3539,78 @@
   if (pq.has("people")) openDlg("people");
   if (pq.has("signin")) openDlg("signin");
   if (P.mustSet) openDlg("setpw");
+
+  // Automated tests (built 2026-12-23): the test as runs. Any finished run can be done again: from the list, or
+  // straight after it; a run under way starts over. The new recording takes the old one's place.
+  (() => {
+    const RUNS = [
+      ["Slow circles to the right", "BACK LEFT corner", "50 cm from the back wall and the left wall, facing the front."],
+      ["Fast, wide circles to the right", "BACK LEFT corner", "Same start: it should be there already."],
+      ["Fast, tight circles to the right", "BACK LEFT corner", "Same start: it should be there already."],
+      ["Fast, wide circles to the left", "BACK RIGHT corner", "50 cm from the back wall and the right wall, facing the front."],
+      ["Fast, tight circles to the left", "BACK RIGHT corner", "Same start: it should be there already."]].map(([name, place, text]) => ({ name, place, text, res: "", bad: false }));
+    const STEPS = [["Straight", 1.6], ["Turning", 4], ["Stop", 2], ["Back to the start", 3]], ALL = STEPS.reduce((s, x) => s + x[1], 0);
+    const q = new URLSearchParams(location.search);
+    let phase = "ready", at = 0, next = 0, t = 0, timer = 0;
+    const done = (r) => r.res !== "";
+    const btn = (what, cls, text, ic = "", arg = "") => `<button class="btn ${cls}" data-do="${what}" data-arg="${arg}">${ic ? `<svg class="i"><use href="#i-${ic}"/></svg>` : ""}${text}</button>`;
+    function draw() {
+      const r = RUNS[at], again = r && done(r), k = `Run ${at + 1} of ${RUNS.length}${again ? ", again" : ""}`;
+      const stop = btn("stop", "danger ghost", "Stop test");
+      let h = "";
+      if (phase === "ready") h = `<h4>Turning at speed</h4><p>About 3 minutes: circles at 0.5 and 0.9 m/s, both ways, in a room of 1.7 × 2.2 m. Your settings are put back after.</p><div class="acts">${btn("start", "primary main", "Start", "play")}</div>`;
+      if (phase === "ask") h = `<div class="k">${k}</div><h4>${r.name}</h4><p><span class="place">${r.place}.</span> ${r.text}</p><p>Hands off, then Continue.</p>
+        <div class="acts">${btn("go", "primary main", "Continue")}${!again && at > 0 ? btn("redo", "", `Redo run ${at}`, "undo", at - 1) : ""}${again && at !== next ? btn("skip", "", "Don't redo") : ""}${stop}</div>`;
+      if (phase === "run") {
+        let left = t, i = 0;
+        while (i < STEPS.length - 1 && left >= STEPS[i][1]) left -= STEPS[i++][1];
+        h = `<div class="k">${k}</div><h4>${r.name}</h4><div class="doing"><span>${STEPS[i][0]}</span><span>${Math.ceil(STEPS[i][1] - left)} s</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${100 * t / ALL}%"></div></div><div class="acts">${btn("redo", "main", "Start this run again", "undo", at)}${stop}</div>`;
+      }
+      if (phase === "end") h = `<h4>All ${RUNS.length} runs done</h4><p>Redo any run from the list first, if it went wrong.</p><div class="acts">${btn("finish", "primary main", "Finish and save", "down")}</div>`;
+      tNow.innerHTML = h;
+      const busy = phase === "run" || phase === "ready";
+      tRuns.innerHTML = RUNS.map((x, i) => {
+        const now = i === at && (phase === "run" || phase === "ask");
+        return `<li class="${now ? "now" : done(x) ? (x.bad ? "fail" : "ok") : ""}"><span class="n">${now || !done(x) ? i + 1 : x.bad ? "✕" : "✓"}</span>
+          <span class="tx">${x.name}${done(x) ? `<small>${x.res}</small>` : ""}</span>${done(x) && !now && phase !== "ready" ? `<button class="btn sm" data-do="redo" data-arg="${i}" ${busy ? "disabled" : ""}>Redo</button>` : ""}</li>`;
+      }).join("");
+      document.body.classList.toggle("testing", phase !== "ready");
+      tLoad.disabled = phase !== "ready";
+    }
+    function go() {
+      phase = "run"; t = 0; clearInterval(timer);
+      timer = setInterval(() => { t += 0.2; if (t < ALL) return draw(); finishRun(); }, 200);
+      draw();
+    }
+    function finishRun() {
+      clearInterval(timer);
+      RUNS[at].bad = false; RUNS[at].res = "Back to 1 cm and 1°, by its wheels";
+      if (at === next) next++;
+      at = next; phase = next < RUNS.length ? "ask" : "end"; draw();
+    }
+    document.querySelector(".tests").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-do]"); if (!b) return;
+      const w = b.dataset.do;
+      if (w === "start") { at = next = 0; phase = "ask"; draw(); }
+      if (w === "go") go();
+      if (w === "skip") { at = next; phase = next < RUNS.length ? "ask" : "end"; draw(); }
+      if (w === "redo") { clearInterval(timer); at = +b.dataset.arg; phase = "ask"; draw(); }
+      if (w === "stop" || w === "finish") { clearInterval(timer); RUNS.forEach((r) => { r.res = ""; r.bad = false; }); phase = "ready"; at = next = 0; draw(); }
+    });
+    // ?test=ready, ask, run or end: opens it there
+    const open = q.get("test");
+    if (open !== null) {
+      document.body.classList.add("dev");
+      const n = open === "end" ? 5 : open === "ready" ? 0 : 2;
+      for (let i = 0; i < n; i++) RUNS[i].res = "Back to 1 cm and 1°, by its wheels";
+      if (n) { RUNS[1].bad = true; RUNS[1].res = "Fell"; }
+      next = n; at = Math.min(n, 4); phase = ["ready", "run", "end"].includes(open) ? open : "ask";
+      if (phase === "run") t = 3;
+      show("log");
+    }
+    draw();
+  })();
 </script>
 </body>
 </html>

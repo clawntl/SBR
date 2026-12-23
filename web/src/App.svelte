@@ -17,6 +17,7 @@
   import Settings from "./tabs/Settings.svelte";
   import Dock from "./tabs/drive/Dock.svelte";
   import { drive, setDock } from "./lib/drive.svelte";
+  import { tests } from "./lib/tests.svelte";
   import { padDialog } from "./lib/pad/input.svelte";
   import PadDialog from "./lib/pad/PadDialog.svelte";
   import { shown as peopleShown, canPause, canDrive } from "./lib/people.svelte";
@@ -38,13 +39,14 @@
   let tab = $state<TabId>(fromHash());
 
   // The touch controls pinned on the other tabs (on its side: see app.css). A
-  // gamepad drives on every tab anyway.
-  const docked = $derived(drive.docked && tab !== "drive" && !drive.padActive && canDrive());
+  // gamepad drives on every tab anyway. Away while a test drives: touching them stops it.
+  const docked = $derived(drive.docked && tab !== "drive" && !drive.padActive && canDrive() && !tests.running);
   $effect(() => {
     const b = document.body.classList;
     b.toggle("docked", docked);
     for (const l of ["stick", "split", "tank"]) b.toggle("dock-" + l, docked && drive.layout === l);
     b.toggle("dockleft", drive.side === "left");
+    b.toggle("testing", tests.running && tab === "log");
   });
 
   // No element has a tab's name as its id: the browser would scroll to it.
@@ -171,6 +173,11 @@
     max-width: 2000px; margin: 0 auto;
   }
 
+  /* On its side, a test has the whole screen (Log.svelte) */
+  @media (orientation: landscape) and (max-height: 600px) {
+    :global(body.testing) main { padding: 10px max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left)); }
+  }
+
   /* Narrow PC window: icons only */
   @media (max-width: 1100px) and (min-width: 701px) {
     .tab span { display: none; }
@@ -210,5 +217,17 @@
     .tab.on span { display: inline; }
     .tab { padding: 7px 10px; }
     main { padding: 8px max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left)); }
+  }
+  /* A Retroid at its largest display size: the bar in icons, battery % over volts */
+  @media (orientation: landscape) and (max-height: 600px) and (max-width: 830px) {
+    .appbar { gap: 7px; }
+    .tabs { margin-left: 0; }
+    .tab { padding: 7px; }
+    .tab.on span, .pill span { display: none; }
+    .pill { width: 44px; padding: 0; justify-content: center; }
+    .batt { padding: 2px 9px; height: auto; min-height: 34px; flex: none; }
+    .bt { display: flex; flex-direction: column; line-height: 1.1; }
+    .bt .sep { display: none; }
+    .bt b + .sep + .volts { font-size: 10.5px; color: var(--muted); font-weight: 600; }
   }
 </style>

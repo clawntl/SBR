@@ -52,72 +52,23 @@ knows where down is but is shaken by every movement. The filter keeps one **up v
 - removes the acceleration the robot's own motion causes at the IMU (it sits 56.5 mm above the axle, so it swings
   when the robot tilts, and the wheels accelerate it);
 - nudges the up vector towards what's left of the accelerometer's down, trusting it less while it's being shaken;
-- learns the gyro's offset slowly.
+- keeps correcting the gyro's offset in tilt while it balances.
 
 There are no angles inside, so it works the same upside down (needed for ring mode). Tilt, side lean and turn rate
 come out of the up vector.
 
 ![The gravity filter as a block diagram](../images/filter.svg)
 
-### The equations
+Every step with its equations, the tuning, the calibrations and drawings: **[The gravity filter](../gravity-filter.md)**.
 
-A Mahony-style complementary filter on the unit up vector $\mathbf{u}$ (body frame) with a gyro bias $\mathbf{b}$, run
-on every IMU sample: gyro $\boldsymbol{\omega}_m$ (rad/s), accelerometer $\mathbf{f}_m$ (m/s²), $\Delta t = 1/960$ s.
+What the rest of this page uses from it, every cycle:
 
-**1. Remove the gyro offset**
-
-$$\boldsymbol{\omega} = \boldsymbol{\omega}_m - \mathbf{b}$$
-
-**2. Predict what the robot's own motion does to the accelerometer.** The IMU is at $\mathbf{r}$ from a reference
-point that moves with acceleration $\mathbf{a}_{ref}$; $\boldsymbol{\alpha}$ is the angular acceleration (the gyro
-differentiated, low-passed at 40 Hz):
-
-$$\mathbf{f}_{pred} = \mathbf{a}_{ref} + \boldsymbol{\alpha} \times \mathbf{r} + \boldsymbol{\omega} \times (\boldsymbol{\omega} \times \mathbf{r})$$
-
-On the wheels the reference point is the axle and $\mathbf{r} = \mathbf{r}_{imu} = (0, 0, 56.5\ \text{mm})$. With
-$\hat{\mathbf{h}} = \text{normalize}(\hat{\mathbf{y}} \times \mathbf{u})$ the horizontal direction across the axle,
-and the ground speed from the wheels $v = r_w(\dot\varphi_{rel} + \dot\theta)$:
-
-$$\mathbf{a}_{ref} = \dot v\,\hat{\mathbf{h}} + v\,\dot\psi\,(\mathbf{u} \times \hat{\mathbf{h}})$$
-
-On the rings (Stage 9) the reference point is the ring centre, $\mathbf{r} = \mathbf{r}_{imu} - (0, 0, d_c)$, and the
-centre rides at height $h(\theta)$ above the floor (the ring outline's support function), so
-
-$$\mathbf{a}_{ref} = (h\ddot\theta + h'\dot\theta^2)\,\hat{\mathbf{h}} + (h'\ddot\theta + h''\dot\theta^2)\,\mathbf{u}$$
-
-**3. Measured up direction, and how far to trust it.** The accelerometer measures acceleration minus gravity, and
-gravity points down, so at rest it reads 1 g upwards: what's left after removing the motion points up. Trust falls to 0 when its size is 0.2 g away from 1 g:
-
-$$\hat{\mathbf{u}} = \frac{\mathbf{f}_m - \mathbf{f}_{pred}}{\lVert \mathbf{f}_m - \mathbf{f}_{pred} \rVert}
-\qquad
-w = \text{clamp}\left(1 - \frac{\left|\,\lVert \mathbf{f}_m - \mathbf{f}_{pred} \rVert - g\,\right|}{0.2\,g},\ 0,\ 1\right)$$
-
-**4. Error, correction and bias.** The cross product is the rotation that would bring $\mathbf{u}$ onto
-$\hat{\mathbf{u}}$:
-
-$$\mathbf{e} = w\,(\hat{\mathbf{u}} \times \mathbf{u})
-\qquad
-\boldsymbol{\omega}_c = \boldsymbol{\omega} + k_p\,\mathbf{e}
-\qquad
-\mathbf{b} \leftarrow \mathbf{b} - k_i\,\mathbf{e}\,\Delta t \quad (|b_j| \le 0.1\ \text{rad/s})$$
-
-with $k_p = 1.0$ rad/s and $k_i = 0.1$ rad/s² (the offset settles in about 9 s).
-
-**5. Turn the up vector**
-
-$$\mathbf{u} \leftarrow \text{normalize}\big(\mathbf{u} - \Delta t\,(\boldsymbol{\omega}_c \times \mathbf{u})\big)$$
-
-**Outputs**, every cycle:
-
-| Output | Equation |
-|---|---|
-| Tilt | $\theta = \text{atan2}(-u_x,\ u_z)$, range $(-\pi, \pi]$ |
-| Tilt rate | $\dot\theta = \omega_y$ |
-| Side lean | $\lambda = \arcsin(u_y)$ |
-| Turn rate | $\dot\psi = \boldsymbol{\omega} \cdot \mathbf{u}$ (about the world's vertical, right at any tilt) |
-| Heading | $\psi = \int \dot\psi\, dt$, set to 0 when balancing starts |
-| Wheel angle and speed | $\varphi = \bar\varphi_{shaft} + \theta$, $\dot\varphi = \bar{\dot\varphi}_{shaft} + \dot\theta$ (mean of both wheels, relative to the world; while balancing, the speed over the floor, below) |
-| Pose valid | $\lvert u_y \rvert \le \sin 60°$ (otherwise it's lying on its side) |
+| Output | Symbol | Where from |
+|---|---|---|
+| Tilt and its rate | $\theta$, $\dot\theta$ | The up vector; the gyro itself, so the rate has no lag |
+| Side lean | $\lambda$ | The up vector |
+| Turn rate and heading | $\dot\psi$, $\psi$ | The gyro about the world's vertical, and its integral (0 when balancing starts). Gravity says nothing about heading, so it drifts with the gyro's offset, which is measured whenever the robot lies still for 3 s |
+| Wheel angle and speed | $\varphi = \bar\varphi_{shaft} + \theta$, $\dot\varphi = \bar{\dot\varphi}_{shaft} + \dot\theta$ | Mean of both wheels, relative to the world; while balancing, the speed over the floor, below |
 
 ### Speed over the floor
 
@@ -149,25 +100,6 @@ $$\dot\varphi_L = \omega_L + \frac{b}{2 r_w}\dot\psi \qquad \dot\varphi_R = \ome
 | Shaking on the rug, 0.5 m/s | 75–77 °/s (recorded: about 60) | 7–10 °/s |
 
 Code: `est/GroundSpeed.h`; `Config.h` `kSlipRadS`, `kSpeedCrossoverHz`, `kWheelPull`.
-
-### Heading and accelerometer calibration
-
-Heading has no gravity reference, so its gyro offset can't be learnt from the accelerometer: **Zero IMU** on the
-Tune tab measures it at rest and saves it.
-
-**Accelerometer calibration** (0.13.0 on). Before the filter, each accelerometer axis gets an offset and a scale,
-fitted so that every still pose reads 1 g:
-
-$$a_{cal,i} = (a_{raw,i} - b_i)\,s_i \qquad \min_{\mathbf{b},\mathbf{s}} \sum_k \big(\lVert D(\mathbf{a}_k - \mathbf{b}) \rVert - 1\big)^2,\quad D = \text{diag}(\mathbf{s})$$
-
-The poses are the angle jig's faces (every 45° about the axle: the two axes in the pitch plane) and, if you can, the
-robot on each ring's side (the third axis). Measured 2026-12-22: offsets +2.3 and +6.5 mg,
-scales 0.9983 and 1.0008. All jig faces then read within 0.26° (limit 0.5°; before, up to 1.4°). Run it over USB, batteries out:
-`tools/stage3_test.py --tests accelcal,angle` (the calibration, then the jig check). Spec
-[§5.4](../implementation-plan.md#54-accelerometer-calibration).
-
-Step by step with drawings: **[gravity-filter.html](../gravity-filter.html)** (open in a browser). Code:
-`firmware/src/est/GravityFilter.cpp`. Spec: [§6](../implementation-plan.md#6-estimator).
 
 ## Balance law
 

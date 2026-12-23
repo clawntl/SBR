@@ -501,25 +501,69 @@ static void test_contact_mode_hysteresis()
     TEST_ASSERT_TRUE(m == ContactMode::Ring);
 }
 
-// Gyro bias about the vertical, invisible to gravity: learned from a known turn
-// rate, without disturbing the tilt.
-void test_turn_rate_bias_learned()
+// Lying at 97 deg, stood up while the hand also pushes sideways and leans it.
+// Learning meanwhile leaves a wrong bias about the axis that is vertical once
+// it stands: the heading drifts. Returns the filter 5 s later.
+GravityFilter standUp(const Vec3 &bias, BiasLearn handled, BiasLearn after)
 {
-    GravityFilter f;
+    GravityFilterConfig c;
+    c.ki   = 0.1f;
+    c.rImu = Vec3(0.0f, 0.0f, 0.0565f);
+    GravityFilter f(c);
+    Vec3 u = rotateY(Vec3(0, 0, 1), -97.0f * kDeg);  // theta = +97 deg
+    f.reset(u);
+    f.setBias(bias);
+    const float T = 1.2f, twoPi = 6.2831853f;
+    for (int i = 0; i < 960 * 5; ++i) {
+        const float t = i * kDt, q = twoPi * t / T;
+        Vec3 w, push;
+        if (t < T) {
+            w    = Vec3(-20.0f * kDeg * twoPi / T * cosf(q), -97.0f * kDeg / T * (1.0f - cosf(q)), 0);
+            push = Vec3(0, 2.0f * cosf(0.5f * q), 0);  // pulled away lying down, stopped once up
+        }
+        u = u - cross(w, u) * kDt;
+        u = u * (1.0f / norm(u));
+        GravityInput in;
+        in.gyro  = w + bias;
+        in.accel = u * GravityFilter::kG + push;
+        in.dt    = kDt;
+        in.mode  = t < 0.7f ? ContactMode::Ring : ContactMode::Wheel;
+        in.learn = t < 3.0f ? handled : after;
+        f.update(in);
+    }
+    return f;
+}
+
+void test_handling_does_not_spoil_bias()
+{
+    const Vec3 bias(0.0033f, 0.0021f, 0.0044f);  // this IMU's, 2026-12-23
+    TEST_ASSERT_TRUE(fabsf(standUp(bias, BiasLearn::All, BiasLearn::All).bias().z - bias.z) > 0.05f * kDeg);
+    const GravityFilter f = standUp(bias, BiasLearn::None, BiasLearn::Axle);
+    TEST_ASSERT_FLOAT_WITHIN(1e-6f, bias.x, f.bias().x);
+    TEST_ASSERT_FLOAT_WITHIN(1e-6f, bias.z, f.bias().z);
+    TEST_ASSERT_FLOAT_WITHIN(1e-4f, 0.0f, f.psiDot());
+}
+
+// While balancing the axle's bias still follows (it warms up), the others stay.
+void test_axle_bias_learned()
+{
+    GravityFilterConfig c;
+    c.ki = 0.1f;
+    GravityFilter f(c);
     f.reset(Vec3(0, 0, 1));
-    const float dt = 1.0f / 960.0f, bias = 0.005f, turn = 0.02f;
     for (int i = 0; i < 960 * 40; ++i) {
         GravityInput in;
-        in.gyro  = Vec3(0, 0, bias + turn);
+        in.gyro  = Vec3(0.003f, 0.01f, 0.0f);
         in.accel = Vec3(0, 0, GravityFilter::kG);
-        in.dt    = dt;
+        in.dt    = kDt;
         in.mode  = ContactMode::Wheel;
+        in.learn = BiasLearn::Axle;
         f.update(in);
-        f.correctTurnRate(turn, 0.2f * dt);
     }
-    TEST_ASSERT_FLOAT_WITHIN(1e-4f, turn, f.psiDot());
-    TEST_ASSERT_FLOAT_WITHIN(1e-4f, bias, f.bias().z);
-    TEST_ASSERT_FLOAT_WITHIN(1e-4f, 0.0f, f.theta());
+    TEST_ASSERT_FLOAT_WITHIN(5e-4f, 0.01f, f.bias().y);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, f.bias().x);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, f.bias().z);
+    TEST_ASSERT_FLOAT_WITHIN(0.1f * kDeg, 0.0f, f.theta());
 }
 
 // Runs a zeroing with the given rotation on top of the bias.
@@ -601,7 +645,8 @@ int main()
     RUN_TEST(test_flat_ring_support);
     RUN_TEST(test_wheel_contact_limit);
     RUN_TEST(test_contact_mode_hysteresis);
-    RUN_TEST(test_turn_rate_bias_learned);
+    RUN_TEST(test_handling_does_not_spoil_bias);
+    RUN_TEST(test_axle_bias_learned);
     RUN_TEST(test_gyro_zero);
     RUN_TEST(test_battery_percent);
     return UNITY_END();

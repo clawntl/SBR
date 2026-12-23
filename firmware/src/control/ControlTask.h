@@ -181,8 +181,8 @@ bool zero(float &newMountPitch, float target = 0.0f);
 // `peak start`: restarts the peak-error window.
 bool peakStart();
 
-// `start`: START_FOC to both drivers. Ignored unless Disabled.
-bool startDrivers();
+// START_FOC to the drivers in the mask (bit 0 left, 1 right). Ignored unless Disabled.
+bool startDrivers(uint8_t which = 3);
 // Marks the driver settings that change, or all, as unknown: the supervisor
 // reads them again.
 bool refreshDrivers(bool all);

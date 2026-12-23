@@ -32,7 +32,7 @@ gains, the weight or the drive settings. Stage 8 before and after 0.14.0:
 - The test files from [tools/web-tests](../../tools/web-tests/README.md) on that device.
 
 Log tab, **Load…**, choose the file, **Start**, then follow the box at the top of the card. **Pause** at the top stops
-the motors at any time; **Stop test** ends the test but the robot keeps balancing. Don't reload the page during a
+the motors at any time; **Stop test** ends the test but the robot keeps balancing. **Redo** does one part again. Don't reload the page during a
 test: that loses its results.
 
 **For every push:** press **Continue first**, then push once, near the top, and let go. Leave it alone until the time
@@ -62,7 +62,7 @@ It sets top speed to 0.5 m/s and turn rate to 90 °/s for the test, and puts you
 gains, acceleration, braking and speed curve.
 
 1. **Push forward, push backwards.**
-2. It **turns half round by itself**, then the same two pushes again.
+2. **Turn it half round** (drive it with the stick), then the same two pushes again.
 3. Turn it round and drive it to BACK MIDDLE ([the room](driving-tests.md#the-room)). It **drives forward about 1 m**, stops, comes back and stops. Hands off.
 4. It **spins on the spot**, about one turn each way. Hands off.
 
@@ -73,7 +73,7 @@ gains, acceleration, braking and speed curve.
 | Surge as it starts to brake | Reported only: it has to run ahead for a moment to lean back (20–23 % of 0.5 m/s measured at 1.5 m/s²) |
 | Spins | Reported only: the spec has no limit |
 
-**Why it turns round:** standing still, the robot can rest a few centimetres off its target, where the position gain
+**Why turn it round:** standing still, the robot can rest a few centimetres off its target, where the position gain
 just balances a steady load (0.12 A per radian of wheel, so 0.041 A for each centimetre). A sloping floor pushes the
 other way once the robot has turned round; its own balance angle doesn't. So with $I_1$ and $I_2$ the steady currents
 before and after turning:

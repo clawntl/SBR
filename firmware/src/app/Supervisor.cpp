@@ -7,6 +7,7 @@
 
 #include "app/DriverUpdate.h"
 #include "can/CanBus.h"
+#include "can/MotorStart.h"
 #include "control/ControlTask.h"
 
 namespace {
@@ -102,6 +103,7 @@ void supervisorTask(void *)
     bool wasOff       = false;
     uint32_t offMs    = 0;
     uint32_t imuBack  = 0;
+    MotorStart motorStart;
 
     for (;;) {
         vTaskDelayUntil(&wake, pdMS_TO_TICKS(kPeriodMs));
@@ -129,6 +131,14 @@ void supervisorTask(void *)
             state = s.state;
         }
         for (int i = 0; i < 2; ++i) checkNode(s.link[i], nodes[i], s.state == RunState::Active);
+
+        const bool mayStart = s.state == RunState::Disabled && !off && !DriverUpdate::busy() &&
+                              !s.link[0].cfg.measuring() && !s.link[1].cfg.measuring();
+        const uint8_t start = motorStart.poll(s.link, mayStart, millis());
+        for (int i = 0; i < 2; ++i) {
+            if (start >> i & 1) Serial.printf("DRV %u: starting its motor\n", s.link[i].node);
+        }
+        if (start) ControlTask::startDrivers(start);
     }
 }
 

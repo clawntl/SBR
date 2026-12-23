@@ -547,18 +547,22 @@ try {
   const small = { type: "sbr-test", format: 1, name: "Fall", steps: [
     { record: 2, name: "a", background: true }, { set: { vMax: 0.5 } }, { drive: [0.4, 1], for: 1.5 }, { return: 0.5 }, { saveRecording: "a" },
     { record: 4, name: "r", background: true }, { drive: [0, 0.5], for: 3, else: "continue" }, { saveRecording: "r" }, { mark: "went on" }] };
-  await page.eval(`(() => { const make = URL.createObjectURL; URL.createObjectURL = (b) => { b.text?.().then((t) => window.__saved = t); return make.call(URL, b); };
-    const c = [...document.querySelectorAll(".card")].find((e) => e.querySelector("h3")?.textContent.trim() === "Automated tests"), inp = c.querySelector("input[type=file]");
-    const dt = new DataTransfer(); dt.items.add(new File([${JSON.stringify(JSON.stringify(small))}], "fall.json"));
-    inp.files = dt.files; inp.dispatchEvent(new Event("change", { bubbles: true })); })()`);
-  await sleep(300);
-  await press("Start", `[...document.querySelectorAll(".card")].find((e) => e.querySelector("h3")?.textContent.trim() === "Automated tests")`);
-  await sleep(300);
-  await press("Start", `document.querySelector('[role="dialog"]')`);
+  await page.eval(`(() => { const make = URL.createObjectURL; URL.createObjectURL = (b) => { b.text?.().then((t) => window.__saved = t); return make.call(URL, b); }; })()`);
+  const testCard = `document.querySelector(".tests")`;
+  const startFile = async (t) => {
+    await page.eval(`(() => { window.__saved = null; const inp = ${testCard}.querySelector("input[type=file]"), dt = new DataTransfer();
+      dt.items.add(new File([${JSON.stringify(JSON.stringify(t))}], "test.json")); inp.files = dt.files; inp.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+    await sleep(300);
+    await press("Start", testCard);
+    await sleep(300);
+    await press("Start", `document.querySelector('[role="dialog"]')`);
+  };
+  const testShows = (text, ms = 8000) => until(() => page.eval(`document.querySelector(".tnow")?.innerText.includes(${JSON.stringify(text)})`), ms);
+  await startFile(small);
   const from = await sim();
-  await until(() => page.eval(`document.body.innerText.includes("Back to where it started (")`), 6000);
+  await testShows("Back to where it started", 6000);
   const gone = await sim();
-  await until(() => page.eval(`document.body.innerText.includes("Drive: turn 0, move 0.5")  && [...document.querySelectorAll(".card")].some((c) => /Drive: turn 0, move 0.5 for 3 s \\(/.test(c.innerText))`), 20000);
+  await testShows("Drive: turn 0, move 0.5", 20000);
   const home = await sim();
   const cm = (s) => Math.round(100 * Math.hypot(s.x - from.x, s.y - from.y)), turned = Math.abs(((home.heading - from.heading + 540) % 360) - 180);
   check("tests: it drives back to where the run began, facing as it did", cm(gone) > 20 && cm(home) < 6 && turned < 4, `${cm(gone)} cm away, then ${cm(home)} cm and ${turned.toFixed(1)} deg`);
@@ -567,6 +571,64 @@ try {
   await until(() => page.eval("!!window.__saved"), 15000);
   const fallen = await page.eval(`(() => { const r = JSON.parse(window.__saved ?? "null"); return r && { steps: r.steps.map((s) => s.result), note: r.steps[6].note, back: r.steps[3].note, stopped: r.stopped, rows: (r.recordings.r ?? "").split("\\n").length }; })()`);
   check("tests: a fall ends only its own step, its recording is saved", fallen?.steps.join() === "ok,ok,ok,ok,ok,ok,fail,ok,ok" && fallen.note === "it stopped balancing" && !fallen.stopped && fallen.rows > 100, JSON.stringify(fallen));
+  // Runs: each one can be done again, and what goes wrong ends only its own
+  const testRows = () => page.eval(`[...document.querySelectorAll(".truns li")].map((l) => l.className.split(" ")[0] + ":" + (l.querySelector("small")?.textContent ?? ""))`);
+  const testCanGo = () => page.eval(`(() => { const b = [...document.querySelectorAll(".tnow .btn")].find((b) => b.textContent.trim() === "Continue"); return !!b && !b.disabled; })()`);
+  const testGoOn = async () => { await until(testCanGo, 5000); await press("Continue", testCard); };
+  const standUp = async () => { if ((await sim()).state !== "balancing") { await press("Resume"); await until(async () => (await sim()).state === "balancing", 5000); } };
+  const testRun = (name, secs) => [{ run: name, place: "BACK LEFT corner", say: "Facing the front." }, { set: { vMax: 0.5 } }, { record: 2, name, background: true },
+    { drive: [0, 0.5], for: secs }, { return: 0.5 }, { saveRecording: name }];
+  await standUp();
+  const vMaxWas = (await page.eval(`JSON.parse(window.__saved).settings.values.vMax`));
+  await startFile({ type: "sbr-test", format: 1, name: "Runs", steps: [{ say: "Get ready." }, ...testRun("one", 1.5), ...testRun("two", 2)] });
+  await testShows("Getting ready");
+  await testGoOn();
+  await testShows("Run 1 of 2");
+  await until(testCanGo, 3000);
+  const testAsked = await page.eval(`document.querySelector(".tnow").innerText`);
+  check("test runs: says which run, where to put it, and to let go", ["one", "BACK LEFT corner.", "Hands off, then Continue."].every((x) => testAsked.includes(x)), testAsked.replace(/\n+/g, " | "));
+  await testGoOn();
+  await testShows("Drive: turn 0");
+  await tab("Drive");
+  await sleep(200);
+  p = await page.centre(".stick");
+  await (await page.drag(p, { x: p.x, y: p.y - 20 }, 200))?.();
+  await tab("Log");
+  await testShows("Run 2 of 2");
+  check("test runs: taking over ends only that run", (await testRows())[0] === "fail:You took over", JSON.stringify(await testRows()));
+  await press("Redo run 1", testCard);
+  await testShows("Run 1 of 2, again");
+  await testGoOn();
+  await testShows("Run 2 of 2", 15000);
+  check("test runs: done again, and it goes well", /^ok:Back to \d+ cm/.test((await testRows())[0]), JSON.stringify(await testRows()));
+  await testGoOn();
+  await testShows("Drive: turn 0");
+  await sleep(500);
+  await press("Start this run again", testCard);
+  await testShows("again");
+  await testGoOn();
+  await testShows("Drive: turn 0");
+  await sleep(300);
+  await fetch(`${base}/sim/lift`, { method: "POST" });
+  await testShows("All 2 runs done", 10000);
+  const afterFall = (await testRows())[1];
+  await page.eval(`document.querySelectorAll(".truns li")[1].querySelector("button").click()`);
+  await testShows("press Resume first");
+  check("test runs: a fall ends its run, and Continue waits until it balances", afterFall === "fail:It stopped balancing" && !(await testCanGo()), afterFall);
+  await standUp();
+  await testGoOn();
+  await testShows("All 2 runs done", 15000);
+  await page.eval(`document.querySelectorAll(".truns li")[0].querySelector("button").click()`);
+  await testShows("Run 1 of 2, again");
+  await press("Don't redo", testCard);
+  await testShows("All 2 runs done");
+  await press("Finish and save", testCard);
+  await until(() => page.eval("!!window.__saved"), 5000);
+  const redone = await page.eval(`(() => { const r = JSON.parse(window.__saved); return { runs: r.runs.map((x) => x.result + x.tries).join(), steps: r.steps.map((s) => (s.run ?? 0) + s.kind).join(),
+    bad: r.steps.filter((s) => s.result !== "ok").length, old: r.redone.length > 5, recs: Object.keys(r.recordings).sort().join(), vMax: r.settingsEnd.vMax, stopped: r.stopped }; })()`);
+  const testKinds = ["set", "record", "drive", "return", "saveRecording"];
+  check("test runs: the results hold only the last try of each", redone.runs === "ok2,ok3" && redone.bad === 0 && redone.old && redone.recs === "one,two" && !redone.stopped && redone.vMax === vMaxWas
+    && redone.steps === ["0say", ...testKinds.map((k) => "1" + k), ...testKinds.map((k) => "2" + k)].join(), JSON.stringify(redone));
   await tab("Settings");
   await sleep(100);
   await page.click("#dev-mode");

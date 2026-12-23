@@ -2,7 +2,7 @@
 #pragma once
 
 #define FW_NAME    "SBR controller"
-#define FW_VERSION "0.17.1"
+#define FW_VERSION "0.18.0"
 #define FW_STAGE   8
 
 // The git revision (FW_GIT_REV) is in BuildInfo.h, written by
@@ -87,10 +87,5 @@ constexpr float kSlipRadS            = 6.0f;
 // simulation over random rugs and bumps (1 to 3 Hz and 0.15 to 0.6 did alike).
 constexpr float kSpeedCrossoverHz    = 2.0f;
 constexpr float kWheelPull           = 0.3f;   // m/s
-// Gyro bias about the vertical (heading drift), learned at rest: no rotation
-// above kRestRate for kRestS. Tight enough that holding it by hand doesn't count.
-constexpr float kRestRate            = 0.02f;  // rad/s (1.1 deg/s)
-constexpr float kRestS               = 2.0f;
-constexpr float kTurnBiasGain        = 0.5f;   // 1/s
 constexpr float kAccelRefCutoffHz    = 20.0f;  // low-pass on the differentiated wheel speed
 #endif

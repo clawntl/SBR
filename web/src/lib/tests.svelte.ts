@@ -2,6 +2,10 @@
 // a list of steps of a fixed set of kinds, nothing executable. The results
 // file holds every message from the robot during the test, this page's log,
 // the steps and their results, and the recordings.
+//
+// A "say" step with "run" begins a run. Runs can be done again one by one: the
+// new recording takes the old one's place, and what fails ends only its run. A
+// file without runs goes from start to end, and what fails stops it.
 import { robot, send, onAny, isOpen, goOffline, goOnline } from "./robot.svelte";
 import { log, onLog, toast } from "./log.svelte";
 import { ask } from "./ask.svelte";
@@ -13,14 +17,36 @@ import type { Telemetry } from "./types";
 
 type StepDef = Record<string, unknown> & { text?: string; else?: string };
 export interface TestFile { type: "sbr-test"; name?: string; about?: string; steps: StepDef[] }
-interface StepResult { i: number; kind: string; text: string; start: number; end?: number; result?: string; note?: string }
+interface StepResult { run?: number; i: number; kind: string; text: string; start: number; end?: number; result?: string; note?: string }
 
 const KINDS = ["say", "wait", "waitFor", "offline", "drive", "return", "spin", "set", "cmd", "record", "saveRecording", "checkSaveRefused", "mark"] as const;
 const DRIVE_GAP_MS = 500;
 const RETURN_MAX_S = 20;
+const RETURN_S = 6;  // about how long it takes, for the progress bar
 const SPIN_MAX = 0.5;  // A: the robot's own limit for test currents (kTestCurrentMaxA)
 const CMDS = ["timingReset", "pause", "resume"];
 const kindOf = (s: StepDef) => KINDS.find((k) => k in s);
+
+/** A run of the file: steps from..to, its instruction first. */
+interface RunDef { title: string; place: string; text: string; after: string; from: number; to: number; drives: boolean; needsUp: boolean; secs: number }
+export interface RunRow { title: string; result: "" | "ok" | "fail"; note: string; tries: number }
+
+function runsOf(t: TestFile): RunDef[] {
+  const at = t.steps.flatMap((s, i) => ("run" in s ? [i] : []));
+  return at.map((from, k) => {
+    const s = t.steps[from], to = at[k + 1] ?? t.steps.length, all = t.steps.slice(from + 1, to);
+    const num = (v: unknown) => +(v as number) || 0;
+    let secs = 0, until = 0;
+    for (const x of all) {
+      if ("record" in x && x.background) until = secs + num(x.record);
+      else secs += "record" in x ? num(x.record) : "wait" in x ? num(x.wait) : "drive" in x ? num(x.for) : "return" in x ? RETURN_S : 0;
+    }
+    const drives = all.some((x) => "drive" in x || "return" in x);
+    const first = all.find((x) => !("set" in x || "cmd" in x || "mark" in x));
+    return { title: String(s.run), place: String(s.place ?? ""), text: String(s.say), after: String(s.after ?? ""), from, to, drives,
+      needsUp: drives || first?.waitFor === "balancing", secs: Math.max(secs, until, 1) };
+  });
+}
 
 export function stepText(s: StepDef): string {
   const k = kindOf(s);
@@ -46,9 +72,19 @@ export const tests = $state({
   file: null as TestFile | null,
   fileName: "",
   running: false,
-  now: "",
-  frac: -1,
+  /** ready: not started, or over. ask: before a run. run: steps going by. say: a step with a text and a button. end: all runs done. */
+  phase: "ready" as "ready" | "ask" | "run" | "say" | "end",
+  now: "",        // what it does now, or the step's text
+  left: -1,       // s left of it; -1: none shown
+  frac: -1,       // of the whole run, or of the step in a file without runs
   button: "",
+  note: "",       // ask, end: what to do first
+  hint: "",       // ask: why it can't go on yet
+  over: "",       // how the last test ended
+  runs: [] as RunRow[],
+  at: 0,          // the run that is on, or asked for
+  next: 0,        // the first run not done yet
+  place: "", text: "", drives: false,
   current: -1,
   results: [] as StepResult[],
   hasResults: false,
@@ -58,6 +94,8 @@ let results: Record<string, unknown> | null = null;
 let stopWhy: string | null = null;
 let wake: (() => void) | null = null;
 let go = false;
+let jump: number | null = null;     // a run to do (again) instead of what is on now
+let runWhy: string | null = null;   // why this run ended early
 
 export async function loadTest(f: File): Promise<void> {
   let t: TestFile;
@@ -70,8 +108,9 @@ export async function loadTest(f: File): Promise<void> {
   tests.file = t;
   tests.fileName = f.name;
   tests.results = [];
-  tests.now = "";
-  tests.frac = -1;
+  tests.runs = runsOf(t).map((r) => ({ title: r.title, result: "", note: "", tries: 0 }));
+  tests.over = "";
+  tests.phase = "ready";
   tests.hasResults = false;
 }
 
@@ -80,6 +119,10 @@ export function stopTest(why = "you pressed Stop test"): void {
   wake?.();
 }
 export function continueTest(): void { go = true; wake?.(); }
+/** Does run k (again), now or, if it is on, from its beginning. */
+export function redoRun(k: number): void { jump = k; wake?.(); }
+/** Not again after all: on to the next one. Its old result stays. */
+export function skipRedo(): void { jump = tests.next; wake?.(); }
 
 export function saveResults(): void {
   if (!results) return;
@@ -99,7 +142,10 @@ export async function startTest(): Promise<void> {
   await run(test);
 }
 
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 async function run(test: TestFile): Promise<void> {
+  const runs = runsOf(test), whole = !runs.length;
   const t0 = performance.now(), now = () => Math.round(performance.now() - t0);
   const R = results = {
     type: "sbr-test-results", format: 1, test, started: new Date().toISOString(),
@@ -108,7 +154,8 @@ async function run(test: TestFile): Promise<void> {
     settings: { values: { ...settings.values }, limits: Object.fromEntries(settings.list.map((p) => [p.key, [p.min, p.max]])), curve: $state.snapshot(settings.curve) },
     steps: [] as StepResult[], events: [] as [number, string][], messages: [] as [number, unknown][],
     recordings: {} as Record<string, string>, restored: {} as Record<string, number>,
-  } as Record<string, unknown> & { steps: StepResult[]; events: [number, string][]; messages: [number, unknown][];
+    runs: [] as RunRow[], redone: [] as StepResult[],  // redone: the steps of runs that were done again
+  } as Record<string, unknown> & { steps: StepResult[]; runs: RunRow[]; redone: StepResult[]; events: [number, string][]; messages: [number, unknown][];
     recordings: Record<string, string>; restored: Record<string, number> };
   const live = { t: null as Telemetry | null, at: 0 };  // the latest telemetry, and when (ms into the test)
   // Where it is from where the last recording began. Lost once it stops balancing: it may have been carried.
@@ -127,12 +174,19 @@ async function run(test: TestFile): Promise<void> {
   });
   const offLog = onLog((text) => R.events.push([now(), text]));
   const sleep = (ms: number) => new Promise<void>((r) => { wake = r; setTimeout(r, ms); });
-  const ui = (text: string, frac = -1, button = "") => { tests.now = text; tests.frac = frac; tests.button = button; };
+  const halt = () => !!stopWhy || jump !== null || !!runWhy;
+  const endRun = (why: string) => { if (whole) stopTest(why); else { runWhy ??= why; wake?.(); } };
+  let runBegan = 0, runSecs = 0;  // for the bar: over the whole run
+  const ui = (text: string, left = -1, frac = -1) => {
+    tests.now = text;
+    tests.left = left;
+    tests.frac = runSecs ? Math.min(1, (performance.now() - runBegan) / 1000 / runSecs) : frac;
+  };
   const countdown = async (secs: number, text: string, every?: () => boolean | void) => {  // every: true ends it
     const end = performance.now() + secs * 1000;
-    while (!stopWhy && performance.now() < end) {
+    while (!halt() && performance.now() < end) {
       const left = (end - performance.now()) / 1000;
-      ui(`${text} (${Math.ceil(left)} s)`, 1 - left / secs);
+      ui(text, left, 1 - left / secs);
       if (every?.()) return;
       await sleep(Math.min(100, end - performance.now()));
     }
@@ -143,58 +197,71 @@ async function run(test: TestFile): Promise<void> {
   let recordSince = 0, recordSecs = 0;
   const startRecording = async (secs: number, trigger: string) => {
     for (let tries = 0; ; tries++) {
-      while (!stopWhy && !isOpen()) { ui("Waiting for the connection..."); await sleep(250); }
+      while (!halt() && !isOpen()) { ui("Waiting for the connection..."); await sleep(250); }
       const at = now();
       send({ cmd: "capture", seconds: secs, trigger });
       const end = performance.now() + 3000;
-      while (!stopWhy && performance.now() < end) {
+      while (!halt() && performance.now() < end) {
         const st = live.at > at ? live.t?.cap?.state : undefined;
         if (st === "recording" || st === "armed") { recordSince = at; recordSecs = secs; return; }
         await sleep(100);
       }
-      if (stopWhy) return;
+      if (halt()) return;
       if (tries >= 2) throw new Error("the recording didn't start");
     }
   };
   // The step's own text stays up while it records (it says what to do, such
   // as "push it now"), with the time left.
   const fetchRecording = async (name: string, text = "Recording") => {
-    while (!stopWhy && !(isOpen() && live.at > recordSince && live.t?.cap?.state === "done")) {
+    while (!halt() && !(isOpen() && live.at > recordSince && live.t?.cap?.state === "done")) {
       if (live.at > recordSince && live.t?.cap?.state === "idle") throw new Error("nothing recorded");
       const done = Math.min(1, (live.t?.cap?.n ?? 0) / 960 / (recordSecs || 1));
-      ui(isOpen() ? `${text} (${Math.max(0, Math.ceil(recordSecs * (1 - done)))} s)` : "Waiting for the connection...", done);
+      if (isOpen()) ui(text, recordSecs * (1 - done), done); else ui("Waiting for the connection...", -1, done);
       await sleep(200);
     }
-    if (stopWhy) return "stopped";
+    if (halt()) return "stopped";
     ui("Fetching the recording...");
     let r = await fetch("/capture.csv", { cache: "no-store" });
-    for (let i = 0; r.status === 503 && i < 20 && !stopWhy; i++) {  // still sending one: wait
+    for (let i = 0; r.status === 503 && i < 20 && !halt(); i++) {  // still sending one: wait
       await sleep(1000);
       r = await fetch("/capture.csv", { cache: "no-store" });
     }
     if (!r.ok) throw new Error("download failed: " + r.status);
-    R.recordings[name] = await r.text();
+    const csv = await r.text();
+    if (halt()) return "stopped";
+    R.recordings[name] = csv;
     return `${R.recordings[name].split("\n").length - 2} samples`;
   };
 
   stopWhy = null;
+  jump = null;
+  runWhy = null;
   tests.running = true;
+  tests.over = "";
+  tests.at = tests.next = 0;
+  tests.runs = runs.map((r) => ({ title: r.title, result: "", note: "", tries: 0 }));
   // A reload or leaving the page ends the test and loses its results: the browser asks first.
   const keep = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
   addEventListener("beforeunload", keep);
   tests.results = R.steps;
   log(`Test started: ${test.name || "(no name)"}`);
-  for (let i = 0; i < test.steps.length && !stopWhy; i++) {
+
+  /** One step. False: it failed, and the steps after it make no sense. */
+  const doStep = async (i: number, run?: number): Promise<boolean> => {
     const s = test.steps[i], kind = kindOf(s)!, step: StepResult = { i: i + 1, kind, text: stepText(s), start: now() };
+    if (run !== undefined) step.run = run + 1;
     R.steps.push(step);
     tests.results = [...R.steps];
     tests.current = i;
+    tests.phase = kind === "say" ? "say" : "run";
+    let good = true;
     const text = stepText(s);
     try {
       if (kind === "say") {
         go = false;
-        ui(text, -1, String(s.button || "Continue"));
-        while (!go && !stopWhy) await sleep(250);
+        ui(text);
+        tests.button = String(s.button || "Continue");
+        while (!go && !halt()) await sleep(250);
       } else if (kind === "wait") {
         await countdown(+(s.wait as number) || 0, text);
       } else if (kind === "waitFor") {
@@ -202,7 +269,7 @@ async function run(test: TestFile): Promise<void> {
         // offline, the last one from before would still say balancing.
         const limit = +(s.timeout as number) || 120, end = performance.now() + limit * 1000;
         const fresh = () => isOpen() && live.at > step.start;
-        while (!stopWhy && !(fresh() && live.t?.state === s.waitFor)) {
+        while (!halt() && !(fresh() && live.t?.state === s.waitFor)) {
           if (performance.now() > end) throw new Error(`not ${s.waitFor} after ${limit} s`);
           ui(`${text} (now: ${fresh() ? live.t?.state : isOpen() ? "waiting for data" : "not connected"})`);
           await sleep(200);
@@ -214,8 +281,8 @@ async function run(test: TestFile): Promise<void> {
         goOnline();
       } else if (kind === "drive" || kind === "return") {
         // A short break in balancing (the IMU dropping out for 0.1 s, H-1) is
-        // ridden over and noted; longer than DRIVE_GAP_MS stops the test, or
-        // with "else": "continue" only this step, so its recording is kept.
+        // ridden over and noted; longer than DRIVE_GAP_MS ends the run (or the
+        // test, without runs), or with "else": "continue" only this step.
         const c = (v: unknown) => Math.max(-1, Math.min(1, +(v as number) || 0));
         // "return": back to where the last recording began, facing as it did then.
         const d = s.drive as unknown[], way = back as WayBack | null, top = Math.max(0.1, +(s.return as number) || 0.3);
@@ -233,18 +300,19 @@ async function run(test: TestFile): Promise<void> {
               x = c(-go.turn / (settings.values.turnMax || 90));
               y = c(go.v / (settings.values.vMax || 1));
             }
-            autoDrive(x, y, () => stopTest("you took over"));
+            autoDrive(x, y, () => endRun("you took over"));
           } else if (!since) {
             since = performance.now();
             breaks++;
           } else if (performance.now() - since > DRIVE_GAP_MS) {
             if (s.else === "continue") throw new Error("it stopped balancing");
-            stopTest("it stopped balancing");
+            endRun("it stopped balancing");
           }
         });
         autoStop();
-        step.note = [breaks ? `rode over ${breaks} short break${breaks > 1 ? "s" : ""} in balancing` : "", kind === "return" ? way!.where : ""].filter(Boolean).join("; ") || undefined;
-        if (kind === "return" && !home && !stopWhy) throw new Error(`not back after ${RETURN_MAX_S} s: ${way!.where}`);
+        step.note = [breaks ? `rode over ${breaks} short break${breaks > 1 ? "s" : ""} in balancing` : "", kind === "return" ? `back to ${way!.where}` : ""].filter(Boolean).join("; ") || undefined;
+        if (runWhy) throw new Error(runWhy);
+        if (kind === "return" && !home && !halt()) throw new Error(`not back after ${RETURN_MAX_S} s: ${way!.where}`);
       } else if (kind === "spin") {
         // Test currents through the robot's safety gate, which needs it paused
         // with the motors on; it goes back to 0 A by itself without a repeat.
@@ -293,16 +361,89 @@ async function run(test: TestFile): Promise<void> {
       } else if (kind === "mark") {
         log("Test mark: " + s.mark);
       }
-      step.result = step.result || (stopWhy ? "stopped" : "ok");
+      step.result = step.result || (halt() ? "stopped" : "ok");
     } catch (e) {
       step.result = "fail";
       step.note = (e as Error).message;
-      if (s.else !== "continue") stopTest(`Step ${i + 1}: ${(e as Error).message}`);
+      if (runWhy || s.else !== "continue") {  // runWhy: you took over, so nothing drives on
+        good = false;
+        if (whole) stopTest(`Step ${i + 1}: ${(e as Error).message}`);
+      }
     }
     autoStop();
     step.end = now();
     tests.results = [...R.steps];
+    return good;
+  };
+
+  /** Before run k: what to do, and Continue (once it balances, if it has to). False: something else was chosen. */
+  const askRun = async (k: number, note: string): Promise<boolean> => {
+    const r = runs[k];
+    Object.assign(tests, { phase: "ask", at: k, place: r.place, text: r.text, drives: r.drives, note, current: r.from });
+    go = false;
+    while (!go && !stopWhy && jump === null) {
+      const up = isOpen() && live.t?.state === "balancing";
+      tests.hint = !r.needsUp || up ? "" : !isOpen() || !live.t ? "Waiting for the connection." : "Stand it up and press Resume first.";
+      await sleep(200);
+      if (tests.hint) go = false;
+    }
+    return go && !stopWhy && jump === null;
+  };
+
+  const doRun = async (k: number): Promise<void> => {
+    const r = runs[k], row = tests.runs[k];
+    // Done again: what it had goes, its steps are kept apart.
+    R.redone.push(...R.steps.filter((x) => x.run === k + 1));
+    R.steps = R.steps.filter((x) => x.run !== k + 1);
+    for (const s of test.steps.slice(r.from, r.to)) if ("record" in s) delete R.recordings[String(s.name)];
+    Object.assign(row, { result: "", note: "", tries: row.tries + 1 });
+    log(`Test run ${k + 1}: ${r.title}${row.tries > 1 ? ", again" : ""}`);
+    runBegan = performance.now();
+    runSecs = r.secs;
+    runWhy = null;
+    let bad = "";
+    for (let i = r.from + 1; i < r.to && !stopWhy && jump === null; i++) {
+      // After a failure only the recording is still worth having.
+      if (bad && !("saveRecording" in test.steps[i])) continue;
+      if (!await doStep(i, k)) bad ||= R.steps[R.steps.length - 1].note || "failed";
+      runWhy = null;
+    }
+    runSecs = 0;
+    if (stopWhy || jump !== null) {
+      send({ cmd: "captureCancel" });
+      row.note = stopWhy ? "Stopped" : "Started again";
+      return;
+    }
+    const steps = R.steps.filter((x) => x.run === k + 1), failed = bad || steps.find((x) => x.result === "fail")?.note;
+    row.result = failed ? "fail" : "ok";
+    row.note = failed ? cap(failed) : cap(steps.find((x) => x.kind === "return")?.note?.replace(/^.*; /, "") ?? "")
+      || (steps.some((x) => /ecord/.test(x.kind)) ? "Recorded" : "Done");
+  };
+
+  if (whole) {
+    for (let i = 0; i < test.steps.length && !stopWhy; i++) await doStep(i);
+  } else {
+    for (let i = 0; i < runs[0].from && !stopWhy; i++) if (!await doStep(i)) stopTest(`Step ${i + 1}: ${R.steps[i].note}`);
+    let note = "";
+    while (!stopWhy) {
+      const undone = tests.runs.findIndex((r) => !r.result);
+      tests.next = undone < 0 ? runs.length : undone;
+      const k: number = jump ?? tests.next;
+      jump = null;
+      if (k < runs.length) {
+        if (!await askRun(k, note)) continue;
+        await doRun(k);
+        if (stopWhy || jump !== null) continue;
+        note = runs[k].after;
+      } else {
+        Object.assign(tests, { phase: "end", at: runs.length, note, current: -1 });
+        go = false;
+        while (!go && !stopWhy && jump === null) await sleep(250);
+        if (go) break;
+      }
+    }
   }
+  R.runs = $state.snapshot(tests.runs);
   autoStop();
   for (const [k, v] of Object.entries(changed)) { send({ cmd: "set", key: k, value: v }); R.restored[k] = v; }
   await new Promise((r) => setTimeout(r, 400));
@@ -314,8 +455,9 @@ async function run(test: TestFile): Promise<void> {
   removeEventListener("beforeunload", keep);
   tests.running = false;
   tests.current = -1;
+  tests.phase = "ready";
   tests.hasResults = true;
-  ui(stopWhy ? `Stopped: ${stopWhy}. The results so far are saved.` : "Finished. The results file is saved: send it to Claude.");
+  tests.over = stopWhy ? `Stopped: ${stopWhy}. The results so far are saved.` : "Finished. The results file is saved: send it to Claude.";
   log(`Test ${stopWhy ? "stopped (" + stopWhy + ")" : "finished"}: ${test.name || ""}`);
   saveResults();
 }

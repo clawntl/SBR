@@ -126,7 +126,8 @@ struct State {
     GyroZero gyroZero;
     GyroZero accelPose;  // `accelcal add`: its mean accel, raw sensor axes
     float accOff[3] = {0.0f, 0.0f, 0.0f}, accScale[3] = {1.0f, 1.0f, 1.0f};  // AccelCal
-    float stillS = 0.0f;  // s at rest, for the turn-rate bias
+    GyroZero rest;          // measures the gyro bias whenever the robot lies still
+    bool biasKnown = false;  // stored, or measured since the start
     float driveFwd = 0.0f, driveLeft = 0.0f;
     uint32_t driveMs = 0, driveHoldMs = 0;
 
@@ -164,6 +165,7 @@ struct State {
         hyst      = kModeHysteresisDeg * kDegToRad;
         snap.est.mountPitch = mount;
         setGyroBias(rotateY(gStartGyroBias, mount));
+        biasKnown = dot(gStartGyroBias, gStartGyroBias) > 0.0f;
         setAccelCal(gStartAccelCal);
     }
 
@@ -268,6 +270,7 @@ struct State {
         filter.reset();
         filterNoComp.reset();
         setGyroBias(bias);
+        rest.cancel();
         haveTs = false;
         if (diag && !Lsm6dsv16x::setGravityBatch(true)) ++snap.imu.spiErrors;
         thetaSflp        = NAN;
@@ -303,6 +306,26 @@ struct State {
         e.dt          = dt;
     }
 
+    // Where the gyro bias comes from: with the motors off, 3 s of lying still
+    // measure all three axes; being handled teaches nothing (GravityFilter.h).
+    // While balancing, gravity keeps the axle's up to date.
+    BiasLearn learnBias(const Vec3 &g, const Vec3 &a, float dt)
+    {
+        if (snap.state == RunState::Active || snap.state == RunState::Test) {
+            rest.cancel();
+        } else if (rest.state() == GyroZeroState::Busy) {
+            rest.add(g, a, dt);
+        } else {
+            if (rest.state() == GyroZeroState::Done) {
+                setGyroBias(rest.bias());
+                biasKnown = true;
+            }
+            rest.start();
+        }
+        if (!biasKnown) return BiasLearn::All;
+        return snap.state == RunState::Active ? BiasLearn::Axle : BiasLearn::None;
+    }
+
     // FifoDecoder sink.
     void onPair(const ImuPair &p)
     {
@@ -329,6 +352,7 @@ struct State {
         in.dt    = dt;
         in.mode  = mode;
         gyroZero.add(g, a, dt);
+        in.learn = learnBias(g, a, dt);
         in.v     = vGround;
         in.vDot  = vDot;
         filter.update(in);
@@ -430,22 +454,6 @@ void updateWheels(State &s)
     s.vDot += k * ((v - s.vGround) / dt - s.vDot);
     if (!rolling) s.vDot = 0.0f;
     s.vGround = v;
-}
-
-// Learns the gyro bias about the vertical while the robot rests (Config.h);
-// it otherwise makes the heading drift, and the robot turn to follow it. Not
-// from the wheels: at standstill their velocity telemetry is off by the
-// equivalent of 0.3-1.7 deg/s of turning, more than the gyro (0.25 deg/s).
-void correctHeadingDrift(State &s)
-{
-    const ControlTask::Snapshot &sn = s.snap;
-    if (s.pairsThisDrain == 0) return;
-    const float dt   = s.pairsThisDrain * sn.est.dt;
-    const Vec3 &w    = s.filter.omega();
-    const bool still = sn.state != RunState::Active && sn.state != RunState::Test &&
-                       dot(w, w) < kRestRate * kRestRate && sn.est.accelTrust > 0.8f;
-    s.stillS = still ? s.stillS + dt : 0.0f;
-    if (s.stillS > kRestS) s.filter.correctTurnRate(0.0f, kTurnBiasGain * dt);
 }
 
 // Gyro zeroing (page, `gyrozero`): only with the motors off, as the result is
@@ -685,8 +693,9 @@ void handleRequests(State &s)
                 break;
             case ReqKind::StartDrivers:
                 if (s.snap.state != RunState::Disabled) break;
-                for (DriverLink &l : s.snap.link) {
-                    if (l.canStart() && CanBus::send(Minifoc::command(l.node, Minifoc::kStartFoc))) {
+                for (int i = 0; i < 2; ++i) {
+                    DriverLink &l = s.snap.link[i];
+                    if ((r.arg >> i & 1) && l.canStart() && CanBus::send(Minifoc::command(l.node, Minifoc::kStartFoc))) {
                         l.onStartSent(nowMs());
                     }
                 }
@@ -814,7 +823,6 @@ SBR_HOT void controlTask(void *)
         drainCan(s);
         const uint32_t t2 = now();
         updateWheels(s);
-        correctHeadingDrift(s);
         updateGyroZero(s);
         const uint32_t t3 = now();
         sendCurrents(s);
@@ -933,7 +941,7 @@ bool ControlTask::zero(float &newMountPitch, float target)
 
 bool ControlTask::peakStart() { return send({ReqKind::PeakStart, 0, 0}); }
 
-bool ControlTask::startDrivers() { return send({ReqKind::StartDrivers, 0, 0}); }
+bool ControlTask::startDrivers(uint8_t which) { return send({ReqKind::StartDrivers, which, 0}); }
 
 bool ControlTask::testCurrent(float left, float right)
 {

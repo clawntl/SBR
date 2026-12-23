@@ -214,11 +214,13 @@ States: `Offline → Idle → Starting → Running`, plus `Fault`.
 |---|---|---|
 | any but Starting | Offline | No status frame for 300 ms, or the driver is in its bootloader |
 | Offline | Idle / Running / Fault | Status frame with that state |
-| Idle | Starting | Start requested (Stage 4: console command; automatic policy is an open decision, §11) |
+| Idle, Fault | Starting | Start requested: by itself after power-up (below), **Start motors** on the page, or `start` on the console |
 | Starting | Running | Start reply 1.0, or a status frame with RUNNING |
 | Starting | Idle | Status still says IDLE 1 s after the command: it was lost |
 | Starting | Fault | Start reply 0.0, or no reply in 10 s |
 | Running | Idle | Status says IDLE (driver reset), then re-send the velocity interval |
+
+**Automatic start** (user, 2026-12-23; `can/MotorStart.h`, run by the supervisor). Each driver gets `START_FOC` once it has been Idle or Fault for 2.5 s without a break, up to three times; after that, or once it has run, only **Start motors** starts it. The 2.5 s count only while the robot is paused (`Disabled`), the bus is up, no driver is updating or measuring its motor, and that driver reports no battery flag (low, critical, mismatch). A MiniFOC Mk2 with a stored alignment takes about 3 s to start, so the motors run about 6 s after power-up; without one its wheel turns a little first. Starting sends no current: the gate stays shut until **Resume**, and balancing starts only upright and still (§7.6). A driver that restarts later (settings saved, an update, a reset) isn't started by this.
 
 The control task reads link states from a snapshot. Only `Running` on **both** nodes lets current through the gate.
 
@@ -315,7 +317,7 @@ Added 0.15.0 (user, 2026-12-23, roadmap W-32). After a knock, or a touch on the 
 
 ## 6. Estimator
 
-Explainer with diagrams: [gravity-filter.html](gravity-filter.html).
+Explainer with diagrams: [gravity-filter.md](gravity-filter.md).
 
 ### 6.1 Gravity filter
 
@@ -341,7 +343,16 @@ Per IMU sample (ω_m rad/s, f_m m/s², dt s):
    - b ← b − k_i·w·e·dt (clamp |b| ≤ 0.1 rad/s per axis)
 6. **Propagate:** u ← normalize(u − dt·(ω_c × u))
 
-Gains: k_p = 1.0 rad/s, k_i = 0.1 rad/s² (Stage 3: the starting 0.01 learns a bias with τ ≈ 100 s and fails the §6.3 bias test; 0.1 gives τ ≈ 9 s). Bias along **u** (yaw) is unobservable from gravity. Leave it unless the user wants a still-detector to learn it.
+Gains: k_p = 1.0 rad/s, k_i = 0.1 rad/s² (Stage 3: the starting 0.01 learns a bias with τ ≈ 100 s and fails the §6.3 bias test; 0.1 gives τ ≈ 9 s). Bias along **u** (yaw) is unobservable from gravity.
+
+**Where the bias may be learned** (0.18.0, `BiasLearn` in `GravityFilter.h`). Being handled, the push of a hand or a fall looks like a tilt error, and step 5 turns it into a bias. The axis that is vertical once the robot stands (body z) can't be corrected any more, so the heading then drifts for as long as it balances. Recorded 2026-12-23: lying still just after being handled, the bias in use was −1.36 °/s about y (true +0.12), about 0.5 about x (0.19) and 0.43 about z (0.25); the heading drifted 0.20 °/s in four recordings in a row. So:
+
+| State | Learned |
+|---|---|
+| Motors off, lying still for 3 s | All three axes, measured: the mean gyro, with `GyroZero`'s checks (§8.3 `gyrozero`); repeated every 3 s |
+| Motors off, moving | None: the last measured bias stays |
+| Balancing | Only y, the axle, from gravity (step 5): it stays level, so gravity always shows it |
+| No bias stored and none measured yet | All, from gravity (step 5) |
 
 ### 6.2 Outputs (published every control cycle)
 
@@ -372,7 +383,8 @@ Otherwise (paused, waiting, test currents) φ̇ is the plain mean. The runaway c
 
 - Static poses at θ = 0, ±10, ±90, ±179, 180°, with side lean 0 and 20°: θ error < 0.05° after settling.
 - Constant rotation about y: tracking error < 0.1°.
-- Gyro bias of 0.02 rad/s on y: converges and θ error < 0.2° after 30 s.
+- Gyro bias of 0.02 rad/s on y: converges and θ error < 0.2° after 30 s. Learning about the axle only: the other axes don't move.
+- Stood up from lying at 97° while pulled sideways: the bias stays as measured (learning everywhere spoils it by over 0.05 °/s).
 - **Lever-arm tests:** (a) wheel mode, body swinging about the axle (θ = 10°·sin(2π·1.5 t)); (b) ring mode, rolling on the rings (θ = 40°·sin(2π·0.8 t)). Use the robot's geometry (§7.1); test the ellipse terms against independently computed rolling kinematics. With compensation, peak θ error < 0.5°. Report the same figure with compensation off.
 - Wrap: θ crossing ±180° produces no jump in wrap(θ − θ_ref).
 - `half_to_float`: normals, subnormals, ±0, ±inf, NaN.
@@ -760,7 +772,7 @@ These exist in EBS-SBR. Don't implement them without a yes:
 - BLE Xbox controller (note: NimBLE-Arduino 2.5.2 doesn't build on IDF 6.1)
 - OLED display
 - CAN modules protocol (`0x200 + m` drive requests, `0x180`/`0x181` robot state)
-- Automatic motor supervisor with start retries
+- Automatic motor supervisor with start retries (starting after power-up, up to three tries, chosen 2026-12-23: §4.3)
 - Boot-time gyro calibration
 - Learned set-point trim
 - Balance priority at the current limit

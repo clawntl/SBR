@@ -46,7 +46,7 @@
     ["#ff20ff", "breathe fast", "Anti-cogging calibration running"],
     ["#20ff40", "", "Motors running, currents arriving"],
     ["#ffa000", "", "Motors running, no currents arriving (0 A)"],
-    ["#20ff40", "breathe", "Motors not started: waiting for Start motors"],
+    ["#20ff40", "breathe", "Motors not started yet"],
     ["#ff2020", "double", "Motors failed to start (Start motors tries again)"],
     ["#2040ff", "blink unset", "No node ID set (Drivers tab)"],
   ];
@@ -83,8 +83,8 @@
   const HOW: [string, How[]][] = [
     ["Driving", [
       { k: "start", ic: "play", t: "Start balancing", sub: "Resume, then hold it upright", fig: howStart, parts: [
-        ["ol", ["Switch it on. After about 3 s, both drivers show RUN (Tune).", "Press Resume (top right).", "Hold it upright and still: it takes over."]],
-        ["fine", "It takes over within 5° of upright (Start window, Tune, Limits). If the top right button says Start motors, press that first."]] },
+        ["ol", ["Switch it on. After about 6 s, both drivers show RUN (Tune).", "Press Resume (top right).", "Hold it upright and still: it takes over."]],
+        ["fine", "It takes over within 5° of upright (Start window, Tune, Limits). If the top right button still says Start motors, press that first."]] },
       { k: "stop", ic: "stop", t: "Stop", sub: "Pause, a gamepad button or BOOT", fig: howStop, parts: [
         ["lead", "Press Pause (top right), any face button on a gamepad, or BOOT on the controller board."],
         ["fine", "Hold it first: it falls over when the motors stop."]] },

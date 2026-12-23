@@ -97,6 +97,12 @@ private:
 // d_c cos theta + r_w >= h(theta). 0 if they don't even touch upright.
 float wheelContactLimit(const RingShape &ring, float dC, float rW);
 
+// Which axes gravity may correct the gyro bias on. While the robot is handled, a
+// sideways push looks like a bias, and standing up then hides it: the axis that
+// is vertical by then can't be corrected any more, and the heading drifts
+// (0.2 deg/s, recorded 2026-12-23). The axle stays level, so it always can.
+enum class BiasLearn : uint8_t { All, Axle, None };
+
 struct GravityInput {
     Vec3 gyro;          // rad/s, body axes
     Vec3 accel;         // m/s^2, specific force, body axes
@@ -104,6 +110,7 @@ struct GravityInput {
     ContactMode mode;
     float v    = 0.0f;  // wheel mode: ground speed from the wheels, m/s (0 until Stage 4)
     float vDot = 0.0f;  // its derivative, low-passed, m/s^2
+    BiasLearn learn = BiasLearn::All;
 };
 
 class GravityFilter {
@@ -130,12 +137,7 @@ public:
     // rotateY(., angle) from now on (mounting offset change, `zero`).
     void rotateAboutY(float angle);
 
-    // Gravity says nothing about the gyro bias along the vertical. The caller
-    // knows the true turn rate at times (standing still, or from the wheels):
-    // moves the bias by gainDt of the difference.
-    void correctTurnRate(float trueRate, float gainDt);
-
-    // Known gyro bias (gyro zeroing, or stored from the last one).
+    // Known gyro bias (measured lying still, or stored from a gyro zeroing).
     void setBias(const Vec3 &b) { b_ = b; }
 
     void resetHeading() { psi_ = 0.0f; }

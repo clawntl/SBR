@@ -10,6 +10,7 @@ Controller firmware for a two-wheeled balancing robot with rings (sister project
 
 - Work one stage at a time (spec §10). At the start of a stage, check the hardware for it exists (spec §10, "Hardware needed at each stage"). At the end, run the stage's tests, report against its acceptance checks, and stop for the user to confirm.
 - Don't add features the spec doesn't ask for, and don't copy EBS-SBR features (spec §11) without asking.
+- Never make the robot's performance or existing features worse when adding new ones, unless the user has been told what gets worse and has agreed first (user, 2026-12-23). Check it before handing a change over: balance and driving, latency and loop timing, RAM and flash, and what the page and tests could do before. If something can't be checked without the robot, say so.
 - Ask before changing pins, CAN IDs, the protocol, dependencies, or anything listed as decided (spec §1.3). If a stage needs an open decision (spec §12), ask.
 - Every motor current goes through the safety gate. Never write code that can drive the motors outside the stage that introduces it.
 - Pin every version (platform, libraries, vendored code). After changing a pin, run `python tools/deps.py backup` (backups of all outside code, on the NAS outside both projects; spec §3).

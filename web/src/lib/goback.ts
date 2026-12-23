@@ -43,7 +43,7 @@ export class WayBack {
   }
 
   get where(): string {
-    return `${Math.round(Math.hypot(this.x, this.y) * 100)} cm and ${Math.round(Math.abs(this.h))}° from where it began, by its wheels`;
+    return `${Math.round(Math.hypot(this.x, this.y) * 100)} cm and ${Math.round(Math.abs(this.h))}°, by its wheels`;
   }
 
   begin(): void { this.phase = "settle"; this.wait = 0; this.tries = 0; this.goal = 0; this.asked = []; }
