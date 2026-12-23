@@ -3,7 +3,7 @@
   "name": "Stage 5 latency breakdown",
   "about": "About 2 minutes (check C-1): how long each part of the control cycle takes, balancing and then paused, to find what makes the input-to-CAN latency over 300 us. Needs firmware 0.12.0 or later. Its own network only; nothing else connected.",
   "steps": [
-    {"say": "Where the time of a control cycle goes (check C-1). Put the robot on a flat floor with room around it. Close the page on any other device and keep this page open. Stand it up so it balances, then press Continue. Hands off, but catch it if it falls."},
+    {"say": "Where the time of a control cycle goes (check C-1). Put the robot in the MIDDLE OF THE ROOM. Close the page on any other device and keep this page open. Stand it up so it balances, then press Continue. Hands off, but catch it if it falls."},
     {"waitFor": "balancing", "timeout": 120},
     {"cmd": "timingReset"},
     {"mark": "balancing start"},

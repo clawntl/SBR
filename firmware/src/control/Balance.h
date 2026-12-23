@@ -70,8 +70,13 @@ public:
     // lean and its current follow the ramp at once; the speed target follows
     // through the speed curve, because the robot can only change speed once it
     // leans. Without that delay it falls behind, then overshoots (C-9).
-    SBR_HOT void drive(float forward, float left, const BalanceParams &p, float wheelRadius, float dt)
+    //
+    // psi: its heading now. A drive from standing still goes the way it faces:
+    // set down by hand, friction holds it up to 8 deg off the heading it had,
+    // and it would swing back to that as soon as it rolls (2026-12-23).
+    SBR_HOT void drive(float forward, float left, float psi, const BalanceParams &p, float wheelRadius, float dt)
     {
+        if (steady_ >= n_ && ramp_ == 0.0f && turn_ == 0.0f && (clamp1(forward) != 0.0f || clamp1(left) != 0.0f)) psiRef_ = psi;
         const float asked  = clamp1(forward) * p.v[P_VMAX] / wheelRadius;
         const bool round   = asked * ramp_ < 0.0f;
         const bool slower  = round || fabsf(asked) < fabsf(ramp_);

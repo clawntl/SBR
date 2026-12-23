@@ -32,7 +32,7 @@ it balances. Pass: no missed cycles, latency measured (target under 300 µs).
 
 ## 2. Wi-Fi (C-2): `stage5-wifi.json`, 13 minutes
 
-Where: on the floor, 0.5 m clear all round. You need a **hotspot you can switch off** (a second phone, or Windows
+Where: the MIDDLE OF THE ROOM ([the room](driving-tests.md#the-room)). You need a **hotspot you can switch off** (a second phone, or Windows
 Mobile hotspot on the PC) and, if you can, a **computer on that hotspot** to ping the robot.
 
 1. **Part A, no Wi-Fi traffic** (3 min): nothing to do. The page goes offline by itself for 3 minutes (the robot
@@ -54,7 +54,7 @@ same number from the bus side; save its report too.
 
 ## 3. Gyro spectrum (C-4): `stage5-spectrum.json`, 1.5 minutes
 
-Where: on the floor, 1.5 m clear in front and behind, 0.5 m each side. You do: stand it up, then hands off; stay
+Where: in 1.7 × 2.2 m, starting BACK MIDDLE ([the room](driving-tests.md#the-room)). You do: stand it up, then hands off; stay
 close enough to catch it.
 
 It records every control cycle for 60 s while it stands still, drives back and forth at three speeds (up to

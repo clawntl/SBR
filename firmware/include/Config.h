@@ -2,7 +2,7 @@
 #pragma once
 
 #define FW_NAME    "SBR controller"
-#define FW_VERSION "0.15.1"
+#define FW_VERSION "0.17.1"
 #define FW_STAGE   8
 
 // The git revision (FW_GIT_REV) is in BuildInfo.h, written by
@@ -50,6 +50,7 @@ constexpr float kRingFlatFromAxleM    = 0.029f;
 constexpr float kRingFlatInnerFilletM = 0.003f;
 constexpr float kRingFlatOuterFilletM = 0.025f;
 constexpr float kWheelRadiusM      = 0.029f;   // r_w (58 mm diameter, approximate)
+constexpr float kTrackM            = 0.090f;   // b, tyre centre to tyre centre (measured 2026-12-17)
 constexpr float kAxleToRingCentreM = 0.048f;   // d_c, along body +z (ring centre above the axle)
 // r_imu: IMU position from the axle centre, body axes (x fwd, y left, z up), m.
 // Centred, 56.5 mm above the axle (8.5 mm above the ring centre).
@@ -77,6 +78,15 @@ constexpr float kSideCutoutDeg       = 30.0f;
 // still recover from, well below the free top speed (about 138 rad/s).
 constexpr float kRunawayRadS         = 60.0f;
 constexpr float kRunawayS            = 0.3f;
+// Wheels losing their grip (est/GroundSpeed.h, spec §6.2). Recorded on carpet
+// 2026-12-23: with grip the wheels and the gyro agree within 4 rad/s, 7 in the
+// fastest turns; a slipping wheel was 39 off.
+constexpr float kSlipRadS            = 6.0f;
+// Below kSpeedCrossoverHz the speed follows the wheels, above it the
+// accelerometer. At most kWheelPull of their difference counts. Both chosen in
+// simulation over random rugs and bumps (1 to 3 Hz and 0.15 to 0.6 did alike).
+constexpr float kSpeedCrossoverHz    = 2.0f;
+constexpr float kWheelPull           = 0.3f;   // m/s
 // Gyro bias about the vertical (heading drift), learned at rest: no rotation
 // above kRestRate for kRestS. Tight enough that holding it by hand doesn't count.
 constexpr float kRestRate            = 0.02f;  // rad/s (1.1 deg/s)

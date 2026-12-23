@@ -155,6 +155,9 @@ public:
     float psiDot() const { return dot(w_, u_); }
     float psi() const { return psi_; }
     bool poseValid() const;   // |u_y| <= sin 60 deg
+    // The part of a body vector along the robot's horizontal forward direction
+    // (0 with the axle vertical). Of the accelerometer's: no gravity in it.
+    float forward(const Vec3 &a) const;
 
 private:
     Vec3 predictedForce(const GravityInput &in) const;

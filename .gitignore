@@ -8,5 +8,7 @@ __pycache__/
 /sbr-*.json
 test-results/**/*.json.gz
 test-results/**/sbr-*.json
+# Photos of the user's home.
+test-results/**/*.jpg
 # The robot's boot log is in these, with its Wi-Fi password.
 test-results/imu-recovery/*.log

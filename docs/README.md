@@ -10,7 +10,7 @@
 | [guide/development.md](guide/development.md) | Build, flash, test, or change the page |
 | [guide/stage5-checks.md](guide/stage5-checks.md) | Run the Stage 5 timing, Wi-Fi and gyro spectrum checks |
 | [guide/stage7-8-checks.md](guide/stage7-8-checks.md) | Run the Stage 7 balance and Stage 8 driving checks |
-| [guide/driving-tests.md](guide/driving-tests.md) | Record turning at speed and driving over a rug, to find what to fix |
+| [guide/driving-tests.md](guide/driving-tests.md) | Record turning at speed and driving over bumps and edges, to find what to fix |
 | [gravity-filter.html](gravity-filter.html) | Follow the attitude estimator step by step (open it in a browser) |
 | [implementation-plan.md](implementation-plan.md) | Every technical detail: the spec the firmware is built to |
 | [overview.md](overview.md) | Read the original plan from November 2026 (kept for history; some parts are out of date) |

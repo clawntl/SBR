@@ -351,10 +351,21 @@ Gains: k_p = 1.0 rad/s, k_i = 0.1 rad/s² (Stage 3: the starting 0.01 learns a b
 | side lean λ | asin(clamp(u_y, −1, 1)) |
 | turn rate ψ̇ | ω · u (about world vertical; right when tilted or inverted) |
 | heading ψ | ∫ψ̇ dt, continuous float, reset to 0 on engage |
-| wheel angle φ | mean of the two shaft angles (each integrated from its velocity), plus θ: wheel rotation relative to the world |
-| wheel speed φ̇ | mean shaft velocity + θ̇ |
+| wheel angle φ | ∫(φ̇ − θ̇) dt + θ: wheel rotation relative to the world |
+| wheel speed φ̇ | mean shaft velocity + θ̇; while Active the speed over the floor / r_w (below) |
 | pose valid | false when |u_y| > sin(60°): axle too close to vertical, θ meaningless |
 | SFLP cross-check | θ_sflp from the SFLP gravity vector; difference logged, never used for control. Only with `diag on` (0.12.0), like θ without lever-arm compensation (a second filter) |
+
+**Speed over the floor** (0.17.0, `est/GroundSpeed.h`, roadmap W-15 and W-13; user 2026-12-23: the controller must cope with bumps and rugs). The wheels only say how fast the robot moves while they grip, and the balance drives harder when φ̇ is above its reference. On a bump the unloaded wheel raced to 99 rad/s. On a shaggy rug the wheels creep before they push (5–7 N per m/s for both, fitted to the recorded response of body and wheels to the current at 16 Hz), and the loop shook at 16–18 Hz, up to the current limit. So while Active the wheels give the slow part of the speed and the accelerometer the fast part. Followed is the IMU's forward speed v_i = v + s, with s = h·θ̇·cos θ and h = 56.5 mm (IMU above the axle), so no angular acceleration is needed:
+
+1. v_i ← v_i + (a − β)·dt, with a the accelerometer's part along the horizontal forward direction (no gravity in it) and β its learnt offset (±1 m/s² at most; 1° of tilt error reads as 0.17 m/s²).
+2. Each wheel's estimate of the robot's speed, from the gyro's turn rate: φ̇_L = ω_L + (b/2r_w)·ψ̇, φ̇_R = ω_R − (b/2r_w)·ψ̇, with ω the shaft velocity + θ̇, b = 90 mm, r_w = 29 mm (b/2r_w = 1.55). Up to 6 rad/s apart (`kSlipRadS`; with grip under 4, 7 in the fastest turns, recorded) their mean counts; beyond it the one nearer v so far, in full from 12 rad/s.
+3. e = that speed·r_w + s − v_i, limited to ±0.3 m/s (`kWheelPull`): slipping wheels pull the speed along by 3.8 m/s² at most.
+4. v_i ← v_i + k₁·e·dt, β ← β − k₂·e·dt, k₁ = 2π·2 Hz (`kSpeedCrossoverHz`), k₂ = k₁²/4. φ̇ = (v_i − s)/r_w.
+
+Otherwise (paused, waiting, test currents) φ̇ is the plain mean. The runaway check (§7.7) always reads the plain mean, so a robot picked up still trips, in 0.35 s. Unit tests (`test_ground_speed`): a simulated robot with wheels that can slip and its own tilt filter on a simulated IMU. At 0.9 m/s with bumps at 22 moments, the inner wheel without grip for 50, 80 and 150 ms: 8, 12 and 19 of 22 fall on the wheels' speed, none now; both wheels for 50 and 80 ms: 8 and 20, none now. On the fitted rug at 0.5 m/s the tilt rate shakes 75–77 °/s RMS on the wheels' speed (recorded: about 60), 7–10 now. 150 random rugs at 0.2–0.9 m/s: no falls. With grip, pushes and driving go within 1.5° of before. Known limit: at edges harder than that rug (3–6 N of push back) it fell in 25 % of simulated runs met head-on, against 18 % with 0.16.0; at an angle 9 % against 10 %. **On the robot** (2026-12-23, `test-results/driving/report-20261223-0.17.0.txt`): the same rug at 0.5 m/s, straight and at 45°, without a fall; the tilt rate shakes 5 °/s RMS, 23 before. At 0.3 m/s it doesn't get onto it: leaning in it can only push as hard as its weight does (about 3.0 A per wheel per rad of lean, measured standing on the rug), and the ring rests on the edge at about 11°.
+
+0.16.0 left a slipping wheel out in the same way but had no accelerometer: over the rug's edge at an angle it followed the wrong wheel up to 120 rad/s and fell (recorded).
 
 ### 6.3 Unit tests (`native`)
 
@@ -448,6 +459,7 @@ A drive command never goes into the controller as a current or a disturbance. It
    - Without these, a speed change makes the robot fall behind its reference before it leans.
 4. **Anti-windup:** clamp |φ − φ_ref| and |ψ − ψ_ref| to config limits. When clamped, move the reference, not the state, so a long push doesn't store up error.
 5. **Engage:** φ_ref = φ and ψ_ref = ψ, so starting is bumpless.
+6. **Setting off** (0.17.1): the first command after standing still, once the ramp and the speed curve have come to rest, sets ψ_ref = ψ, so it drives the way it faces. Friction on carpet holds it up to 8° off ψ_ref (0.79 A/rad × 8° = 0.11 A per wheel); set down by hand it kept the old ψ_ref and swung to it as soon as it rolled (recorded 2026-12-23: 7.6° off, then 6.1° of swing). Standing, ψ_ref is still held against a push.
 
 **Mode R:** the command is a target pose θ_target (e.g. 180°) or a roll distance converted to Δθ through ∫h(θ)dθ = Δx, ramped at a rate limit.
 
@@ -490,7 +502,7 @@ The gate is the only path to the CAN current frame. It forces 0 A when any of th
 - **runaway** (mode W, user 2026-12-22, roadmap E-2): |φ̇ − φ̇_ref| > 60 rad/s for 0.3 s;
 - **battery** (user 2026-12-22, roadmap E-1): empty for 5 s while Active, empty while Waiting, or critical (see below).
 
-**Runaway** (`SafetyGate::RunawayCheck`, `Config.h` `kRunawayRadS`, `kRunawayS`). φ̇ is the mean wheel speed relative to the world, φ̇_ref the drive reference (§7.4). Balancing on the floor never needs the wheels 60 rad/s (1.74 m/s with r_w = 29 mm) off their reference: the simulated robot (`test_balance`, 0.4–0.9 kg) stays under 12 rad/s at full joystick and after a 1.5 rad/s push. A free wheel at the 0.8 A limit gains 3470 × 0.8 ≈ 2800 rad/s² (spin test), so a robot picked up while balancing passes 60 rad/s in about 20 ms and trips 0.33 s after lifting, near the free top speed of about 138 rad/s. It also catches a fall that the wheels chase without catching up, and wheels that slip. A lifted wheel on its own (one side) is W-14.
+**Runaway** (`SafetyGate::RunawayCheck`, `Config.h` `kRunawayRadS`, `kRunawayS`). φ̇ is here the mean speed of both wheels relative to the world as measured, slipping or not (§6.2), φ̇_ref the drive reference (§7.4). Balancing on the floor never needs the wheels 60 rad/s (1.74 m/s with r_w = 29 mm) off their reference: the simulated robot (`test_balance`, 0.4–0.9 kg) stays under 12 rad/s at full joystick and after a 1.5 rad/s push. A free wheel at the 0.8 A limit gains 3470 × 0.8 ≈ 2800 rad/s² (spin test), so a robot picked up while balancing passes 60 rad/s in about 20 ms and trips 0.35 s after lifting, near the free top speed of about 138 rad/s. It also catches a fall that the wheels chase without catching up, and wheels that slip. A lifted wheel on its own (one side) is W-14.
 
 **Battery** (`control/BatteryGuard.h`, levels in `util/Battery.h`). V is the mean of the drivers' supply readings (MiniFOC: INA226 every 100 ms), filtered with τ = 2 s like the drivers' own flags, so the sag while accelerating doesn't count. n = cells from the drivers' battery setting (§4.2); nothing happens with a DC supply, the type not set, or below 1.5 V per cell (not connected).
 

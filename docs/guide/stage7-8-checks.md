@@ -5,8 +5,8 @@ do step by step and saves a results file at the end.
 
 | Test | File | Time | Space |
 |---|---|---|---|
-| 1. Balance (Stage 7) | `stage7-balance.json` | 8 min | 1 m clear all round |
-| 2. Driving (Stage 8) | `stage8-driving.json` | 4 min | 1.5 m in front and behind, 1 m each side |
+| 1. Balance (Stage 7) | `stage7-balance.json` | 8 min | 1.7 × 2.2 m, from the MIDDLE OF THE ROOM |
+| 2. Driving (Stage 8) | `stage8-driving.json` | 4 min | 1.7 × 2.2 m, from the MIDDLE OF THE ROOM |
 
 **Do Stage 7 first.** It also shows whether the robot still stands upright after the new mounting offset
 (2026-12-22).
@@ -26,7 +26,7 @@ gains, the weight or the drive settings. Stage 8 before and after 0.14.0:
 - For Stage 8, the **Normal** profile in use, or your own with the **Speed curve** on (Tune, Driving): it is off in
   profiles you made before 0.14.0.
 - **USB unplugged**, batteries in and over 50 %.
-- A **flat, hard floor**, as level as you can find. Not carpet.
+- A **flat floor or carpet**, as level as you can find, without bumps where it stands. Both passes above were on carpet.
 - **Developer mode** on (Settings, Advanced): the **Automated tests** card is then on the Log tab.
 - The phone or PC on the robot's own network with a **long screen timeout** (10 minutes or more).
 - The test files from [tools/web-tests](../../tools/web-tests/README.md) on that device.
@@ -63,7 +63,7 @@ gains, acceleration, braking and speed curve.
 
 1. **Push forward, push backwards.**
 2. It **turns half round by itself**, then the same two pushes again.
-3. It **drives forward about 1 m**, stops, comes back and stops. Hands off.
+3. Turn it round and drive it to BACK MIDDLE ([the room](driving-tests.md#the-room)). It **drives forward about 1 m**, stops, comes back and stops. Hands off.
 4. It **spins on the spot**, about one turn each way. Hands off.
 
 | Check | Pass |

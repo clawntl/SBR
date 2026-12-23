@@ -1,10 +1,10 @@
 {
   "type": "sbr-test", "format": 1,
   "name": "Stage 5 Wi-Fi, driving only",
-  "about": "About 4 minutes (check C-2, part C on its own): driven from this page while the network the robot joined is gone. Needs a hotspot you can switch off and 0.5 m of clear floor all round. Top speed is set to 0.5 m/s and put back after.",
+  "about": "About 4 minutes (check C-2, part C on its own): driven from this page while the network the robot joined is gone. Needs a hotspot you can switch off and a room of 1.7 x 2.2 m. Top speed is set to 0.5 m/s and put back after.",
   "steps": [
     {"say": "Driving while the network is gone. Make a network the robot can join that you can switch off: a phone hotspot or a Windows Mobile hotspot. If the robot isn't joined to it yet, go to Settings, Wi-Fi on this device and join it; keep this device on the robot's own network. Close the page on any other device and keep this page open: don't reload it. Then come back to this tab and press Continue."},
-    {"say": "Put the robot on a flat floor with 0.5 m clear all round. Stand it up so it balances, then press Continue. Hands off, but catch it if it falls."},
+    {"say": "Put the robot in the MIDDLE OF THE ROOM. Stand it up so it balances, then press Continue. Hands off, but catch it if it falls."},
     {"waitFor": "balancing", "timeout": 180},
     {"set": {"vMax": 0.5}},
     {"say": "Press Continue, then switch the hotspot off: the robot keeps trying to rejoin it. This page then drives it gently back and forth for 3 minutes. Stay close.", "button": "Continue"},

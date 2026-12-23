@@ -20,6 +20,7 @@ COM_M = 0.077         # whole robot's centre of mass above the floor: wheel radi
 TIP = 9.81 * TRACK_M / 2 / COM_M   # m/s^2 sideways at which the inner wheel lifts
 DEC = 10              # wobble is looked for at 96 Hz
 BAND = (0.7, 15.0)    # Hz
+SLIP = 8.0            # rad/s between the wheels that the gyro doesn't see: a wheel has lost its grip (normal: under 4 up to 0.5 m/s, 7 at 0.9)
 
 
 def wobble(xs):
@@ -63,10 +64,33 @@ def at_limit(rec, key, a, b, limit):
 def fell(rec):
     down = longest_break(rec)
     if down > BREAK_S:
-        print("    IT FELL or let go: the numbers are up to then")
         k = next(i for i, s in enumerate(rec["state"]) if s != 2)
+        why = "THE IMU DROPPED OUT (H-1)" if int(rec["gate"][k]) & 8 else "IT FELL or let go"
+        print(f"    {why} at {k / FS:.1f} s: the numbers are up to then")
         return {n: (xs[:k] if isinstance(xs, list) else xs) for n, xs in rec.items()}, True
     return rec, False
+
+
+def slips(rec):
+    """(start s, length s, biggest rad/s, top wheel speed rad/s) of each time a wheel lost its grip: the difference
+    between the wheels is then not what the gyro's turn rate makes it."""
+    miss = smooth([q - p - math.radians(y) * TRACK_M / R
+                   for p, q, y in zip(rec["vel_l"], rec["vel_r"], rec["yaw_rate_dps"])], 9)
+    on, out = [i for i, x in enumerate(miss) if abs(x) > SLIP], []
+    for i in on:
+        if out and i - out[-1][1] < FS // 20:
+            out[-1][1] = i
+        else:
+            out.append([i, i])
+    return [(a / FS, (b - a + 1) / FS, max(abs(x) for x in miss[a:b + 1]),
+             max(max(abs(x) for x in rec[k][a:b + 1]) for k in ("vel_l", "vel_r"))) for a, b in out]
+
+
+def shaking(rec, a, b):
+    """RMS of the tilt rate above about 10 Hz, deg/s: the balance shaking on a soft floor (16-18 Hz)."""
+    x = rec["theta_rate_dps"]
+    slow = smooth(x, 49)
+    return math.sqrt(mean([(p - q) ** 2 for p, q in zip(x[a:b], slow[a:b])]))
 
 
 # ---- turning ------------------------------------------------------------------
@@ -102,19 +126,23 @@ def report_turn(r, name, rec):
     by_wheels = math.degrees(mean([q - p for p, q in zip(rec["vel_l"][s:e], rec["vel_r"][s:e])]) * R / TRACK_M)
     turned = mean(rec["yaw_rate_dps"][s:e])
     print(f"    grip: it turns {100 * turned / by_wheels:.0f} % of what its wheels say" if abs(by_wheels) > 5 else "    grip: wheels not turning")
-    return {"name": name, "tilt": tilt, "yaw": yw, "stuck": sum(stuck), "fell": down, "limit": limit}
+    lost = slips(rec)
+    for t, long, by, top in lost:
+        print(f"    A WHEEL LOST ITS GRIP at {t:.2f} s for {long * 1000:.0f} ms: {by:.0f} rad/s off the gyro's turn rate, "
+              f"up to {top:.0f} rad/s (rolling: {v / R:.0f})")
+    return {"name": name, "tilt": tilt, "yaw": yw, "stuck": sum(stuck), "fell": down, "limit": limit, "slips": len(lost)}
 
 
 def report_turning(r):
     out = [x for n in r["recordings"] if (rec := recording(r, n)) and (x := report_turn(r, n, rec))]
     print("  ---")
-    print("  run                     tilt wobble       turn wobble       at the limit")
+    print("  run                     tilt wobble       turn wobble       at the limit  slips")
     for x in out:
         if x["tilt"] is None:
-            print(f"  {x['name']:22s}  not measured{'   FELL' if x['fell'] else ''}")
+            print(f"  {x['name']:22s}  not measured{'   STOPPED' if x['fell'] else ''}")
             continue
         print(f"  {x['name']:22s}  {x['tilt'][0]:5.2f} deg {x['tilt'][1]:4.1f} Hz  {x['yaw'][0]:5.1f} dps {x['yaw'][1]:4.1f} Hz  "
-              f"{x['stuck']:5.2f} s{'   FELL' if x['fell'] else ''}")
+              f"{x['stuck']:5.2f} s       {x['slips']}{'   STOPPED' if x['fell'] else ''}")
 
 
 # ---- surfaces -----------------------------------------------------------------
@@ -125,6 +153,9 @@ def report_surface(r, name, rec):
     rec, down = fell(rec)
     ref = [0.0] + [(q - p) * FS * R for p, q in zip(rec["wheel_ref_rad"], rec["wheel_ref_rad"][1:])]
     ref = smooth(ref, 49)
+    # The target jumps along once the robot is far off it (falling, spinning wheels): only up to there.
+    asked = setting(r, name, "vMax")
+    ref = ref[:next((i for i, x in enumerate(ref) if abs(x) > 1.1 * asked), len(ref))]
     v = smooth([w * R for w in rec["wheel_rate"]], 25)
     amps = [a + b for a, b in zip(rec["i_cmd_l"], rec["i_cmd_r"])]
     drag = []
@@ -149,7 +180,9 @@ def report_surface(r, name, rec):
         print(f"    {leg} at {top:.2f} m/s: speed {min(sign * x for x in v[c:d + 1]):.2f} to {max(sign * x for x in v[c:d + 1]):.2f} m/s, "
               f"tilt up to {steady:+.1f} deg off its target ({off:+.1f} with speeding up and braking), heading {turned:+.1f} deg")
         print(f"      {cruise:+.2f} A to keep going (both wheels), up to {peak:.2f} A per wheel, {stuck:.2f} s at the limit; "
-              f"wobble {w[0]:.2f} deg at {w[1]:.1f} Hz")
+              f"wobble {w[0]:.2f} deg at {w[1]:.1f} Hz, shaking {shaking(rec, a, b):.0f} deg/s")
+    for t, long, by, top in slips(rec):
+        print(f"    A WHEEL LOST ITS GRIP at {t:.2f} s for {long * 1000:.0f} ms: {by:.0f} rad/s off the gyro's turn rate, up to {top:.0f} rad/s")
     return {"name": name, "drag": mean(drag) if drag else None, "fell": down}
 
 
@@ -157,10 +190,10 @@ def report_surfaces(r):
     out = [report_surface(r, n, rec) for n in r["recordings"] if (rec := recording(r, n))]
     by = {x["name"]: x for x in out}
     print("  ---")
-    hard, rug = (by.get(n, {}).get("drag") for n in ("hard-0.5", "rug-0.5"))
-    if hard is not None and rug is not None:
-        print(f"  the rug drags {rug - hard:+.2f} A more than the hard floor (both wheels, at 0.5 m/s)")
-    print("  fell: " + (", ".join(x["name"] for x in out if x["fell"]) or "never"))
+    flat, bumps = (by.get(n, {}).get("drag") for n in ("flat-0.5", "bumps-0.5"))
+    if flat is not None and bumps is not None:
+        print(f"  the bumps drag {bumps - flat:+.2f} A more than the smooth carpet (both wheels, at 0.5 m/s)")
+    print("  stopped: " + (", ".join(x["name"] for x in out if x["fell"]) or "never"))
 
 
 def main():
@@ -175,6 +208,9 @@ def main():
         for s in r["steps"]:
             if s.get("result") not in ("ok", "skipped") or "rode over" in s.get("note", ""):
                 print(f"  step {s['i']} ({s['text'][:60]}): {s.get('result')} {s.get('note', '')}")
+        ways = [s.get("note") or s.get("result", "") for s in r["steps"] if s.get("kind") == "return"]
+        if ways:
+            print("  back to the start: " + "; ".join(ways))
         v = r["settings"]["values"]
         print("  settings: " + ", ".join(f"{k} {x:g}" for k, x in v.items()))
         tm = next((m["tm"] for _, m in reversed(r["messages"]) if isinstance(m, dict) and "tm" in m), None)

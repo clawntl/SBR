@@ -1,0 +1,122 @@
+Turning and surfaces (roadmap W-15, W-13), 2026-12-23, firmware 0.17.0, on battery
+In the user's 1.7 x 2.2 m of carpet with furniture bumps, and the same thick shaggy rug as on 0.16.0.
+
+Surfaces
+- No falls, and the shaking on the rug is gone: at 0.5 m/s 5 deg/s RMS going on and 3 coming back, against 23 and 7
+  on 0.16.0. At 45 deg, where 0.16.0 was thrown round and fell, it crosses both ways.
+- Wheels still slip on the rug's edge (one for 0.1 s, up to 83 rad/s) without upsetting it.
+- At 0.3 m/s it didn't get onto the rug. It leaned in to 11 deg and stopped there, its ring probably resting on the edge (on a hard floor the
+  ring touches at 25 deg). Standing on the rug, holding 1 rad of lean takes about 3.0 A per wheel, so 11 deg can push with
+  0.55 A at most; 0.16.0 got over once with 0.45 to 0.6. Then it drove back for 3 s as asked and ended 48 cm behind its start.
+- Tried in simulation, no better: pushing up to what the lean can hold, and letting it lean in further (position error up to
+  9 or 12 rad: no more crossings, more falls). Speed is what gets it over: soft edges 61 to 87 % at 0.3 m/s, 95 to 100 % at
+  0.4, 100 % at 0.5.
+
+Turning
+- Tilt wobble 0.08 to 0.18 deg up to 0.9 m/s and 180 deg/s, no loss of balance of its own. One slip (82 ms, up to 94 rad/s, braking on the way back):
+  the speed the balance uses stayed within 6 rad/s of the robot's.
+- The IMU dropped out in runs 4 and 5 (H-1); in run 5 at full speed, and it fell.
+
+Not coming back straight, or to its start (user)
+- It didn't drive the way it was pointed. Standing, the carpet's friction holds it up to 8 deg off its heading target, so set
+  down by hand it kept the old target, and swung to it as soon as it rolled:
+
+    run              standing, off its target    swung by, once driving
+    flat-0.5                  -5.7 deg                 -5.7 deg
+    bumps-0.5                 +3.0                     +2.2
+    bumps-0.8                 +7.6                     +6.1
+    edge-0.3                  +2.2                     +0.3
+    edge-0.5                  +0.6                     -0.1
+    edge-angle-0.5            -6.7                     -7.3
+
+  7.6 deg over 90 cm is 12 cm to the side. The earlier recordings show the same.
+- The test drove back for the same time instead of to the start, so any difference stayed.
+Fix, 0.17.1: a drive from standing still goes the way the robot faces (spec 7.4), and the tests drive back to where the run
+began, by the wheels and gyro.
+
+The numbers
+== sbr-surfaces-20261223-1540.json: Surfaces, firmware 0.17.0, 2026-12-23T15:40Z
+  settings: kTilt 6.5, kRate 0.5, kSpeed 0.06, kPos 0.12, trim 0.35, iMax 0.8, kYawRate 0.15, kHeading 0.79, engage 5, vMax 1, accel 0.65, turnMax 180, brake 1.5
+  latency: 198 us on average, 16728 us worst
+  flat-0.5:
+    forward at 0.50 m/s: speed 0.49 to 0.51 m/s, tilt up to +1.9 deg off its target (+6.4 with speeding up and braking), heading -5.6 deg
+      +0.17 A to keep going (both wheels), up to 0.33 A per wheel, 0.00 s at the limit; wobble 0.12 deg at 1.2 Hz, shaking 2 deg/s
+    back at 0.50 m/s: speed 0.46 to 0.49 m/s, tilt up to -2.0 deg off its target (-7.1 with speeding up and braking), heading +1.2 deg
+      +0.16 A to keep going (both wheels), up to 0.32 A per wheel, 0.00 s at the limit; wobble 0.06 deg at 1.2 Hz, shaking 2 deg/s
+  bumps-0.5:
+    forward at 0.50 m/s: speed 0.47 to 0.50 m/s, tilt up to +2.4 deg off its target (+7.1 with speeding up and braking), heading +1.7 deg
+      +0.19 A to keep going (both wheels), up to 0.32 A per wheel, 0.00 s at the limit; wobble 0.25 deg at 1.2 Hz, shaking 2 deg/s
+    back at 0.50 m/s: speed 0.45 to 0.50 m/s, tilt up to -2.6 deg off its target (-7.2 with speeding up and braking), heading +1.3 deg
+      +0.21 A to keep going (both wheels), up to 0.32 A per wheel, 0.00 s at the limit; wobble 0.10 deg at 1.2 Hz, shaking 3 deg/s
+  bumps-0.8:
+    forward at 0.80 m/s: speed 0.82 to 0.82 m/s, tilt up to +2.1 deg off its target (+6.8 with speeding up and braking), heading +5.8 deg
+      +0.20 A to keep going (both wheels), up to 0.36 A per wheel, 0.00 s at the limit; wobble 0.00 deg at 0.0 Hz, shaking 3 deg/s
+    back at 0.80 m/s: speed 0.83 to 0.83 m/s, tilt up to -2.5 deg off its target (-7.4 with speeding up and braking), heading +2.4 deg
+      +0.03 A to keep going (both wheels), up to 0.49 A per wheel, 0.00 s at the limit; wobble 0.00 deg at 0.0 Hz, shaking 3 deg/s
+  edge-0.3:
+    forward at 0.30 m/s: speed -0.01 to 0.27 m/s, tilt up to +10.2 deg off its target (+18.3 with speeding up and braking), heading -2.3 deg
+      +0.44 A to keep going (both wheels), up to 0.58 A per wheel, 0.00 s at the limit; wobble 1.40 deg at 1.4 Hz, shaking 1 deg/s
+    back at 0.30 m/s: speed 0.09 to 0.34 m/s, tilt up to -4.0 deg off its target (+18.3 with speeding up and braking), heading +0.8 deg
+      +0.19 A to keep going (both wheels), up to 0.46 A per wheel, 0.00 s at the limit; wobble 0.25 deg at 1.0 Hz, shaking 1 deg/s
+  edge-0.5:
+    forward at 0.50 m/s: speed 0.46 to 0.49 m/s, tilt up to +2.2 deg off its target (+12.0 with speeding up and braking), heading +1.1 deg
+      +0.20 A to keep going (both wheels), up to 0.80 A per wheel, 0.04 s at the limit; wobble 0.10 deg at 1.2 Hz, shaking 5 deg/s
+    back at 0.50 m/s: speed 0.43 to 0.51 m/s, tilt up to -3.5 deg off its target (-7.7 with speeding up and braking), heading +0.5 deg
+      +0.20 A to keep going (both wheels), up to 0.64 A per wheel, 0.00 s at the limit; wobble 0.21 deg at 1.2 Hz, shaking 3 deg/s
+    A WHEEL LOST ITS GRIP at 2.81 s for 105 ms: 60 rad/s off the gyro's turn rate, up to 83 rad/s
+    A WHEEL LOST ITS GRIP at 6.88 s for 15 ms: 9 rad/s off the gyro's turn rate, up to 24 rad/s
+  edge-angle-0.5:
+    forward at 0.50 m/s: speed 0.47 to 0.49 m/s, tilt up to +2.4 deg off its target (+8.6 with speeding up and braking), heading -7.6 deg
+      +0.21 A to keep going (both wheels), up to 0.61 A per wheel, 0.00 s at the limit; wobble 0.05 deg at 1.2 Hz, shaking 3 deg/s
+    back at 0.50 m/s: speed 0.36 to 0.49 m/s, tilt up to -3.3 deg off its target (-7.6 with speeding up and braking), heading +2.7 deg
+      +0.20 A to keep going (both wheels), up to 0.80 A per wheel, 0.03 s at the limit; wobble 0.20 deg at 1.2 Hz, shaking 4 deg/s
+    A WHEEL LOST ITS GRIP at 6.54 s for 86 ms: 18 rad/s off the gyro's turn rate, up to 38 rad/s
+    A WHEEL LOST ITS GRIP at 6.89 s for 66 ms: 23 rad/s off the gyro's turn rate, up to 36 rad/s
+  ---
+  the bumps drag +0.03 A more than the smooth carpet (both wheels, at 0.5 m/s)
+  stopped: never
+== sbr-turning-at-speed-20261223-1533.json: Turning at speed, firmware 0.17.0, 2026-12-23T15:33Z
+  step 53 (Turning left): ok rode over 1 short break in balancing
+  step 55 (Back to the start): fail it stopped balancing
+  settings: kTilt 6.5, kRate 0.5, kSpeed 0.06, kPos 0.12, trim 0.35, iMax 0.8, kYawRate 0.15, kHeading 0.79, engage 5, vMax 1, accel 0.65, turnMax 180, brake 1.5
+  latency: 200 us on average, 16667 us worst
+  0.5-180-right: 0.5 m/s, 180 deg/s, up to 0.8 A per wheel (1.6 m/s2 sideways, 27 % of tipping)
+    going into it: tilt up to +1.7 deg off its target
+    in the turn (3.3 s): 0.50 m/s, -180 deg/s, tilt +1.7 deg off its target on average, leaning +1.3 deg sideways
+    wobble: tilt 0.09 deg at 0.9 Hz, turn rate 4.1 deg/s at 6.9 Hz, speed 0.004 m/s at 0.9 Hz
+    current up to 0.30 A left, 0.24 A right; at the limit 0.00 s left, 0.00 s right
+    grip: it turns 96 % of what its wheels say
+  0.9-120-right: 0.9 m/s, 120 deg/s, up to 0.8 A per wheel (1.9 m/s2 sideways, 33 % of tipping)
+    going into it: tilt up to +1.6 deg off its target
+    in the turn (5.4 s): 0.89 m/s, -120 deg/s, tilt +2.0 deg off its target on average, leaning +1.0 deg sideways
+    wobble: tilt 0.16 deg at 0.7 Hz, turn rate 4.1 deg/s at 8.0 Hz, speed 0.008 m/s at 0.7 Hz
+    current up to 0.32 A left, 0.33 A right; at the limit 0.00 s left, 0.00 s right
+    grip: it turns 94 % of what its wheels say
+  0.9-180-right: 0.9 m/s, 180 deg/s, up to 0.8 A per wheel (2.8 m/s2 sideways, 49 % of tipping)
+    going into it: tilt up to +2.7 deg off its target
+    in the turn (3.4 s): 0.89 m/s, -180 deg/s, tilt +3.0 deg off its target on average, leaning +0.9 deg sideways
+    wobble: tilt 0.14 deg at 1.5 Hz, turn rate 5.9 deg/s at 6.3 Hz, speed 0.008 m/s at 1.5 Hz
+    current up to 0.33 A left, 0.27 A right; at the limit 0.00 s left, 0.00 s right
+    grip: it turns 95 % of what its wheels say
+  0.9-120-left: 0.9 m/s, 120 deg/s, up to 0.8 A per wheel (1.9 m/s2 sideways, 33 % of tipping)
+    THE IMU DROPPED OUT (H-1) at 13.2 s: the numbers are up to then
+    going into it: tilt up to +2.0 deg off its target
+    in the turn (5.4 s): 0.90 m/s, +120 deg/s, tilt +2.4 deg off its target on average, leaning +1.3 deg sideways
+    wobble: tilt 0.18 deg at 0.7 Hz and growing, turn rate 4.1 deg/s at 8.8 Hz, speed 0.010 m/s at 0.7 Hz
+    current up to 0.30 A left, 0.36 A right; at the limit 0.00 s left, 0.00 s right
+    grip: it turns 94 % of what its wheels say
+    A WHEEL LOST ITS GRIP at 12.93 s for 82 ms: 62 rad/s off the gyro's turn rate, up to 94 rad/s (rolling: 31)
+  0.9-180-left: 0.9 m/s, 180 deg/s, up to 0.8 A per wheel (2.8 m/s2 sideways, 49 % of tipping)
+    THE IMU DROPPED OUT (H-1) at 6.2 s: the numbers are up to then
+    going into it: tilt up to +3.3 deg off its target
+    in the turn (2.9 s): 0.89 m/s, +180 deg/s, tilt +3.3 deg off its target on average, leaning +1.5 deg sideways
+    wobble: tilt 0.08 deg at 1.0 Hz, turn rate 3.2 deg/s at 6.9 Hz, speed 0.005 m/s at 1.0 Hz
+    current up to 0.12 A left, 0.28 A right; at the limit 0.00 s left, 0.00 s right
+    grip: it turns 93 % of what its wheels say
+  ---
+  run                     tilt wobble       turn wobble       at the limit  slips
+  0.5-180-right            0.09 deg  0.9 Hz    4.1 dps  6.9 Hz   0.00 s       0
+  0.9-120-right            0.16 deg  0.7 Hz    4.1 dps  8.0 Hz   0.00 s       0
+  0.9-180-right            0.14 deg  1.5 Hz    5.9 dps  6.3 Hz   0.00 s       0
+  0.9-120-left             0.18 deg  0.7 Hz    4.1 dps  8.8 Hz   0.00 s       1   STOPPED
+  0.9-180-left             0.08 deg  1.0 Hz    3.2 dps  6.9 Hz   0.00 s       0   STOPPED

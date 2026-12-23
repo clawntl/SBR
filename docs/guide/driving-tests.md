@@ -4,12 +4,12 @@ Two recordings to find out what to fix. They have no pass or fail.
 
 | Test | File | For | Time | Space |
 |---|---|---|---|---|
-| Turning at speed | `turning.json` | The wobble in fast turns (roadmap W-15) | 4 min | Flat hard floor: 2 m in front, 1.5 m each side |
-| Surfaces | `surfaces.json` | Rugs, carpet and their edges (W-13) | 4 min | A rug at least 1 m long, with 1 m of hard floor before its edge |
+| Turning at speed | `turning.json` | The wobble in fast turns (roadmap W-15) | 3 min | 1.7 × 2.2 m of carpet or floor, best with bumps |
+| Surfaces | `surfaces.json` | Bumps, and a rug and its edges (W-13) | 4 min | 1.7 × 2.2 m of carpet, and a rug or mat |
 
 ## Before you start
 
-- **Firmware 0.15.1** or later: before it, a fall ends the whole test and loses that recording.
+- **Firmware 0.17.1** or later: the tests need its way back.
 - **USB unplugged**, batteries over 50 %, the **Normal** profile (or yours with the Speed curve on).
 - **Developer mode** on (Settings, Advanced), then Log tab, **Load…**, the file from
   [tools/web-tests](../../tools/web-tests/README.md), **Start**.
@@ -19,20 +19,53 @@ Two recordings to find out what to fix. They have no pass or fail.
 the fall. That includes the IMU dropping out (H-1): tell Claude which run it was. **To move the robot between runs,** drive it with the
 stick while the box waits for Continue, or pause it, carry it and Resume. Don't lift it while it balances.
 
+**After each run it drives back to its start by itself** and turns the way it faced, so it only has to be moved when the text
+names a new start. It goes by its wheels and gyro, which can't see slipping, so nudge it back if it is a few cm off. If it fell
+during the run it doesn't know the way any more: put it back yourself.
+
+## The room
+
+1.7 m wide and 2.2 m long. One of the 1.7 m walls is the **back**, the other the **front**; the robot always starts facing the
+front. Left and right are as the robot sees them.
+
+```
+              FRONT (1.7 m)
+        +-----------------------+
+        |                       |
+        |                       |
+  LEFT  |                       |  RIGHT
+ (2.2 m)|           M           |  (2.2 m)
+        |                       |
+        |      ^    ^    ^      |
+        |      L    B    R      |      50 cm from the back wall
+        |                       |
+        +-----------------------+
+              BACK (1.7 m)
+```
+
+| Start | Where |
+|---|---|
+| L: BACK LEFT | 50 cm from the back wall, 50 cm from the left wall |
+| R: BACK RIGHT | 50 cm from the back wall, 50 cm from the right wall |
+| B: BACK MIDDLE | 50 cm from the back wall, halfway between the sides |
+| M: MIDDLE OF THE ROOM | In the middle |
+
 ## 1. Turning: `turning.json`
 
-Each run: straight on for 1.2 s, a circle for 4 s, stop, and straight back to where it started.
+Each run: straight on (1.2 s, or 1.6 s at 0.9 m/s, to be at full speed before it turns), two circles, stop, and back
+to where it started. It keeps at
+least 26 cm from every wall (`python tools/test_room.py`). Between runs it only has to move once, before run 4.
 
-| Run | Speed | Turn rate | Circle | Current limit | Sideways, of what tips it over |
+| Run | Speed | Turn rate | Circle | Start | Sideways, of what tips it over |
 |---|---|---|---|---|---|
-| 1 | 0.5 m/s | 90 °/s right | 64 cm across | 0.8 A | 14 % |
-| 2 | 0.5 m/s | 180 °/s left | 32 cm | 0.8 A | 27 % |
-| 3 | 0.9 m/s | 90 °/s left | 115 cm | 0.8 A | 25 % |
-| 4, 5 | 0.9 m/s | 180 °/s, both ways | 57 cm | 0.8 A | 49 % |
-| 6, 7 | 0.9 m/s | 180 °/s, both ways | 57 cm | **1.2 A** | 49 % |
+| 1 | 0.5 m/s | 180 °/s right | 32 cm across | BACK LEFT | 27 % |
+| 2 | 0.9 m/s | 120 °/s right | 86 cm | BACK LEFT | 33 % |
+| 3 | 0.9 m/s | 180 °/s right | 57 cm | BACK LEFT | 49 % |
+| 4 | 0.9 m/s | 120 °/s left | 86 cm | BACK RIGHT | 33 % |
+| 5 | 0.9 m/s | 180 °/s left | 57 cm | BACK RIGHT | 49 % |
 
-At the end, feel the motors. The last column is $v\,\dot\psi$ against $g\,\frac{b/2}{h}$ = 5.7 m/s², with the track
-$b$ = 90 mm and the centre of mass $h$ = 77 mm above the floor (estimated until the CAD is done).
+The last column is $v\,\dot\psi$ against $g\,\frac{b/2}{h}$ = 5.7 m/s², with the track $b$ = 90 mm and the centre of
+mass $h$ = 77 mm above the floor (estimated until the CAD is done).
 
 What the recordings tell apart:
 
@@ -41,18 +74,37 @@ What the recordings tell apart:
 | The outer wheel at its current limit | Time at the limit at 0.8 A; less wobble at 1.2 A | Balance goes first at the limit (D-3), or a higher limit |
 | Heading and balance upsetting each other | Tilt and turn rate wobble at the same frequency, no time at the limit | Heading gains from a yaw model (W-2) |
 | Too sudden into the turn | Large tilt going in, then it settles | A softer turn ramp |
-| The inner wheel slipping | Turns clearly less than its wheels say | A limit on turn rate at speed |
+| A wheel losing its grip | "A wheel lost its grip": the wheels' speeds stop matching the gyro's turn rate, and one races ahead | Leave the slipping wheel out of the speed the balance uses |
+
+**Result, 2026-12-23** (0.15.1, on carpet; [report](../../test-results/driving/report-20261223-turning.txt)): a wheel losing its
+grip, on bumps where furniture had stood. It happened only at 0.9 m/s, for 0.1 s at a time, with the inner wheel up to
+99 rad/s where rolling is 31. The current limit wasn't the cause: turning takes up to 0.46 A. **0.16.0 leaves the slipping wheel
+out** ([how it works](how-it-works.md#speed-over-the-floor)): run again the same day, no falls, a wobble of 0.10 to 0.15°, and one
+short slip that reached 46 rad/s ([report](../../test-results/driving/report-20261223-0.16.0.txt)). The same on 0.17.0, apart from
+the IMU dropping out twice (H-1; [report](../../test-results/driving/report-20261223-0.17.0.txt)).
 
 ## 2. Surfaces: `surfaces.json`
 
-Each run: forward, stop, back, stop.
+Each run: forward about 90 cm, stop, back to the start, stop. Start: BACK MIDDLE; for runs 2 and 3, moved sideways until the
+bumps are straight ahead.
 
 | Run | Where | Speed |
 |---|---|---|
-| 1 | Hard floor only | 0.5 m/s |
-| 2 | Rug only | 0.5 m/s |
-| 3, 4, 5 | From 40 cm before the edge onto the rug, and back off | 0.3, 0.5, 0.8 m/s |
-| 6 | The same, turned about 45° to the edge, so one wheel meets it first | 0.5 m/s |
+| 1 | The smoothest strip of the carpet | 0.5 m/s |
+| 2, 3 | Across the bumps where furniture stood | 0.5, 0.8 m/s |
+| 4, 5 | Over a rug laid 30 cm in front of it: onto it and off, both ways | 0.4, 0.5 m/s |
+| 6 | The same with the rug turned about 45°, so one wheel meets it first | 0.5 m/s |
+
+**Result, 2026-12-23** (0.16.0, a thick shaggy rug; [report](../../test-results/driving/report-20261223-0.16.0.txt)): no trouble with
+the bumps. On the rug at 0.5 m/s it shook at 16–18 Hz, about 60 °/s of tilt rate, and at an angle it fell. **0.17.0** takes the fast part of its
+speed from the accelerometer against that ([how it works](how-it-works.md#speed-over-the-floor)). Run again the same day
+([report](../../test-results/driving/report-20261223-0.17.0.txt)): no falls, and the shaking on the rug down from 23 to 5 °/s, about
+what the carpet gives (2 to 6).
+
+At 0.3 m/s it didn't get onto the rug, and that is its limit: it can only push as hard as it leans, and the ring rests on
+the rug's edge at about 11°. In simulation 0.4 m/s gets it over nearly every time, so run 4 is now 0.4 m/s.
+
+A hard floor would be a third surface, but there is none in the room it is tested in.
 
 ## Afterwards
 
@@ -68,6 +120,7 @@ python tools/drive_report.py <results files>
 | Wobble | RMS and strongest frequency between 0.7 and 15 Hz, the slow trend taken out, once it has settled into the turn (0.5 s) |
 | Tilt off its target | Tilt minus target tilt; the target includes the lean to speed up and brake |
 | At the limit | Time a wheel's current command was at the current limit |
-| Grip | Turn rate from the gyro against $\frac{r_w}{b}(\omega_R - \omega_L)$ from the wheels; 100 % is no slip |
-| Current to keep going | Mean of both wheels together at steady speed. Rug minus hard floor is the rug's drag |
+| Shaking (surfaces) | RMS of the tilt rate above about 10 Hz, over the whole drive one way |
+| Grip | Turn rate from the gyro against $\frac{r_w}{b}(\omega_R - \omega_L)$ from the wheels; 100 % is no slip. This is the average: short slips are listed on their own, from 8 rad/s between the two |
+| Current to keep going | Mean of both wheels together at steady speed. Bumps minus smooth carpet is what the bumps cost |
 | Latency | INT1 to the current frame queued, since the test began (turning only; it resets the counters) |

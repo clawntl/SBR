@@ -1,9 +1,9 @@
 {
   "type": "sbr-test", "format": 1,
   "name": "Stage 7 balance",
-  "about": "About 8 minutes: standing up, 5 minutes hands off, then four pushes. Needs a flat floor with 1 m clear all round, and the battery charged.",
+  "about": "About 8 minutes: standing up, 5 minutes hands off, then four pushes. For a room of 1.7 x 2.2 m, with the battery charged.",
   "steps": [
-    {"say": "Put the robot on a flat floor with 1 m clear all round, and take hold of it: Continue pauses the motors."},
+    {"say": "The room is 1.7 m wide and 2.2 m long. Put the robot in the MIDDLE OF THE ROOM, facing one of the 1.7 m walls. Take hold of it: Continue pauses the motors."},
     {"cmd": "pause"},
     {"wait": 1, "text": "Pausing"},
     {"cmd": "timingReset"},

@@ -8,14 +8,16 @@ import { ask } from "./ask.svelte";
 import { settings } from "./settings.svelte";
 import { autoDrive, autoStop } from "./drive.svelte";
 import { downloadText, stamp } from "./format";
+import { WayBack } from "./goback";
 import type { Telemetry } from "./types";
 
 type StepDef = Record<string, unknown> & { text?: string; else?: string };
 export interface TestFile { type: "sbr-test"; name?: string; about?: string; steps: StepDef[] }
 interface StepResult { i: number; kind: string; text: string; start: number; end?: number; result?: string; note?: string }
 
-const KINDS = ["say", "wait", "waitFor", "offline", "drive", "spin", "set", "cmd", "record", "saveRecording", "checkSaveRefused", "mark"] as const;
+const KINDS = ["say", "wait", "waitFor", "offline", "drive", "return", "spin", "set", "cmd", "record", "saveRecording", "checkSaveRefused", "mark"] as const;
 const DRIVE_GAP_MS = 500;
+const RETURN_MAX_S = 20;
 const SPIN_MAX = 0.5;  // A: the robot's own limit for test currents (kTestCurrentMaxA)
 const CMDS = ["timingReset", "pause", "resume"];
 const kindOf = (s: StepDef) => KINDS.find((k) => k in s);
@@ -29,6 +31,7 @@ export function stepText(s: StepDef): string {
     case "waitFor": return `Wait until ${s.waitFor}`;
     case "offline": return `This page offline for ${s.offline} s`;
     case "drive": { const d = s.drive as number[]; return `Drive: turn ${d[0]}, move ${d[1]} for ${s.for} s`; }
+    case "return": return "Back to where it started";
     case "spin": { const d = s.spin as number[]; return `Spin the wheels: ${d[0]} A left, ${d[1]} A right for ${s.for} s`; }
     case "set": return "Set " + Object.entries(s.set as object).map(([a, b]) => `${a} = ${b}`).join(", ");
     case "cmd": return String(s.cmd);
@@ -89,7 +92,7 @@ export async function startTest(): Promise<void> {
   const test = tests.file;
   if (!test || tests.running) return;
   if (!isOpen()) { toast("Not connected", false); return; }
-  if (test.steps.some((s) => "drive" in s) &&
+  if (test.steps.some((s) => "drive" in s || "return" in s) &&
       !await ask("Start the test?", "It drives the robot by itself. Clear the space it needs and stay close enough to catch it. Touching the controls or moving a gamepad stick stops it.", "Start")) return;
   if (test.steps.some((s) => "spin" in s) &&
       !await ask("Start the test?", "It spins the wheels by itself, up to full speed. Put the robot on its stand with both wheels off the floor, and keep hands and cables clear of them.", "Start")) return;
@@ -108,22 +111,29 @@ async function run(test: TestFile): Promise<void> {
   } as Record<string, unknown> & { steps: StepResult[]; events: [number, string][]; messages: [number, unknown][];
     recordings: Record<string, string>; restored: Record<string, number> };
   const live = { t: null as Telemetry | null, at: 0 };  // the latest telemetry, and when (ms into the test)
+  // Where it is from where the last recording began. Lost once it stops balancing: it may have been carried.
+  let back: WayBack | null = null, backLost = 0;
   const notices: [number, string][] = [];
   const changed: Record<string, number> = {};
+  const follow = (t: Telemetry) => {
+    if (t.state === "balancing") { back?.seen(t); backLost = 0; }
+    else if (!backLost) backLost = live.at || 1;
+    else if (live.at - backLost > DRIVE_GAP_MS) back = null;
+  };
   const offAny = onAny((m) => {
     R.messages.push([now(), m]);
-    if (m.type === "telemetry") { live.t = m as unknown as Telemetry; live.at = now(); }
+    if (m.type === "telemetry") { live.t = m as unknown as Telemetry; live.at = now(); follow(live.t); }
     if (m.type === "notice") notices.push([now(), String(m.text)]);
   });
   const offLog = onLog((text) => R.events.push([now(), text]));
   const sleep = (ms: number) => new Promise<void>((r) => { wake = r; setTimeout(r, ms); });
   const ui = (text: string, frac = -1, button = "") => { tests.now = text; tests.frac = frac; tests.button = button; };
-  const countdown = async (secs: number, text: string, every?: () => void) => {
+  const countdown = async (secs: number, text: string, every?: () => boolean | void) => {  // every: true ends it
     const end = performance.now() + secs * 1000;
     while (!stopWhy && performance.now() < end) {
       const left = (end - performance.now()) / 1000;
       ui(`${text} (${Math.ceil(left)} s)`, 1 - left / secs);
-      every?.();
+      if (every?.()) return;
       await sleep(Math.min(100, end - performance.now()));
     }
   };
@@ -202,17 +212,28 @@ async function run(test: TestFile): Promise<void> {
         goOffline(secs * 1000);
         await countdown(secs, text);
         goOnline();
-      } else if (kind === "drive") {
+      } else if (kind === "drive" || kind === "return") {
         // A short break in balancing (the IMU dropping out for 0.1 s, H-1) is
         // ridden over and noted; longer than DRIVE_GAP_MS stops the test, or
         // with "else": "continue" only this step, so its recording is kept.
         const c = (v: unknown) => Math.max(-1, Math.min(1, +(v as number) || 0));
-        const d = s.drive as unknown[];
-        let since = live.t?.state === "balancing" ? 0 : performance.now(), breaks = 0;
-        await countdown(+(s.for as number) || 0, text, () => {
+        // "return": back to where the last recording began, facing as it did then.
+        const d = s.drive as unknown[], way = back as WayBack | null, top = Math.max(0.1, +(s.return as number) || 0.3);
+        if (kind === "return" && !way) throw new Error("it stopped balancing since the start, so it doesn't know the way");
+        way?.begin();
+        let since = live.t?.state === "balancing" ? 0 : performance.now(), breaks = 0, at = performance.now(), home = false;
+        await countdown(kind === "return" ? RETURN_MAX_S : +(s.for as number) || 0, text, () => {
           if (live.t?.state === "balancing") {
             since = 0;
-            autoDrive(c(d[0]), c(d[1]), () => stopTest("you took over"));
+            let x = c(d?.[0]), y = c(d?.[1]);
+            if (kind === "return") {
+              const t = performance.now(), go = way!.next(top, (t - at) / 1000);
+              at = t;
+              if (!go) return home = true;
+              x = c(-go.turn / (settings.values.turnMax || 90));
+              y = c(go.v / (settings.values.vMax || 1));
+            }
+            autoDrive(x, y, () => stopTest("you took over"));
           } else if (!since) {
             since = performance.now();
             breaks++;
@@ -222,7 +243,8 @@ async function run(test: TestFile): Promise<void> {
           }
         });
         autoStop();
-        if (breaks) step.note = `rode over ${breaks} short break${breaks > 1 ? "s" : ""} in balancing`;
+        step.note = [breaks ? `rode over ${breaks} short break${breaks > 1 ? "s" : ""} in balancing` : "", kind === "return" ? way!.where : ""].filter(Boolean).join("; ") || undefined;
+        if (kind === "return" && !home && !stopWhy) throw new Error(`not back after ${RETURN_MAX_S} s: ${way!.where}`);
       } else if (kind === "spin") {
         // Test currents through the robot's safety gate, which needs it paused
         // with the motors on; it goes back to 0 A by itself without a repeat.
@@ -253,6 +275,7 @@ async function run(test: TestFile): Promise<void> {
         await sleep(300);
       } else if (kind === "record") {
         ui(text);
+        back = new WayBack();
         await startRecording(Math.min(60, Math.max(1, Math.round(+(s.record as number)))), s.trigger === "balance" ? "balance" : "now");
         if (!s.background) step.note = await fetchRecording(String(s.name || `step${i + 1}`), text);
       } else if (kind === "saveRecording") {

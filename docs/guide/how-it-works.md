@@ -116,8 +116,41 @@ $$\mathbf{u} \leftarrow \text{normalize}\big(\mathbf{u} - \Delta t\,(\boldsymbol
 | Side lean | $\lambda = \arcsin(u_y)$ |
 | Turn rate | $\dot\psi = \boldsymbol{\omega} \cdot \mathbf{u}$ (about the world's vertical, right at any tilt) |
 | Heading | $\psi = \int \dot\psi\, dt$, set to 0 when balancing starts |
-| Wheel angle and speed | $\varphi = \bar\varphi_{shaft} + \theta$, $\dot\varphi = \bar{\dot\varphi}_{shaft} + \dot\theta$ (mean of both wheels, relative to the world) |
+| Wheel angle and speed | $\varphi = \bar\varphi_{shaft} + \theta$, $\dot\varphi = \bar{\dot\varphi}_{shaft} + \dot\theta$ (mean of both wheels, relative to the world; while balancing, the speed over the floor, below) |
 | Pose valid | $\lvert u_y \rvert \le \sin 60°$ (otherwise it's lying on its side) |
+
+### Speed over the floor
+
+*(0.17.0)* The balance drives the wheels harder when they turn faster than asked. That is right while they grip, but a wheel
+that a bump has lifted only spins faster: up to 99 rad/s in a recorded turn at 0.9 m/s, where rolling is 31. In a shaggy
+rug's pile both wheels creep before they push, and the balance shook at 16–18 Hz. So the wheels give only the slow part of
+the speed and the accelerometer the fast part, meeting at 2 Hz. It follows the speed of the IMU, $h$ = 56.5 mm above the axle:
+
+$$v_i = v + h\,\dot\theta\cos\theta \qquad \dot v_i = a - \beta + k_1 e \qquad \dot\beta = -\tfrac{1}{4} k_1^2\, e \qquad k_1 = 2\pi \cdot 2\ \text{Hz}$$
+
+with $a$ the forward acceleration without gravity, $\beta$ its offset, learnt as it goes, and $e$ the wheels' speed less $v_i$,
+limited to ±0.3 m/s so that slipping wheels can't pull it far.
+
+**When only one wheel slips** it is left out. The gyro's turn rate says how far apart the wheels should be, which makes each
+one an estimate of the robot's speed on its own:
+
+$$\dot\varphi_L = \omega_L + \frac{b}{2 r_w}\dot\psi \qquad \dot\varphi_R = \omega_R - \frac{b}{2 r_w}\dot\psi \qquad \frac{b}{2 r_w} = \frac{90}{2 \cdot 29} = 1.55$$
+
+| The two are apart by | What counts |
+|---|---|
+| Up to 6 rad/s (with grip: under 4, up to 7 in the fastest turns) | The mean of both |
+| 6 to 12 rad/s | Gradually the one nearer the speed so far |
+| Over 12 rad/s | Only that one |
+
+| Simulated | On the wheels' speed | Now |
+|---|---|---|
+| Bump under the inner wheel, 150 ms, 0.9 m/s | 19 of 22 fall | None |
+| Bump under both wheels, 80 ms | 20 of 22 fall | None |
+| Shaking on the rug, 0.5 m/s | 75–77 °/s (recorded: about 60) | 7–10 °/s |
+
+Code: `est/GroundSpeed.h`; `Config.h` `kSlipRadS`, `kSpeedCrossoverHz`, `kWheelPull`.
+
+### Heading and accelerometer calibration
 
 Heading has no gravity reference, so its gyro offset can't be learnt from the accelerometer: **Zero IMU** on the
 Tune tab measures it at rest and saves it.
@@ -333,7 +366,8 @@ The weights add up to 1, so it always ends at the speed asked for. $S$ is an Exp
 percent: 0 a straight line, 50 squared), or a smooth curve that never overshoots through up to 8 points (monotone
 cubic, as for the joystick axes), ending at 100 %. Off is $n = 1$. As it comes: $T$ = 0.20 s, $E$ = 50 % ($n$ = 192).
 
-The turn rate has its own ramp (10 rad/s², no curve), and heading is its sum.
+The turn rate has its own ramp (10 rad/s², no curve), and heading is its sum. Setting off from standing still, the target
+heading is the way it faces: on carpet, friction can hold it up to 8° off its old one, and it would swing back to that.
 
 **Why the lean goes first.** The robot can only change speed once it leans, and to lean forwards its wheels first have
 to roll *back* a little. If the target speed rises at once, the robot falls behind it, the speed and position gains
@@ -425,7 +459,7 @@ The **only** path to the motors. It sends 0 A to both wheels if any of these hol
 The drivers add their own check: no current frame for 100 ms and they go to 0 A. A lifted wheel on one side and
 bumps are later work (roadmap W-14, W-20).
 
-**Runaway.** With $\dot\varphi$ the mean wheel speed relative to the world and $\dot\varphi_{ref}$ the drive
+**Runaway.** With $\dot\varphi$ the mean speed of both wheels relative to the world as measured, slipping or not, and $\dot\varphi_{ref}$ the drive
 reference, it cuts when
 
 $$|\dot\varphi - \dot\varphi_{ref}| > 60\ \text{rad/s} \quad\text{for}\quad 0.3\ \text{s}.$$
@@ -433,7 +467,7 @@ $$|\dot\varphi - \dot\varphi_{ref}| > 60\ \text{rad/s} \quad\text{for}\quad 0.3\
 60 rad/s is 1.74 m/s with the 29 mm wheels. On the floor the simulated robot (0.4 to 0.9 kg) stays under
 12 rad/s, at full joystick and after a push of 1.5 rad/s of tilt. Picked up while balancing, a free wheel at the
 0.8 A limit gains $3470 \times 0.8 \approx 2800$ rad/s² (spin test), passes 60 rad/s in about 20 ms and the motors
-stop 0.33 s after lifting. Code: `SafetyGate::RunawayCheck`; `Config.h` `kRunawayRadS`, `kRunawayS`.
+stop 0.35 s after lifting. Code: `SafetyGate::RunawayCheck`; `Config.h` `kRunawayRadS`, `kRunawayS`.
 
 **Battery.** The drivers measure the pack (INA226, every 100 ms); the controller averages the two and filters it,
 $V_f \leftarrow V_f + (V - V_f)\,\Delta t/\tau$ with $\tau = 2$ s, so the sag while accelerating doesn't count.

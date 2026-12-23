@@ -1,9 +1,9 @@
 {
   "type": "sbr-test", "format": 1,
   "name": "Stage 5 Wi-Fi",
-  "about": "About 13 minutes in three parts (check C-2): the gaps between motor commands with no Wi-Fi traffic (this page goes offline for 3 minutes by itself), joined to a network and pinged, and driven from this page while the network it joined is gone. Needs a hotspot you can switch off and 0.5 m of clear floor all round. Top speed is set to 0.5 m/s for part C and put back after.",
+  "about": "About 13 minutes in three parts (check C-2): the gaps between motor commands with no Wi-Fi traffic (this page goes offline for 3 minutes by itself), joined to a network and pinged, and driven from this page while the network it joined is gone. Needs a hotspot you can switch off and a room of 1.7 x 2.2 m. Top speed is set to 0.5 m/s for part C and put back after.",
   "steps": [
-    {"say": "Part A of 3: no Wi-Fi traffic. Put the robot on a flat floor with 0.5 m clear all round. Close the page on any other device. Keep this page open until the end: don't reload it, it reconnects by itself. Stand it up so it balances, then press Continue. Hands off, but catch it if it falls."},
+    {"say": "Part A of 3: no Wi-Fi traffic. Put the robot in the MIDDLE OF THE ROOM. Close the page on any other device. Keep this page open until the end: don't reload it, it reconnects by itself. Stand it up so it balances, then press Continue. Hands off, but catch it if it falls."},
     {"waitFor": "balancing", "timeout": 120},
     {"cmd": "timingReset"},
     {"mark": "A start: no Wi-Fi traffic"},

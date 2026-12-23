@@ -82,7 +82,7 @@ class Robot {
     this.stateSince = Date.now();
     this.start = Date.now();
     this.drive = { x: 0, y: 0, until: 0 };
-    this.v = 0; this.phi = 0; this.phiRef = 0; this.heading = 0; this.yawRate = 0; this.tilt = 0.9; this.acc = 0;
+    this.v = 0; this.x = 0; this.y = 0; this.phi = 0; this.phiRef = 0; this.heading = 0; this.yawRate = 0; this.tilt = 0.9; this.acc = 0;
     this.batt = 11.4;
     this.battFixed = false;         // /sim/battery: held at a voltage
     this.bg = { level: "ok", stopS: 0 };  // battery guard (firmware/src/control/BatteryGuard.h), 3S Li-ion
@@ -168,8 +168,10 @@ class Robot {
     this.acc = dt > 0 ? dv / dt : 0;
     this.v = active ? this.v + dv : 0;
     this.phi += (this.v / WHEEL_R) * dt;
-    this.yawRate = active && !still ? jx * turnMax : 0;
+    this.yawRate = active && !still ? -jx * turnMax : 0;  // left positive
     this.heading = ((this.heading + this.yawRate * dt + 540) % 360) - 180;
+    this.x += this.v * dt * Math.cos(this.heading * Math.PI / 180);
+    this.y += this.v * dt * Math.sin(this.heading * Math.PI / 180);
     const noise = (Math.random() - 0.5) * (active ? 0.6 : 0.1);
     this.tilt = active ? this.get("trim") + this.acc * 3 + noise : this.state === "tipped" ? 80 : 0.9 + noise;
     if (!this.battFixed) this.batt = Math.max(10.4, this.batt - (active ? 2e-5 : 2e-6));
@@ -372,7 +374,7 @@ class Robot {
       wheel: r2(w), wl: r2(w - this.yawRate * 0.02), wr: r2(w + this.yawRate * 0.02),
       yaw: r2(this.yawRate), lqr: r2(iq * 2, 3), cl: r2(iq - turn, 3), cr: r2(iq + turn, 3), ml: drv[0].iq, mr: drv[1].iq,
       perr: r2(active ? this.phi - this.phiRef : 0, 3), vref: r2(held && active ? this.drive.y * (this.get("vMax") || 0.5) : 0),
-      hdg: r2(this.heading), yref: r2(held && active ? this.drive.x * (this.get("turnMax") || 180) : 0),
+      hdg: r2(this.heading), dist: r2(this.phi * WHEEL_R, 3), yref: r2(held && active ? -this.drive.x * (this.get("turnMax") || 180) : 0),
       ycur: turn, pitch: r2(1.5 + Math.sin(t / 900) * 0.2),
       gx: r2((Math.random() - 0.5) * 0.4), gy: r2((Math.random() - 0.5) * 0.4), gz: r2(this.yawRate),
       ax: r2(-0.013, 3), ay: r2(0.03, 3), az: r2(1.008, 3), hz: 962,
@@ -743,7 +745,7 @@ export function simRobot(repo) {
       if (url === "/sim/state") {  // for the page tests (web/tools/test-*.mjs)
         const d = robot.drive;
         res.setHeader("Content-Type", "application/json");
-        res.end(JSON.stringify({ state: robot.state, values: robot.values, curve: robot.curve, frames: robot.frames, fw: robot.fw,
+        res.end(JSON.stringify({ state: robot.state, values: robot.values, curve: robot.curve, frames: robot.frames, fw: robot.fw, x: robot.x, y: robot.y, heading: robot.heading,
           boards: robot.boards.map(({ node, link, cfg, lim, batt, cells, fw }) => ({ node, link, cfg, lim, batt, cells, fw })),
           drive: { x: d.x, y: d.y, ageMs: Date.now() - (d.until - 350), held: Date.now() < d.until },
           wifi: robot.wifiMsg(), profile: robot.profiles[robot.use].name, profiles: robot.profiles,

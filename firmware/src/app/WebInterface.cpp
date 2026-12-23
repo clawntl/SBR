@@ -217,11 +217,11 @@ void telemetryJson(Text &t, const ControlTask::Snapshot &s, bool running)
     t.add("{\"type\":\"telemetry\",\"t\":%lu,\"state\":\"%s\",\"paused\":%s,\"tilt\":%.2f,\"rate\":%.2f,"
           "\"sp\":%.2f,\"dev\":%.2f,\"wheel\":%.2f,\"wl\":%.2f,\"wr\":%.2f,\"yaw\":%.2f,"
           "\"lqr\":%.3f,\"cl\":%.3f,\"cr\":%.3f,\"ml\":%.3f,\"mr\":%.3f,\"perr\":%.3f,\"vref\":%.2f,"
-          "\"hdg\":%.2f,\"yref\":%.2f,\"ycur\":%.3f,\"pitch\":%.2f,",
+          "\"hdg\":%.2f,\"dist\":%.3f,\"yref\":%.2f,\"ycur\":%.3f,\"pitch\":%.2f,",
           static_cast<unsigned long>(millis()), state, paused ? "true" : "false", tilt,
           s.est.thetaDot * kDeg, sp, tilt - sp, s.phiDot, s.link[0].velocity, s.link[1].velocity,
           s.est.psiDot * kDeg, s.iCmd[0] + s.iCmd[1], s.iCmd[0], s.iCmd[1], s.link[0].iq, s.link[1].iq,
-          s.phi - s.phiRef, s.speedRef, s.est.psi * kDeg, s.turnRef * kDeg, 0.5f * (s.iCmd[1] - s.iCmd[0]),
+          s.phi - s.phiRef, s.speedRef, s.est.psi * kDeg, s.phi * kWheelRadiusM, s.turnRef * kDeg, 0.5f * (s.iCmd[1] - s.iCmd[0]),
           s.est.lambda * kDeg);
     t.add("\"gx\":%.2f,\"gy\":%.2f,\"gz\":%.2f,\"ax\":%.3f,\"ay\":%.3f,\"az\":%.3f,\"hz\":%.0f,"
           "\"batt\":%.2f,\"battL\":%.2f,\"battR\":%.2f,\"battKnown\":%s,"

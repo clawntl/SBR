@@ -17,6 +17,7 @@
 #include "control/ParamBlend.h"
 #include "control/SafetyGate.h"
 #include "est/GravityFilter.h"
+#include "est/GroundSpeed.h"
 #include "imu/FifoDecoder.h"
 #include "imu/Lsm6dsv16x.h"
 #include "util/Snapshot.h"
@@ -108,7 +109,10 @@ struct State {
     uint32_t lastSentUs     = 0;
 
     // Wheels (spec §6.2) and currents.
-    float shaftAngle    = 0.0f;  // mean of the two shafts, integrated
+    float shaftAngle    = 0.0f;  // wheels relative to the body, integrated
+    float meanPhiDot    = 0.0f;  // both wheels as measured, slipping or not
+    GroundSpeed ground;
+    float dvImu = 0.0f;  // m/s, the IMU's forward acceleration summed over this cycle's samples
     float vGround       = 0.0f, vDot = 0.0f;
     float testL = 0.0f, testR = 0.0f;
     uint32_t testMs     = 0;
@@ -328,6 +332,7 @@ struct State {
         in.v     = vGround;
         in.vDot  = vDot;
         filter.update(in);
+        dvImu += filter.forward(in.accel) * dt;
         if (diag) filterNoComp.update(in);
         mode = nextContactMode(mode, filter.theta(), thetaC, hyst);
 
@@ -399,15 +404,21 @@ void drainCan(State &s)
     s.snap.heard = heard;
 }
 
+constexpr GroundSpeed::Config kGround = {kWheelRadiusM, 0.5f * kTrackM / kWheelRadiusM, kSlipRadS, kSpeedCrossoverHz, kWheelPull};
+
 // Wheel angle and speed relative to the world (spec §6.2), and the ground
 // speed for the filter's lever-arm compensation.
 void updateWheels(State &s)
 {
     const float dt    = s.pairsThisDrain > 0 ? s.pairsThisDrain * s.snap.est.dt : s.nominalDt;
-    const float shaft = 0.5f * (s.snap.link[0].velocity + s.snap.link[1].velocity);
-    s.shaftAngle += shaft * dt;
-    s.snap.phi    = s.shaftAngle + s.filter.theta();
-    s.snap.phiDot = shaft + s.filter.thetaDot();
+    const float body  = s.filter.thetaDot();
+    const float left  = s.snap.link[0].velocity + body, right = s.snap.link[1].velocity + body;
+    s.meanPhiDot      = 0.5f * (left + right);
+    const float swing = kImuPosM[2] * body * cosf(s.filter.theta());  // the IMU sits above the axle
+    s.snap.phiDot     = s.ground.update(left, right, s.filter.psiDot(), s.dvImu, swing, s.snap.state == RunState::Active, kGround, dt);
+    s.dvImu           = 0.0f;
+    s.shaftAngle += (s.snap.phiDot - body) * dt;
+    s.snap.phi = s.shaftAngle + s.filter.theta();
 
     // Test currents are for wheels off the floor: then the wheels say nothing
     // about how the robot moves.
@@ -530,14 +541,14 @@ void sendCurrents(State &s)
     in.busOk            = CanBus::usable();
     updateBattery(s, dt);
     in.battery          = s.battery.cut(sn.state == RunState::Active, sn.state == RunState::Test, dt);
-    in.runaway          = s.runaway.update(sn.state == RunState::Active && !sn.est.ringMode, sn.phiDot - s.balance.speedRef(),
+    in.runaway          = s.runaway.update(sn.state == RunState::Active && !sn.est.ringMode, s.meanPhiDot - s.balance.speedRef(),
                                            kRunawayRadS, kRunawayS, dt);
     const float tiltMax = fminf(kTiltCutoutDeg * kDegToRad, s.thetaC + s.hyst);
     const SafetyGate::Limits lim = {tiltMax, kSideCutoutDeg * kDegToRad};
 
     // An empty battery: it comes to rest before it lets go.
     if (nowMs() - s.driveMs > s.driveHoldMs || s.battery.holdStill()) s.driveFwd = s.driveLeft = 0.0f;
-    if (sn.state == RunState::Active) s.balance.drive(s.driveFwd, s.driveLeft, p, kWheelRadiusM, dt);
+    if (sn.state == RunState::Active) s.balance.drive(s.driveFwd, s.driveLeft, sn.est.psi, p, kWheelRadiusM, dt);
 
     // Waiting -> Active. The other gate reasons must already be clear.
     if (sn.state == RunState::Waiting) {

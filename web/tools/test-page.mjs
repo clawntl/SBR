@@ -545,6 +545,7 @@ try {
   await tab("Log");
   await sleep(200);
   const small = { type: "sbr-test", format: 1, name: "Fall", steps: [
+    { record: 2, name: "a", background: true }, { set: { vMax: 0.5 } }, { drive: [0.4, 1], for: 1.5 }, { return: 0.5 }, { saveRecording: "a" },
     { record: 4, name: "r", background: true }, { drive: [0, 0.5], for: 3, else: "continue" }, { saveRecording: "r" }, { mark: "went on" }] };
   await page.eval(`(() => { const make = URL.createObjectURL; URL.createObjectURL = (b) => { b.text?.().then((t) => window.__saved = t); return make.call(URL, b); };
     const c = [...document.querySelectorAll(".card")].find((e) => e.querySelector("h3")?.textContent.trim() === "Automated tests"), inp = c.querySelector("input[type=file]");
@@ -554,11 +555,18 @@ try {
   await press("Start", `[...document.querySelectorAll(".card")].find((e) => e.querySelector("h3")?.textContent.trim() === "Automated tests")`);
   await sleep(300);
   await press("Start", `document.querySelector('[role="dialog"]')`);
+  const from = await sim();
+  await until(() => page.eval(`document.body.innerText.includes("Back to where it started (")`), 6000);
+  const gone = await sim();
+  await until(() => page.eval(`document.body.innerText.includes("Drive: turn 0, move 0.5")  && [...document.querySelectorAll(".card")].some((c) => /Drive: turn 0, move 0.5 for 3 s \\(/.test(c.innerText))`), 20000);
+  const home = await sim();
+  const cm = (s) => Math.round(100 * Math.hypot(s.x - from.x, s.y - from.y)), turned = Math.abs(((home.heading - from.heading + 540) % 360) - 180);
+  check("tests: it drives back to where the run began, facing as it did", cm(gone) > 20 && cm(home) < 6 && turned < 4, `${cm(gone)} cm away, then ${cm(home)} cm and ${turned.toFixed(1)} deg`);
   await sleep(1500);
   await fetch(`${base}/sim/lift`, { method: "POST" });
-  await until(() => page.eval("!!window.__saved"), 12000);
-  const fallen = await page.eval(`(() => { const r = JSON.parse(window.__saved ?? "null"); return r && { steps: r.steps.map((s) => s.result), note: r.steps[1].note, stopped: r.stopped, rows: (r.recordings.r ?? "").split("\\n").length }; })()`);
-  check("tests: a fall ends only its own step, its recording is saved", fallen?.steps.join() === "ok,fail,ok,ok" && fallen.note === "it stopped balancing" && !fallen.stopped && fallen.rows > 100, JSON.stringify(fallen));
+  await until(() => page.eval("!!window.__saved"), 15000);
+  const fallen = await page.eval(`(() => { const r = JSON.parse(window.__saved ?? "null"); return r && { steps: r.steps.map((s) => s.result), note: r.steps[6].note, back: r.steps[3].note, stopped: r.stopped, rows: (r.recordings.r ?? "").split("\\n").length }; })()`);
+  check("tests: a fall ends only its own step, its recording is saved", fallen?.steps.join() === "ok,ok,ok,ok,ok,ok,fail,ok,ok" && fallen.note === "it stopped balancing" && !fallen.stopped && fallen.rows > 100, JSON.stringify(fallen));
   await tab("Settings");
   await sleep(100);
   await page.click("#dev-mode");

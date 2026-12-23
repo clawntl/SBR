@@ -23,6 +23,8 @@ export interface Telemetry {
   tilt: number; rate: number; sp: number; dev: number; wheel: number; wl: number; wr: number;
   yaw: number; lqr: number; cl: number; cr: number; ml: number; mr: number; perr: number; vref: number;
   hdg: number; yref: number; ycur: number;
+  /** How far it has gone, m, by its wheels (0.17.1 on; a test's way back) */
+  dist: number;
   /** side lean, deg, right side down */
   pitch: number;
   gx: number; gy: number; gz: number; ax: number; ay: number; az: number;

@@ -1,9 +1,9 @@
 {
   "type": "sbr-test", "format": 1,
   "name": "Stage 8 driving",
-  "about": "About 4 minutes: pushes facing both ways, speed steps and spins on the spot. Needs a flat floor: 1.5 m clear in front and behind, 1 m each side. Top speed is 0.5 m/s and turn rate 90 °/s for the test; yours are put back after.",
+  "about": "About 4 minutes: pushes facing both ways, speed steps and spins on the spot. For a room of 1.7 x 2.2 m. Top speed is 0.5 m/s and turn rate 90 °/s for the test; yours are put back after.",
   "steps": [
-    {"say": "Clear a flat floor: 1.5 m in front and behind, 1 m each side. Stand the robot up so it balances, then press Continue. Stay close enough to catch it."},
+    {"say": "The room is 1.7 m wide and 2.2 m long. One of the 1.7 m walls is the BACK, the other the FRONT. Stand the robot up in the MIDDLE OF THE ROOM, facing the front, so it balances, then press Continue. Stay close enough to catch it."},
     {"waitFor": "balancing", "timeout": 120},
     {"set": {"vMax": 0.5, "turnMax": 90}},
     {"say": "Push forward. Press Continue first, then give it one firm push near the top and let go."},
@@ -17,7 +17,7 @@
     {"record": 15, "name": "push-forward-turned", "text": "Push it FORWARD once now, then hands off"},
     {"say": "Push backwards again. Press Continue first, then push it."},
     {"record": 15, "name": "push-back-turned", "text": "Push it BACKWARDS once now, then hands off"},
-    {"say": "Next it drives forward about 1 m, stops, comes back and stops. Check the way is clear. Hands off, then Continue."},
+    {"say": "Next it drives 1 m to the front and back again. New start: BACK MIDDLE, 50 cm from the back wall, facing the front (turn it round: it faces the back now). Hands off, then Continue."},
     {"record": 16, "name": "speed-steps", "background": true, "text": "Recording"},
     {"wait": 2, "text": "Standing still"},
     {"drive": [0, 1], "for": 2, "text": "Forward"},

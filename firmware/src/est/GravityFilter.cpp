@@ -125,6 +125,13 @@ void GravityFilter::rotateAboutY(float angle)
     alpha_ = rotateY(alpha_, angle);
 }
 
+SBR_HOT float GravityFilter::forward(const Vec3 &a) const
+{
+    const Vec3 h  = cross(Vec3(0.0f, 1.0f, 0.0f), u_);
+    const float n = norm(h);
+    return n < kMinHorizNorm ? 0.0f : dot(a, h) * (1.0f / n);
+}
+
 SBR_HOT float GravityFilter::theta() const { return atan2f(-u_.x, u_.z); }
 
 SBR_HOT float GravityFilter::lambda() const { return asinf(clampf(u_.y, -1.0f, 1.0f)); }

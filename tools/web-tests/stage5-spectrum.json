@@ -1,11 +1,11 @@
 {
   "type": "sbr-test", "format": 1,
   "name": "Stage 5 gyro spectrum",
-  "about": "About 1.5 minutes on the floor (check C-4): records every control cycle while it stands still, drives back and forth at three speeds and spins on the spot, to find frame resonances in the gyro. Top speed is set to 0.8 m/s and turn rate to 360 deg/s for the test and put back after.",
+  "about": "About 1.5 minutes on the floor (check C-4): records every control cycle while it stands still, drives back and forth at three speeds and spins on the spot, to find frame resonances in the gyro. It drives about 90 cm to the front and back, in a room of 1.7 x 2.2 m. Top speed is set to 0.8 m/s and turn rate to 360 deg/s for the test and put back after.",
   "steps": [
-    {"say": "Put the robot on a flat floor with 1.5 m clear in front and behind and 0.5 m each side. Stand it up so it balances, then press Continue. Hands off, but stay close enough to catch it."},
+    {"say": "The room is 1.7 m wide and 2.2 m long. One of the 1.7 m walls is the BACK, the other the FRONT. The robot starts near the back and faces the front. LEFT and RIGHT are as the robot sees them. Start: BACK MIDDLE, 50 cm from the back wall, facing the front. Stand it up so it balances, then press Continue. Hands off, but stay close enough to catch it."},
     {"waitFor": "balancing", "timeout": 120},
-    {"set": {"vMax": 0.8, "turnMax": 360}},
+    {"set": {"vMax": 0.8, "turnMax": 360, "accel": 0.65, "brake": 1.5}},
     {"record": 60, "name": "floor", "background": true, "text": "Recording"},
     {"wait": 8, "text": "Standing still, hands off: the noise floor"},
     {"drive": [0, 0.5], "for": 2, "text": "Forward, half speed"},

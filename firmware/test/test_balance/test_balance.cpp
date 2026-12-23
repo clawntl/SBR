@@ -95,7 +95,7 @@ void simulate(float mb, float &endDeg, float &peakDeg, float drive = 0.0f, float
             BalanceInput m = s;
             m.phiDot = wheel + s.thetaDot;
             float l, rr;
-            b.drive(n < stop ? drive : run ? run->after : 0.0f, 0.0f, p, r, 10 * h);
+            b.drive(n < stop ? drive : run ? run->after : 0.0f, 0.0f, m.psi, p, r, 10 * h);
             b.currents(m, p, l, rr);
             cmd = fminf(fmaxf(l, -p.v[P_IMAX]), p.v[P_IMAX]);
         }
@@ -193,7 +193,7 @@ void test_runaway_trips_when_lifted()
     for (; t < 2.0f && !tripped; t += dt) {
         const BalanceInput in{0.0524f, 0.0f, phi, w, 0.0f, 0.0f};
         float l, r;
-        b.drive(0.0f, 0.0f, p, kWheelRadiusM, dt);
+        b.drive(0.0f, 0.0f, 0.0f, p, kWheelRadiusM, dt);
         b.currents(in, p, l, r);
         const float i = fminf(fmaxf(0.5f * (l + r), -p.v[P_IMAX]), p.v[P_IMAX]);
         w += 3470.0f * i * (1.0f - fabsf(w) / top) * dt;  // back-EMF limits the current near top speed
@@ -213,13 +213,36 @@ void test_drive_signs()
     BalanceParams p;
     p.v[P_SPEED] = p.v[P_POS] = 0.0f;
     const BalanceInput still{b.trim(p), 0, 0, 0, 0, 0};  // at its balance angle
-    b.drive(1.0f, 0.0f, p, 0.029f, 0.01f);
+    b.drive(1.0f, 0.0f, 0.0f, p, 0.029f, 0.01f);
     TEST_ASSERT_TRUE(b.thetaRef(p) > 0.0f && b.speedRef() > 0.0f);  // forward: leans forward
     Balance t;
     float l, r;
-    t.drive(0.0f, 1.0f, p, 0.029f, 0.01f);
+    t.drive(0.0f, 1.0f, 0.0f, p, 0.029f, 0.01f);
     t.currents(still, p, l, r);
     TEST_ASSERT_TRUE(r > 0 && l < 0);  // left turn: right wheel forward
+}
+
+// Set down 6 deg off the heading it had, held there by friction: at rest it is
+// held, but a drive goes the way it faces. Turned aside while it drives, it
+// comes back to that way, also when it turns round without stopping.
+void test_drives_the_way_it_faces()
+{
+    Balance b;
+    BalanceParams p;
+    const float dt = 1.0f / 960.0f;
+    auto turning = [&](float psi) {  // the current that turns it, left positive
+        float l, r;
+        b.currents({b.trim(p), 0, b.phiRef(), b.speedRef(), psi, 0}, p, l, r);
+        return 0.5f * (r - l);
+    };
+    for (int i = 0; i < 960; ++i) b.drive(0.0f, 0.0f, 0.105f, p, 0.029f, dt);
+    TEST_ASSERT_FLOAT_WITHIN(0.002f, -0.79f * 0.105f, turning(0.105f));
+    b.drive(1.0f, 0.0f, 0.105f, p, 0.029f, dt);
+    TEST_ASSERT_FLOAT_WITHIN(1e-4f, 0.0f, turning(0.105f));
+    for (int i = 0; i < 960; ++i) b.drive(1.0f, 0.0f, 0.2f, p, 0.029f, dt);
+    TEST_ASSERT_FLOAT_WITHIN(1e-4f, 0.0f, turning(0.105f));
+    for (int i = 0; i < 2 * 960; ++i) b.drive(-1.0f, 0.0f, 0.2f, p, 0.029f, dt);
+    TEST_ASSERT_FLOAT_WITHIN(1e-4f, 0.0f, turning(0.105f));
 }
 
 float highest(const std::vector<float> &v, float from, float to)
@@ -306,7 +329,7 @@ void test_new_curve_without_a_jump()
     for (int i = 0; i < 3000; ++i) {
         if (i == 400) b.setCurve(w[1], n[1]);
         if (i == 700) b.setCurve(w[0], n[0]);
-        b.drive(1.0f, 0.0f, p, 0.029f, dt);
+        b.drive(1.0f, 0.0f, 0.0f, p, 0.029f, dt);
         worst = fmaxf(worst, fabsf(b.speedRef() - was));
         was   = b.speedRef();
     }
@@ -373,6 +396,7 @@ int main()
     RUN_TEST(test_simulated_robot_balances);
     RUN_TEST(test_simulated_drive);
     RUN_TEST(test_drive_signs);
+    RUN_TEST(test_drives_the_way_it_faces);
     RUN_TEST(test_runaway_margin_on_the_floor);
     RUN_TEST(test_runaway_trips_when_lifted);
     RUN_TEST(test_speed_curve_stops_the_overshoot);
