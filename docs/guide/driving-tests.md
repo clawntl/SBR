@@ -136,6 +136,49 @@ Write that down after each run.
 
 It starts lying still, so the gyro's offset is fresh.
 
+**Result, 2026-12-23** (0.18.0, on carpet, against the tape by the user; [report](../../test-results/driving/report-20261223-0.18.0.txt)).
+The heading is fixed: parallel after every run, and the offset in use (0.25 °/s) is the real one (0.22 to 0.28). What is left is
+moving sideways without the wheels seeing it:
+
+| Run | Ended (tape) | It believed | Missed | Of the way its wheels rolled |
+|---|---|---|---|---|
+| Still, 60 s | 30 to 35 mm back | 4 mm forward | 36 mm | (it hardly rolls) |
+| Turns, right | 100 mm right, 20 forward | 2 right, 21 forward | 102 mm | 2.4 % |
+| Turns, left | 115 mm right, 10 forward | 3 left, 5 forward | 118 mm | 2.8 % |
+| Circles, right | 175 mm right, 120 forward | 9 right, 13 back | 213 mm | 2.8 % |
+| Circles, left | 240 mm right, 115 forward | 28 right, 15 back | 249 mm | 3.2 % |
+
+It always ends toward the same side of the **room**, whichever way it turned. Over ten whole turns anything in the robot (tyre size,
+gyro scale, a heavier side) points every way equally and cancels, so the cause is in the floor. **Confirmed the same evening** by
+doing the whole test again facing the BACK wall ([report](../../test-results/driving/report-20261223-0.18.0-heading-turned.txt)):
+it now ended to its left, the same side of the room.
+
+What the floor moved it, in mm for each metre its wheels rolled (tape less what it believed):
+
+| Run | Facing the front: to the FRONT, to the RIGHT | Facing the back: to the FRONT, to the RIGHT |
+|---|---|---|
+| Turns, right | 0, 24 | 7, 23 |
+| Turns, left | 1, 28 | 16, 17 |
+| Circles, right | 17, 22 | 10, 33 |
+| Circles, left | 17, 28 | 12, 25 |
+
+On average 10 to the front and 25 to the right: **2.7 % of the way its wheels rolled**. The floor slopes 0.5° between left and right
+and 0.2° between front and back (user, bubble level).
+
+**Slope or pile: not settled.** By the level the low side is the RIGHT, the way it moved, so the slope alone could explain it. The
+robot disagrees. Standing on two wheels, its side lean λ is the slope across it, so turning on the spot shows the slope: in three of
+the four turning runs λ swings by 0.36 to 0.55° once a turn, the same size as the level says, but with the low side at the LEFT; so
+does what the motors have to push against. If the robot is right, it moved uphill and the carpet's pile did it. One of the two has
+its sign wrong. To settle it: read the level at the same spot, then again turned end for end (that takes out its own error), and check
+the sign of λ with a card under one wheel. Until then nothing may correct for the slope by λ. The wheels and gyro
+see neither slope nor pile move it; that takes a sensor that sees the floor or the room (roadmap P-12).
+
+**Standing still** it creeps too: 5 to 35 mm in a minute, 50 mm in four, with the wheels hardly turning.
+
+Not the tyres' size: they are 58 mm across, as the firmware has it (measured by the user), a wrong size cancels between the
+way out and back, and on smooth carpet left and right agree within 0.1 %. While it turns, the wheels do say 2 to 14 % more than the gyro,
+because tyres 15 mm wide scrub; the heading comes from the gyro, so that does no harm.
+
 ## Afterwards
 
 Put the results files (`sbr-turning-at-speed-….json`, `sbr-surfaces-….json`, `sbr-heading-….json`) in `test-results/driving/`. Git ignores them there,

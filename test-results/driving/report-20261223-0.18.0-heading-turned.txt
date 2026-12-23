@@ -1,0 +1,11 @@
+== sbr-heading-20261223-2159.json: Heading, firmware 0.18.0, 2026-12-23T21:59Z
+  back to the start: back to 2 cm and 0°, by its wheels; back to 1 cm and 2°, by its wheels; back to 3 cm and 0°, by its wheels; back to 2 cm and 0°, by its wheels
+  gyro offset about the vertical, deg/s: in use +0.25; lying still +0.22; heading drift by how it was lined up -0.02
+  settings: kTilt 6.5, kRate 0.5, kSpeed 0.06, kPos 0.12, trim 0.35, iMax 0.8, kYawRate 0.15, kHeading 0.79, engage 5, vMax 1, accel 0.65, turnMax 180, brake 1.5
+  latency: 188 us on average, 16681 us worst
+  run            turned by gyro   by wheels   ends, by its own reckoning
+  still               -0.3 deg      -51.1    -0.2 cm forward,  +0.0 cm to the left, turned -0.3 deg to the left
+  spin-right       -3600.7 deg    -4050.8    +0.6 cm forward,  -0.1 cm to the left, turned -0.7 deg to the left
+  spin-left        +3598.5 deg    +4095.0    +0.7 cm forward,  -1.0 cm to the left, turned -1.5 deg to the left
+  circle-right      -718.9 deg     -741.6    -1.6 cm forward,  +2.2 cm to the left, turned +1.1 deg to the left
+  circle-left       +720.4 deg     +768.0    -0.6 cm forward,  +0.1 cm to the left, turned +0.4 deg to the left

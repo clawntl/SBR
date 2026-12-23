@@ -49,7 +49,7 @@ constexpr float kRingFlatAngleDeg     = 25.0f;
 constexpr float kRingFlatFromAxleM    = 0.029f;
 constexpr float kRingFlatInnerFilletM = 0.003f;
 constexpr float kRingFlatOuterFilletM = 0.025f;
-constexpr float kWheelRadiusM      = 0.029f;   // r_w (58 mm diameter, approximate)
+constexpr float kWheelRadiusM      = 0.029f;   // r_w (58 mm diameter, measured unloaded 2026-12-23)
 constexpr float kTrackM            = 0.090f;   // b, tyre centre to tyre centre (measured 2026-12-17)
 constexpr float kAxleToRingCentreM = 0.048f;   // d_c, along body +z (ring centre above the axle)
 // r_imu: IMU position from the axle centre, body axes (x fwd, y left, z up), m.

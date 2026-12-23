@@ -4,7 +4,7 @@
   "friction_a": 0.027,       "_friction_a": "measured: Coulomb friction per wheel as current",
   "current_lag_s": 0.0042,   "_current_lag_s": "measured: command to 63 % of measured q current, CAN included",
   "kt": 0.064,               "_kt": "measured: 1.5 x back-EMF constant, from the voltage-limited top speed (design.py --kt)",
-  "r_w": 0.029,              "_r_w": "cad, approximate",
+  "r_w": 0.029,              "_r_w": "measured 2026-12-23: tyre 58 mm across, no weight on it",
   "l": 0.057,                "_l": "body CoM above the axle: whole robot's CoM at the ring centre (0.048; it balances on its rings at 90 deg, 2026-12-17), wheels taken out",
   "m_body": 0.456,           "_m_body": "weighed 2026-12-17: robot 401 g + 3 x 18650 145 g, less two wheels (m_wheel)",
   "k_body": 0.044,           "_k_body": "estimate from weighed parts: cells 145 g at 102 mm, motor stators about 50 g each at the axle, the other 211 g at about 54 mm spread over 35 mm",
