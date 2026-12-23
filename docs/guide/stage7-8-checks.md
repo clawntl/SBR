@@ -9,8 +9,8 @@ do step by step and saves a results file at the end.
 | 2. Driving (Stage 8) | `stage8-driving.json` | 4 min | 1.5 m in front and behind, 1 m each side |
 
 **Do Stage 7 first.** It also shows whether the robot still stands upright after the new mounting offset
-(2026-12-22). **Expect Stage 8 to fail its speed steps until they're tuned:** on 2026-12-22 the speed went about 23 %
-over forwards and 17 % backwards, and the limit is 10 %.
+(2026-12-22). Stage 7 passed on 2026-12-22. **Expect Stage 8 to fail its speed steps for now:** on 2026-12-23 the
+speed went 24 % over forwards and 15 % backwards, and the limit is 10 %.
 
 ## Before you start
 
@@ -62,7 +62,7 @@ gains and acceleration.
 | Spins | Reported only: the spec has no limit |
 
 **Why it turns round:** standing still, the robot can rest a few centimetres off its target, where the position gain
-just balances a steady load (0.069 A per radian of wheel, so 0.024 A for each centimetre). A sloping floor pushes the
+just balances a steady load (0.12 A per radian of wheel, so 0.041 A for each centimetre). A sloping floor pushes the
 other way once the robot has turned round; its own balance angle doesn't. So with $I_1$ and $I_2$ the steady currents
 before and after turning:
 

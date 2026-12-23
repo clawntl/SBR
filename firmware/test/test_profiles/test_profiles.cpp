@@ -112,6 +112,31 @@ void test_put_defaults_back()
     TEST_ASSERT_EQUAL_STRING("Mine", l.current().name);  // still in use
 }
 
+void test_update_rest_once_for_untouched_defaults()
+{
+    BalanceParams old;  // as stored by firmware before 0.13.2, with the user's own acceleration
+    old.set(P_POS, 0.069f);
+    old.set(P_TRIM, 0.0f);
+    old.set(P_ACCEL, 0.65f);
+    ProfileList l;
+    l.makeDefaults(old);
+    TEST_ASSERT_NULL(l.saveAs("Lino", false, old, false));
+    TEST_ASSERT_TRUE(l.updateRest());
+    for (int i = 0; i < 2; ++i) {
+        TEST_ASSERT_EQUAL_FLOAT(0.12f, l.at(i).p.v[P_POS]);
+        TEST_ASSERT_EQUAL_FLOAT(0.35f, l.at(i).p.v[P_TRIM]);
+    }
+    TEST_ASSERT_EQUAL_FLOAT(0.65f, l.at(0).p.v[P_ACCEL]);  // the rest stays
+    TEST_ASSERT_EQUAL_FLOAT(0.4f, l.at(1).p.v[P_VMAX]);
+    TEST_ASSERT_EQUAL_FLOAT(0.069f, l.at(2).p.v[P_POS]);   // an own profile stays
+    TEST_ASSERT_FALSE(l.updateRest());
+
+    old.set(P_TRIM, 0.5f);  // tuned by hand: stays
+    l.makeDefaults(old);
+    TEST_ASSERT_FALSE(l.updateRest());
+    TEST_ASSERT_EQUAL_FLOAT(0.069f, l.at(0).p.v[P_POS]);
+}
+
 void test_pack_unpack()
 {
     ProfileList l = fresh();
@@ -192,6 +217,7 @@ int main()
     RUN_TEST(test_names_checked);
     RUN_TEST(test_at_most_eight);
     RUN_TEST(test_put_defaults_back);
+    RUN_TEST(test_update_rest_once_for_untouched_defaults);
     RUN_TEST(test_pack_unpack);
     RUN_TEST(test_unpack_older_blob_gives_new_settings_defaults);
     RUN_TEST(test_blend_smooth_over_half_a_second);

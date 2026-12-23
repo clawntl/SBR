@@ -193,7 +193,7 @@ void test_drive_signs()
     Balance b;
     BalanceParams p;
     p.v[P_SPEED] = p.v[P_POS] = 0.0f;
-    const BalanceInput still{0, 0, 0, 0, 0, 0};
+    const BalanceInput still{b.trim(p), 0, 0, 0, 0, 0};  // at its balance angle
     b.drive(1.0f, 0.0f, p, 0.029f, 0.01f);
     TEST_ASSERT_TRUE(b.thetaRef(p) > 0.0f && b.speedRef() > 0.0f);  // forward: leans forward
     Balance t;

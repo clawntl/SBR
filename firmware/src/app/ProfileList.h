@@ -53,6 +53,23 @@ public:
         add("Safe", true, safe(base));
     }
 
+    // Normal and Safe still at the position gain and balance angle the firmware
+    // came with before 0.13.2 take today's; their other values stay. Settings
+    // does this once. True if any changed.
+    bool updateRest()
+    {
+        bool changed = false;
+        for (int i = 0; i < mN; ++i) {
+            TuneProfile &t = mP[i];
+            if (!t.def || (strcmp(t.name, "Normal") != 0 && strcmp(t.name, "Safe") != 0)) continue;
+            if (t.p.v[P_POS] != 0.069f || t.p.v[P_TRIM] != 0.0f) continue;  // tuned by hand: leave it
+            t.p.set(P_POS, kBalanceParams[P_POS].def);
+            t.p.set(P_TRIM, kBalanceParams[P_TRIM].def);
+            changed = true;
+        }
+        return changed;
+    }
+
     int count() const { return mN; }
     int inUse() const { return mUse; }
     const TuneProfile &at(int i) const { return mP[i]; }

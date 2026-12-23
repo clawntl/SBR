@@ -233,12 +233,17 @@ so that $u = -K\mathbf{x}$. In the firmware's convention (all gains positive, $i
 
 | Gain | LQR (`design.py`) | Firmware default | Unit |
 |---|---|---|---|
-| Position, $k_{pos}$ | 0.0594 | 0.069 | A per rad of wheel |
+| Position, $k_{pos}$ | 0.0594 | 0.12 | A per rad of wheel |
 | Tilt, $k_{tilt}$ | 6.57 | 6.5 | A per rad |
 | Wheel speed, $k_{speed}$ | 0.0661 | 0.06 | A per rad/s |
 | Tilt rate, $k_{rate}$ | 0.523 | 0.5 | A per rad/s |
 
-The closed-loop poles are $-75.8$, $-16.4$ and $-1.34 \pm 0.88j$ rad/s.
+The position gain is above the LQR's on purpose (0.13.2). After a push the robot stops where static friction holds
+it, at about ±0.05 A per wheel, and a larger position gain leaves it nearer its target. In a simulation with that
+friction it rests within 0.5 cm at 0.12, against 3.9 cm at 0.069 with the balance angle at 0; the margins stay the
+same (−15.3 / +15.6 dB, 62°, with the firmware's gains). To be checked on the robot ([roadmap](../ROADMAP.md) C-9).
+
+With the LQR gains, the closed-loop poles are $-75.8$, $-16.4$ and $-1.34 \pm 0.88j$ rad/s.
 
 **Margins.** `design.py` breaks the loop at the motor current and adds what the model leaves out: the current
 loop's lag (4.2 ms, measured), 1.5 samples of delay and the drivers' speed filter. It then checks the margins with
@@ -405,6 +410,7 @@ still applies at once. Which profile is in use is written to flash once it's pau
 | NVS key | Holds | Size |
 |---|---|---|
 | `profiles` | Format 1: `[format][count][in use][settings per profile]`, then per profile: name (32 bytes, UTF-8, up to 30), default flag (1 byte, 3 spare), the values as 32-bit floats in `BalanceParams.h` order | 4 + 84 × count bytes (676 for 8) |
+| `tuneRev` | 1 once Normal and Safe have the position gain and balance angle of 0.13.2 (only if they still had the old 0.069 and 0) | 1 byte |
 | `<key>.lo`, `<key>.hi` | A slider limit, only where moved | 4 bytes each |
 | `<key>` (e.g. `kTilt`) | Settings saved before 0.9.15: read once, to make Normal | 4 bytes each |
 
@@ -416,8 +422,8 @@ Code: `firmware/src/app/ProfileList.h`, `app/Settings.cpp`, `control/ParamBlend.
 | Tilt gain | `kTilt` | 6.5 | 0–20 | 0–100 | A/rad |
 | Tilt rate gain | `kRate` | 0.5 | 0–1.5 | 0–10 | A per rad/s |
 | Wheel speed gain | `kSpeed` | 0.06 | 0–0.3 | 0–3 | A per rad/s |
-| Position gain | `kPos` | 0.069 | 0–0.3 | 0–3 | A per rad of wheel |
-| Balance angle | `trim` | 0 | −8–8 | −20–20 | ° |
+| Position gain | `kPos` | 0.12 | 0–0.3 | 0–3 | A per rad of wheel |
+| Balance angle | `trim` | 0.35 | −8–8 | −20–20 | ° |
 | Current limit per wheel | `iMax` | 0.8 | 0.1–2 | 0.1–2 | A |
 | Turn damping | `kYawRate` | 0.15 | 0–0.3 | 0–3 | A per rad/s |
 | Heading gain | `kHeading` | 0.79 | 0–1 | 0–10 | A/rad |

@@ -2,8 +2,10 @@
 // wheel and positive: bigger is stronger.
 //   i = tilt*(theta - trim) + rate*theta' + speed*phi' + pos*(phi - phi_ref)
 // Defaults: balance gains from tools/model/design.py (spin test, CAD geometry,
-// body mass ESTIMATED at 0.6 kg); position, heading and driving settings tuned
-// by the user on the robot without its battery, 2026-12-12.
+// body mass ESTIMATED at 0.6 kg); heading and driving settings tuned by the user
+// on the robot without its battery, 2026-12-12. Position gain and balance angle
+// (0.069 and 0 before 0.13.2): from the Stage 8 pushes of 2026-12-23 and a
+// simulation, so that friction leaves it nearer its target after a push.
 #pragma once
 
 #include <string.h>
@@ -24,9 +26,9 @@ constexpr BalanceParamDef kBalanceParams[P_COUNT] = {
      "Damping. Too low: rocks with growing swings. Too high: buzzes."},
     {"kSpeed", "Wheel speed gain (A per rad/s)", "Balance", 0, 0.3f, 0.001f, 0.06f, 0, 3,
      "Stops it running away. Too low: drifts off. Too high: slow rocking."},
-    {"kPos", "Position gain (A/rad of wheel)", "Balance", 0, 0.3f, 0.001f, 0.069f, 0, 3,
+    {"kPos", "Position gain (A/rad of wheel)", "Balance", 0, 0.3f, 0.001f, 0.12f, 0, 3,
      "Pulls it back to where it started. 0 while tuning the others."},
-    {"trim", "Balance angle (deg)", "Balance", -8, 8, 0.05f, 0.0f, -20, 20,
+    {"trim", "Balance angle (deg)", "Balance", -8, 8, 0.05f, 0.35f, -20, 20,
      "Tilt at which it stands still. If it always creeps forwards, lower it; backwards, raise it."},
     {"iMax", "Current limit per wheel (A)", "Limits", 0.1f, 2.0f, 0.05f, 0.8f, 0.1f, 2.0f, "Start at 0.8 A."},
     {"kYawRate", "Turn damping (A per rad/s)", "Heading", 0, 0.3f, 0.005f, 0.15f, 0, 3, "Resists spinning round."},

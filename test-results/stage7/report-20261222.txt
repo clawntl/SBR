@@ -1,0 +1,38 @@
+== sbr-stage-7-balance-20261222-2349.json: Stage 7 balance, firmware 0.13.0, 2026-12-22T23:49Z
+  The test was stopped: Step 27: not balancing after 3 s
+  step 27 (Checking it still balances): fail not balancing after 3 s
+  settings: kTilt 6.5, kRate 0.5, kSpeed 0.06, kPos 0.069, trim 0, accel 0.65
+  standing up: started at +0.4 deg, rolled up to -0.6 cm, longest break in balancing 0.0 s
+  hands off: 300 s, balancing throughout: PASS (300 s)
+    tilt -0.04 deg on average, wobble 0.16 deg RMS; steady current -0.029 A
+    position -1.3 to +0.6 cm from its target
+    battery 11.19 V to 11.16 V
+    control loop: intTimeouts 0, overruns 0, longGaps 0, sendFail 0
+  heading drift: -0.76 deg/min (-9.0 deg in all): PASS (under 2)
+  push-light-forward:
+    moved +18.1 cm in 0.4 s, leant -14.3 deg, up to 0.45 A per wheel
+    still again 2.7 s after the push, +0.0 cm from its target (-0.7 cm before the push)
+    PASS (stayed up)
+  push-light-back:
+    moved -17.2 cm in 0.3 s, leant +13.5 deg, up to 0.36 A per wheel
+    still again 2.5 s after the push, -6.9 cm from its target (-0.2 cm before the push)
+    PASS (stayed up)
+  push-firm-forward:
+    moved +23.5 cm in 0.2 s, leant -24.7 deg, up to 0.69 A per wheel
+    still again 2.6 s after the push, +3.3 cm from its target (-6.1 cm before the push)
+    PASS (stayed up)
+  push-firm-back:
+    stopped balancing for 10.2 s: FAIL
+  ---
+  C-8 hands off: PASS
+  C-9 heading drift: PASS
+  C-8 push-light-forward: PASS
+  C-8 push-light-back: PASS
+  C-8 push-firm-forward: PASS
+  C-8 push-firm-back: FAIL
+  C-8 recordings saved: PASS
+
+Notes
+  push-firm-back: the tilt cut-out (25 deg) stopped it. 0.05 s before, both motors were at the 0.8 A
+  limit and it was tipping at 231 deg/s, 8.9 deg already. No IMU dropout, no driver fault: a harder push
+  than the motors can catch. The firm push forward reached 24.7 deg and was caught.

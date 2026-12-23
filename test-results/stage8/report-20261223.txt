@@ -1,0 +1,45 @@
+== sbr-stage-8-driving-20261223-0007.json: Stage 8 driving, firmware 0.13.0, 2026-12-23T00:07Z
+  settings: kTilt 6.5, kRate 0.5, kSpeed 0.06, kPos 0.069, trim 0, accel 0.65
+  push-forward:
+    moved +15.8 cm in 0.2 s, leant -15.3 deg, up to 0.38 A per wheel
+    still again 2.5 s after the push, +1.7 cm from its target (+1.6 cm before the push)
+    PASS (back within 3 cm)
+  push-back:
+    moved -19.4 cm in 0.2 s, leant +17.1 deg, up to 0.46 A per wheel
+    still again 2.5 s after the push, -5.5 cm from its target (+2.0 cm before the push)
+    FAIL (back within 3 cm)
+  push-forward-turned:
+    moved +18.1 cm in 0.2 s, leant -16.6 deg, up to 0.55 A per wheel
+    still again 2.8 s after the push, +2.1 cm from its target (-0.7 cm before the push)
+    PASS (back within 3 cm)
+  push-back-turned:
+    moved -19.0 cm in 0.2 s, leant +21.4 deg, up to 0.80 A per wheel
+    still again 2.8 s after the push, -5.4 cm from its target (+1.6 cm before the push)
+    FAIL (back within 3 cm)
+  At rest, both ways round (what holds it off its target):
+    steady current +0.008 A, turned +172 deg +0.004 A (both wheels together)
+    from the floor (changes sign with it) +0.002 A, from the robot (balance angle, cable) +0.006 A
+  speed steps:
+    forward: asked 0.50 m/s, peak 0.619 m/s (+24 %), leans +126 ms before it speeds up; after stopping 0.14 m/s the other way: FAIL
+    back: asked 0.50 m/s, peak 0.576 m/s (+15 %), leans +147 ms before it speeds up; after stopping 0.15 m/s the other way: FAIL
+    at the end +2.5 cm from its target
+  spins: 90 deg/s asked, peaks +105 and -109 deg/s (+21 %); no limit in the spec
+  ---
+  C-9 push-forward: PASS
+  C-9 push-back: FAIL
+  C-9 push-forward-turned: PASS
+  C-9 push-back-turned: FAIL
+  C-9 speed step: FAIL
+
+Notes
+  Resting off its target: friction, not the floor (the floor's share is 0.002 A). It stops wherever static
+  friction holds it, at about +-0.05 A per wheel, leaning -0.8 deg after a push forward and +1.6 deg after a
+  push back. The middle of the two is about +0.35 deg, so Balance angle (0 now) is a little low.
+  Simulated (tools/model/robot.json, 0.05 A static friction, the firmware's control law; not tried on the
+  robot). It gives 30 % overshoot with these settings, measured 24 and 15 %; rests at +0.6 / -3.9 cm,
+  measured about +1.9 / -5.5 cm:
+    Position gain 0.12, Balance angle 0.35     rests within 0.5 cm; stability margins unchanged
+    any gains, acceleration 0.65 m/s2          overshoot 25 % at best with a good rest
+    speed target through two 0.07 s smoothing
+      stages, gains as now                     overshoot 9 %; 8 to 11 % with motor constant, mass, CoM
+                                               height or friction changed

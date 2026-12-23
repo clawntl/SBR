@@ -15,6 +15,7 @@ uint8_t gStoredBlob[ProfileList::kBlobSize];  // what NVS holds, to skip writing
 size_t gStoredSize = 0;
 bool gUnstored     = false;
 constexpr const char *kProfiles = "profiles";
+constexpr const char *kTuneRev  = "tuneRev";  // 1: updateRest() has run (0.13.2)
 constexpr const char *kOwner    = "owner";
 void fillRandom(uint8_t *out, size_t n) { esp_fill_random(out, n); }  // the radio is on: true random
 People gPeople(fillRandom);
@@ -135,19 +136,27 @@ static BalanceParams loadOldBalance()
 void Settings::loadProfiles()
 {
     static uint8_t blob[ProfileList::kBlobSize + 64];  // room for a blob from firmware with more settings
-    size_t n = 0;
+    size_t n     = 0;
+    bool updated = false;
     Preferences p;
     if (p.begin(kNamespace, true)) {
         if (p.isKey(kProfiles)) n = p.getBytes(kProfiles, blob, sizeof(blob));
+        updated = p.isKey(kTuneRev);
         p.end();
     }
     if (n > 0 && gProfiles.unpack(blob, n)) {
         gStoredSize = gProfiles.pack(gStoredBlob, sizeof(gStoredBlob));
-        return;
+        if (updated) return;
+    } else {
+        gProfiles.makeDefaults(loadOldBalance());
+        gStoredSize = 0;
     }
-    gProfiles.makeDefaults(loadOldBalance());
-    gStoredSize = 0;
-    storeProfiles();  // at start: Disabled
+    if (!updated && gProfiles.updateRest()) Serial.println("SETTINGS: Normal and Safe: new position gain and balance angle");
+    // At start: Disabled, so flash may be written
+    if (storeProfiles() && !updated && p.begin(kNamespace, false)) {
+        p.putUChar(kTuneRev, 1);
+        p.end();
+    }
 }
 
 ProfileList &Settings::profiles() { return gProfiles; }

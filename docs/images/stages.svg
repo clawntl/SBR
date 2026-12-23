@@ -24,8 +24,8 @@
 <circle cx="646" cy="140" r="24" fill="#ddf4ff" stroke="#0969da" stroke-width="2"/>
 <text x="646" y="146" font-size="17" fill="#0969da" font-weight="700" text-anchor="middle">6</text>
 <text x="646" y="190" font-size="13" fill="#1f2328" font-weight="600" text-anchor="middle">Model, gains</text>
-<circle cx="742" cy="140" r="24" fill="#fff8c5" stroke="#9a6700" stroke-width="2"/>
-<text x="742" y="146" font-size="17" fill="#9a6700" font-weight="700" text-anchor="middle">7</text>
+<circle cx="742" cy="140" r="24" fill="#dafbe1" stroke="#1a7f37" stroke-width="2"/>
+<text x="742" y="146" font-size="17" fill="#1a7f37" font-weight="700" text-anchor="middle">7</text>
 <text x="742" y="190" font-size="13" fill="#1f2328" font-weight="600" text-anchor="middle">First balance</text>
 <circle cx="838" cy="140" r="24" fill="#fff8c5" stroke="#9a6700" stroke-width="2"/>
 <text x="838" y="146" font-size="17" fill="#9a6700" font-weight="700" text-anchor="middle">8</text>

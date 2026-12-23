@@ -45,7 +45,7 @@ s.save("wifi.svg")
 # ---- Stages
 s = Svg(1000, 300, "The stages", "Each stage ends with tests on the robot. Details: docs/ROADMAP.md.")
 st = [("0", "Toolchain", "done"), ("1", "Bring-up", "done"), ("2", "IMU stream", "done"), ("3", "Gravity filter", "done"),
-      ("4", "Motor link", "done"), ("5", "Timing", "done"), ("6", "Model, gains", "open"), ("7", "First balance", "gaps"),
+      ("4", "Motor link", "done"), ("5", "Timing", "done"), ("6", "Model, gains", "open"), ("7", "First balance", "done"),
       ("8", "Driving", "gaps"), ("9", "Ring mode", "todo")]
 C2 = {"done": "green", "gaps": "yellow", "open": "blue", "todo": "grey"}
 x0, dx, y = 70, 96, 140
