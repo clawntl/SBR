@@ -44,7 +44,7 @@ SIT1051T drives RXD to 5 V, which the ESP32 can't take.
 | GPIO60 | RGB status light (on the board) |
 | GPIO61 | BOOT button (on the board) |
 | GPIO50, 51 | Kept for I²C (INA226) |
-| GPIO47, 49 | Kept for a second CAN bus |
+| GPIO47, 49 | Second CAN bus (TX, RX), for add-on modules: decided, not fitted yet |
 | GPIO48, 6 | Spare |
 
 Don't change pins without updating `firmware/include/PinConfig.h` and the spec together.
@@ -115,7 +115,7 @@ its sensor). Only **Running on both** lets current through the safety gate.
 
 **Bus load:** 960 current frames plus 2 × 960 velocity frames and the status frames come to 2911 frames a second
 (measured balancing, 2026-12-22): **32 % of the bus, 39 % at worst** with bit stuffing ([roadmap](../ROADMAP.md) C-7).
-`0x010` has the lowest ID, so it always wins arbitration. Accessories would go on the second bus (GPIO47/49).
+`0x010` has the lowest ID, so it always wins arbitration. Add-on modules go on the second bus (GPIO47/49), not this one.
 
 **Signs:** each driver's *invert* is set so that, on both wheels, positive current gives positive shaft speed, and
 positive shaft speed turns the wheel about body +y relative to the body: forward when upright.

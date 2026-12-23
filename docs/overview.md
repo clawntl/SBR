@@ -27,7 +27,7 @@ The controller is built in 10 stages, each ending in a test with CAN Bench, IMU-
 | --- | --- | --- |
 | Which tilt angles have the wheels on the ground, and which only the ring | Send me the ring radius, wheel radius and axle-to-ring-centre distance, and I'll work it out | Stage 6 |
 | IMU offset from the axle | Measured from CAD | Stage 3 |
-| Second CAN controller | Leave it free now; later, an accessory bus so the motor bus stays private | Before adding CAN accessories |
+| Second CAN controller | Decided 2026-12-23: the bus for add-on modules, so the motor bus stays private | Done |
 | Driving and tuning beyond USB serial | Serial until Stage 8; web page later, on core 0 | Stage 8 |
 
 ## Hardware at a glance

@@ -57,6 +57,7 @@ The firmware must balance upright on the wheels, hold poses on the rings (upside
 | Controller hardware | One protoboard near the top of the body: Zero, IMU, CAN transceiver, 5 V buck |
 | CAN library | [ACAN-ESP32FD](https://github.com/clawntl/ACAN-ESP32FD), commit `b955866f07ebe36f57f9880af0c3bbf7963197ae` |
 | CAN bus | Classic CAN 2.0, 11-bit IDs, 1 Mbit/s, 87.5 % sample point |
+| Module bus | The S31's second CAN controller, GPIO47 (TX) and GPIO49 (RX), for add-on modules only; the motors keep a bus of their own (user, 2026-12-23). Not built yet |
 | IMU interrupt | INT1 only: FIFO watermark into GPIO46. INT2 not used |
 | Attitude estimation | **Our own filter** on raw gyro and accel (§6). The on-chip SFLP is only a cross-check, using its gravity-vector output, never its quaternion |
 | Controller | Wheel mode: one LQR on 6 states (wheel position, tilt, heading and their rates) with 2 inputs (common and differential current). Ring mode: its own small controller using the wheels as reaction wheels. Driving is by set points, never by injecting currents (§7) |
@@ -91,7 +92,7 @@ constexpr gpio_num_t PIN_BOOT_BTN = GPIO_NUM_61;  // active low (strapping pin: 
 // Spare / optional (unused until the user decides; see §12)
 // GPIO48: spare.
 // GPIO50 / GPIO51: I2C SDA / SCL, reserved for a future INA226 battery monitor.
-// GPIO47 / GPIO49: spare; CAN1 TX / RX if a second bus is ever used.
+// GPIO47 / GPIO49: CAN1 TX / RX, the bus for add-on modules (decided 2026-12-23, not used yet).
 // GPIO6: spare, slow signals only (next to the antenna). GPIO58/59: UART0, leave free.
 ```
 
@@ -784,7 +785,7 @@ The user will mark these; `docs/ROADMAP.md` (E items) has the latest answers. Ot
 | Mass properties: m_body, CoM height and inertia in `tools/model/robot.json` are from weighed parts and estimates (2026-12-17). Remake the CAD in SolidCraft, measure everything, then model the distribution properly | Weighed parts and estimates | Before tuning Stage 9 (ring mode) |
 | Saturation priority | Plain per-wheel clamp | Stage 7 |
 | Command source beyond serial | Joystick on the temporary web page (user, 2026-12-12) | Done |
-| Second CAN controller | Unused; pins 47/49 kept free for an accessory bus | Before any CAN accessory |
+| Second CAN controller | **Decided** (user, 2026-12-23): the bus for add-on modules (roadmap P-7), on GPIO47/49, separate from the motor bus. Its transceiver and connector go on the controller PCB (roadmap H-1). No firmware yet; frames to agree with the first module | Done; frames before the first module |
 | Battery monitor (INA226 on GPIO50/51) | Not on the protoboard; don't implement | When the user adds it |
 | Input-to-CAN latency over its 300 µs target (303 µs mean, Stage 5): make it faster, keep telemetry lean (user, 2026-12-22) | Stage 3's diagnostics only with `diag on`; unused streams and telemetry fields removed (0.12.0); the cycle's code in internal RAM, `-O2`, one SPI transfer fewer (0.12.1): 152 µs balancing | Done |
 | Auto-tuning: a separate part of the Tune page, eventually (user, 2026-12-17) | Not designed yet; agree the method first | When the user asks |

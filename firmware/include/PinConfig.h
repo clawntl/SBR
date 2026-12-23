@@ -27,5 +27,5 @@ static_assert(PIN_LED_RGB == PIN_RGB_LED, "Zero RGB LED pin disagrees with the A
 // Spare / optional (unused until the user decides; see §12)
 // GPIO48: spare.
 // GPIO50 / GPIO51: I2C SDA / SCL, reserved for a future INA226 battery monitor.
-// GPIO47 / GPIO49: spare; CAN1 TX / RX if a second bus is ever used.
+// GPIO47 / GPIO49: CAN1 TX / RX, the bus for add-on modules (decided 2026-12-23, not used yet).
 // GPIO6: spare, slow signals only (next to the antenna). GPIO58/59: UART0, leave free.
