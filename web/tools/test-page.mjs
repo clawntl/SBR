@@ -538,6 +538,27 @@ try {
   await tab("Log");
   await sleep(200);
   check("developer mode: automated tests only with it on", testsHidden && (await hasTests()) && (await page.eval(`localStorage.getItem("sbr.dev")`)) === "1");
+  // A test whose drive step may fail: a fall ends that step only, and its recording is still saved
+  await tab("Drive");
+  if ((await sim()).state !== "balancing") await page.click(".pausebig button");
+  await until(async () => (await sim()).state === "balancing", 3000);
+  await tab("Log");
+  await sleep(200);
+  const small = { type: "sbr-test", format: 1, name: "Fall", steps: [
+    { record: 4, name: "r", background: true }, { drive: [0, 0.5], for: 3, else: "continue" }, { saveRecording: "r" }, { mark: "went on" }] };
+  await page.eval(`(() => { const make = URL.createObjectURL; URL.createObjectURL = (b) => { b.text?.().then((t) => window.__saved = t); return make.call(URL, b); };
+    const c = [...document.querySelectorAll(".card")].find((e) => e.querySelector("h3")?.textContent.trim() === "Automated tests"), inp = c.querySelector("input[type=file]");
+    const dt = new DataTransfer(); dt.items.add(new File([${JSON.stringify(JSON.stringify(small))}], "fall.json"));
+    inp.files = dt.files; inp.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+  await sleep(300);
+  await press("Start", `[...document.querySelectorAll(".card")].find((e) => e.querySelector("h3")?.textContent.trim() === "Automated tests")`);
+  await sleep(300);
+  await press("Start", `document.querySelector('[role="dialog"]')`);
+  await sleep(1500);
+  await fetch(`${base}/sim/lift`, { method: "POST" });
+  await until(() => page.eval("!!window.__saved"), 12000);
+  const fallen = await page.eval(`(() => { const r = JSON.parse(window.__saved ?? "null"); return r && { steps: r.steps.map((s) => s.result), note: r.steps[1].note, stopped: r.stopped, rows: (r.recordings.r ?? "").split("\\n").length }; })()`);
+  check("tests: a fall ends only its own step, its recording is saved", fallen?.steps.join() === "ok,fail,ok,ok" && fallen.note === "it stopped balancing" && !fallen.stopped && fallen.rows > 100, JSON.stringify(fallen));
   await tab("Settings");
   await sleep(100);
   await page.click("#dev-mode");

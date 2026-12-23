@@ -539,6 +539,25 @@ void cmdDrive(const char *arg)
     ControlTask::drive(part(v, s.target.v[P_VMAX]), part(w, s.target.v[P_TURNMAX]), 1000);
 }
 
+// `imulose [corrupt]`: makes the IMU lose its set-up, to test that it's set up
+// again by itself (spec §5.5, tools/imu_recovery_test.py).
+void cmdImuLose(const char *arg)
+{
+    const bool corrupt = strcmp(arg, "corrupt") == 0;
+    if (*arg != '\0' && !corrupt) {
+        Serial.println("usage: imulose [corrupt]");
+        return;
+    }
+    ControlTask::Snapshot s;
+    if (!ControlTask::read(s)) {
+        Serial.println("imulose: control task not running");
+    } else if (s.state != RunState::Disabled) {
+        Serial.println("imulose: stop first");
+    } else {
+        Serial.printf("imulose: %s\n", ControlTask::loseImu(corrupt) ? "done" : "not sent");
+    }
+}
+
 void cmdBin(const char *arg)
 {
     if (strcmp(arg, "on") == 0) {
@@ -609,6 +628,8 @@ void handleLine(char *line)
         cmdDiag(arg);
     } else if (strcmp(line, "imu") == 0 && *arg == '\0') {
         cmdImu();
+    } else if (strcmp(line, "imulose") == 0) {
+        cmdImuLose(arg);
     } else if (strcmp(line, "zero") == 0) {
         cmdZero(arg);
     } else if (strcmp(line, "gyrozero") == 0) {
@@ -619,7 +640,7 @@ void handleLine(char *line)
         cmdPeak(arg);
     } else {
         Serial.printf("unknown command: %s%s%s\n", line, *arg ? " " : "", arg);
-        Serial.println("commands: ver, imuid [n], imu, stream e|off, diag on|off, zero [deg], gyrozero, "
+        Serial.println("commands: ver, imuid [n], imu, imulose [corrupt], stream e|off, diag on|off, zero [deg], gyrozero, "
                        "accelcal [start|add|fit|clear], peak [start], "
                        "canping, canloop, drv, start, cur <L> <R>, stop, balance, drive <m/s> <deg/s>, get, "
                        "set <key> <value>, save, web, wifi [ap], bin on|off, timing");

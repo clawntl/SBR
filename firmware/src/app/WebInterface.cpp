@@ -602,8 +602,8 @@ bool fromOwner(httpd_req_t *req)
 
 // Saves a finished gyro zeroing (the robot is Disabled then, so the flash
 // write can't upset the balance) and tells the pages.
-// Messages for every page (spec §7.7): the battery getting low or empty, and
-// why the motors stopped when it wasn't a fall.
+// Messages for every page (spec §7.7): the battery getting low or empty, why
+// the motors stopped when it wasn't a fall, and the IMU set up again (§5.5).
 void safetyNotices(const ControlTask::Snapshot &s)
 {
     static BattLevel shown = BattLevel::None;
@@ -622,6 +622,13 @@ void safetyNotices(const ControlTask::Snapshot &s)
         else if (s.tripGate & SafetyGate::kBattery) notice("Battery empty: motors off", false);
     }
     was = s.state;
+    static uint32_t imuBack = 0;
+    if (s.imuBack.count != imuBack) {
+        imuBack = s.imuBack.count;
+        char text[96];
+        snprintf(text, sizeof(text), "IMU back after %.1f s: %s", s.imuBack.silentMs * 1e-3f, imuLossName(s.imuBack.loss));
+        notice(text, true);
+    }
 }
 
 void followGyroZero(const ControlTask::Snapshot &s)

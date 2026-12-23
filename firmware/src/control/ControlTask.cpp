@@ -34,7 +34,7 @@ constexpr float kDegToRad           = 0.017453292519943f;
 // the ODR (so INTERNAL_FREQ_FINE scales both). Checked with `imu`.
 constexpr float kTsTicksPerSecond   = 46080.0f;
 
-enum class ReqKind : uint8_t { Diag, WhoAmI, Zero, PeakStart, StartDrivers, TestCurrent, ResetTiming, Balance, SetParam, BlendParam, Drive, GyroZero, RefreshDrivers, AccelPose, AccelCal, Curve };
+enum class ReqKind : uint8_t { Diag, WhoAmI, Zero, PeakStart, StartDrivers, TestCurrent, ResetTiming, Balance, SetParam, BlendParam, Drive, GyroZero, RefreshDrivers, AccelPose, AccelCal, Curve, LoseImu };
 struct Request {
     ReqKind kind;
     uint32_t arg;
@@ -113,6 +113,7 @@ struct State {
     float testL = 0.0f, testR = 0.0f;
     uint32_t testMs     = 0;
     uint32_t noImuCycles = 0;
+    ImuRecovery recovery;
     Balance balance;
     ParamBlend blend;
     BatteryGuard battery;
@@ -254,6 +255,21 @@ struct State {
         sflpZeroDue = true;
     }
 
+    // The IMU's samples have settled, at start-up or after it was set up again
+    // (the robot can have been moved in between): the tilt starts from gravity
+    // here. The gyro bias stays.
+    void restartEstimate()
+    {
+        const Vec3 bias = filter.bias();
+        filter.reset();
+        filterNoComp.reset();
+        setGyroBias(bias);
+        haveTs = false;
+        if (diag && !Lsm6dsv16x::setGravityBatch(true)) ++snap.imu.spiErrors;
+        thetaSflp        = NAN;
+        snap.peak.active = false;
+    }
+
     // `zero [deg]`: theta = target (rad) now.
     void zero(float target)
     {
@@ -333,6 +349,36 @@ struct State {
 };
 
 uint32_t nowMs() { return static_cast<uint32_t>(esp_timer_get_time() / 1000); }
+
+// Sets a silent IMU up again (ImuRecovery.h, spec §5.5), only with the motors
+// off: after a dropout the gate has cut them already. One step per cycle, so
+// the 0 A frames keep going out. True: this cycle's samples don't count.
+SBR_HOT bool recoverImu(State &s)
+{
+    const uint32_t now = nowMs();
+    switch (s.recovery.update(s.pairsThisDrain, s.snap.state != RunState::Active, now)) {
+        case ImuRecovery::Action::None:
+            break;
+        case ImuRecovery::Action::Identify: {
+            ImuLoss loss = ImuLoss::None;
+            ImuRegs regs;
+            const bool answers = Lsm6dsv16x::identify(loss, regs);
+            s.recovery.identified(answers, loss);
+            if (answers) s.snap.imuBack.regs = regs;
+            break;
+        }
+        case ImuRecovery::Action::Step:
+            s.recovery.stepDone(Lsm6dsv16x::configStep(s.recovery.step()), Lsm6dsv16x::configSteps(), now);
+            break;
+        case ImuRecovery::Action::Restart:
+            s.restartEstimate();
+            s.snap.imuBack.loss     = s.recovery.loss();
+            s.snap.imuBack.silentMs = s.recovery.silentMs();
+            s.snap.imuBack.count    = s.recovery.count();
+            return true;
+    }
+    return s.recovery.holdOff();
+}
 
 void drainCan(State &s)
 {
@@ -674,6 +720,9 @@ void handleRequests(State &s)
                 s.balance.setCurve(gWeights[r.arg], gTaps[r.arg]);
                 gCurveUsed.store(static_cast<int>(r.arg), std::memory_order_release);
                 break;
+            case ReqKind::LoseImu:
+                if (s.snap.state == RunState::Disabled && !Lsm6dsv16x::loseSetup(r.arg != 0)) ++s.snap.imu.spiErrors;
+                break;
             case ReqKind::TestCurrent:
                 if ((s.snap.state != RunState::Disabled && s.snap.state != RunState::Test) || measuring(s.snap)) break;
                 s.testL  = fminf(fmaxf(r.left, -kTestCurrentMaxA), kTestCurrentMaxA);
@@ -746,9 +795,11 @@ SBR_HOT void controlTask(void *)
         handleRequests(s);
         s.blend.step(s.snap.target, s.snap.params, nowMs());
         const uint32_t t0 = now();
-        drainFifo(s);
+        if (!s.recovery.settingUp()) drainFifo(s);
+        else s.pairsThisDrain = s.spiUs = 0;
+        const bool imuOut = recoverImu(s);
         const uint32_t t1 = now();
-        s.noImuCycles = s.pairsThisDrain > 0 ? 0 : s.noImuCycles + 1;
+        s.noImuCycles = s.pairsThisDrain > 0 && !imuOut ? 0 : s.noImuCycles + 1;
         drainCan(s);
         const uint32_t t2 = now();
         updateWheels(s);
@@ -850,6 +901,8 @@ bool ControlTask::whoAmI(uint32_t n, WhoAmIResult &out)
     }
     return false;
 }
+
+bool ControlTask::loseImu(bool corrupt) { return send({ReqKind::LoseImu, corrupt ? 1u : 0u, 0}); }
 
 bool ControlTask::zero(float &newMountPitch, float target)
 {

@@ -8,3 +8,5 @@ __pycache__/
 /sbr-*.json
 test-results/**/*.json.gz
 test-results/**/sbr-*.json
+# The robot's boot log is in these, with its Wi-Fi password.
+test-results/imu-recovery/*.log

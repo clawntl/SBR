@@ -83,6 +83,17 @@ void checkNode(const DriverLink &l, Node &n, bool balancing)
     }
 }
 
+// The IMU was silent and is set up again (spec §5.5): what was found, with
+// its registers from 0x01 on, to tell noise from a loose contact.
+void logImuBack(const ControlTask::ImuBack &b)
+{
+    Serial.printf("IMU: back after %.1f s, set up again (%lu so far): %s\n", b.silentMs * 1e-3f,
+                  static_cast<unsigned long>(b.count), imuLossName(b.loss));
+    Serial.printf("IMU: registers 0x%02X on, as found:", ImuRegs::kFirst);
+    for (const uint8_t v : b.regs.v) Serial.printf(" %02X", v);
+    Serial.println();
+}
+
 void supervisorTask(void *)
 {
     TickType_t wake   = xTaskGetTickCount();
@@ -90,6 +101,7 @@ void supervisorTask(void *)
     RunState state    = RunState::Disabled;
     bool wasOff       = false;
     uint32_t offMs    = 0;
+    uint32_t imuBack  = 0;
 
     for (;;) {
         vTaskDelayUntil(&wake, pdMS_TO_TICKS(kPeriodMs));
@@ -106,6 +118,10 @@ void supervisorTask(void *)
 
         ControlTask::Snapshot s;
         if (!ControlTask::read(s)) continue;
+        if (s.imuBack.count != imuBack) {
+            imuBack = s.imuBack.count;
+            logImuBack(s.imuBack);
+        }
         if (s.state != state) {
             Serial.printf("BALANCE: %s -> %s", runStateName(state), runStateName(s.state));
             if (s.state == RunState::Tripped) Serial.printf(" (gate 0x%03X)", s.tripGate);

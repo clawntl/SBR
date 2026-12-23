@@ -98,7 +98,7 @@ it up and hold it still.
 | Turns by itself | Pause, let it rest leaning on its ring, then **Tune, IMU, Zero…** and don't touch it for 3 s |
 | Won't start its motors | Driver lights orange: charge the battery. Magenta: set the battery type and cells (Drivers, Power). Or press **Start motors** |
 | Stops by itself and lies down | "Battery empty": charge it; it won't start again until then. "Wheels ran away": it was lifted, or its wheels spun or slipped; stand it up and Resume |
-| Loses its IMU (bright red light) | A known loose connection on the IMU breakout until the controller PCB; reseat it |
+| Loses its IMU (bright red light) | A known fault until the controller PCB. It comes back by itself (0.15.0): stand it up and Resume. If the light stays red, check that the ESP32-S31 sits firmly in its header, then the IMU's wires |
 
 ## Battery type
 

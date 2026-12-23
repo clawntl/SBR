@@ -14,6 +14,7 @@
 #include "control/BatteryGuard.h"
 #include "est/AccelCal.h"
 #include "est/GyroZero.h"
+#include "imu/ImuRecovery.h"
 
 struct ControlSample;
 
@@ -79,6 +80,14 @@ struct GyroZeroStatus {
     float bias[3];    // rad/s, sensor mounting (before the offset), as stored
 };
 
+// The IMU set up again after it went silent (spec §5.5).
+struct ImuBack {
+    uint32_t count;     // times since start
+    uint32_t silentMs;  // how long it was gone, the last time
+    ImuLoss loss;       // what was found, the last time
+    ImuRegs regs;       // its registers as found, once it answered
+};
+
 // One still pose for the accelerometer calibration (`accelcal add`): a
 // GyroZero run for its mean accel. Only while Disabled.
 struct AccelPoseStatus {
@@ -123,6 +132,7 @@ struct Snapshot {
     CycleParts parts;                  // where the cycle time goes, since timingReset
     GyroZeroStatus gyroZero;
     AccelPoseStatus accelPose;
+    ImuBack imuBack;
     uint32_t zeroAck;     // id of the last `zero` request done
 };
 
@@ -159,6 +169,10 @@ bool requestDiag(bool on);
 // `imuid n`: n WHO_AM_I reads done by the control task (it owns SPI). Blocks
 // the caller (console) until done or timeout. False on timeout.
 bool whoAmI(uint32_t n, WhoAmIResult &out);
+
+// `imulose`: the IMU loses its set-up on purpose (Lsm6dsv16x::loseSetup), to
+// test bringing it back (spec §5.5). Ignored unless Disabled.
+bool loseImu(bool corrupt);
 
 // `zero [deg]`: changes the mounting offset so theta = target (rad) now.
 // Blocks until done; returns the new offset (rad). False on timeout.

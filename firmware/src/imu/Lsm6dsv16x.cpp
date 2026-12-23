@@ -111,75 +111,149 @@ bool Lsm6dsv16x::readWhoAmI(uint8_t &id)
 }
 
 namespace {
-int8_t gFreqFine = 0;
 
-// Logs and returns false if an ST driver call failed.
-bool step(int32_t ret, const char *what)
-{
-    if (ret != 0) Serial.printf("IMU: %s failed (%ld)\n", what, static_cast<long>(ret));
-    return ret == 0;
-}
+using Step = ImuRecovery::StepResult;
+
+int8_t gFreqFine = 0;
+// Its registers after a reset, and set up: from the first set-up at start-up.
+ImuRegs gDefaults, gConfigured;
+bool gHaveRegs = false;
+
+Step done(int32_t ret) { return ret == 0 ? Step::Ok : Step::Failed; }
+
+// The set-up (spec §5.1), in order: configure() runs it at start-up, the
+// control task a step per cycle when the IMU lost it (§5.5). So no waiting in
+// here; a step that isn't finished says Busy and runs again.
+struct ConfigStep {
+    const char *name;
+    Step (*run)(const stmdev_ctx_t *c);
+};
+
+const ConfigStep kConfig[] = {
+    // 1. Software reset, then wait for it to complete (as ST's
+    // lsm6dsv16x_sw_reset, which waits inside).
+    {"power down", [](auto *c) {
+         return done(lsm6dsv16x_set_xl_data_rate(c, LSM6DSV16X_ODR_OFF) |
+                     lsm6dsv16x_set_gy_data_rate(c, LSM6DSV16X_ODR_OFF));
+     }},
+    {"software reset", [](auto *c) {
+         lsm6dsv16x_ctrl3_t r = {};
+         r.sw_reset           = 1;
+         return done(lsm6dsv16x_write_reg(c, LSM6DSV16X_CTRL3, reinterpret_cast<uint8_t *>(&r), 1));
+     }},
+    {"reset done", [](auto *c) {
+         lsm6dsv16x_ctrl3_t r = {};
+         if (lsm6dsv16x_read_reg(c, LSM6DSV16X_CTRL3, reinterpret_cast<uint8_t *>(&r), 1) != 0) return Step::Failed;
+         return r.sw_reset ? Step::Busy : Step::Ok;
+     }},
+    {"read the start-up values", [](auto *) {
+         return gHaveRegs || Lsm6dsv16x::readRegs(gDefaults) ? Step::Ok : Step::Failed;
+     }},
+    // Interface: push-pull, active-high interrupt pins; I2C/I3C off (SPI only).
+    {"IF_CFG", [](auto *c) {
+         lsm6dsv16x_if_cfg_t r = {};
+         if (lsm6dsv16x_read_reg(c, LSM6DSV16X_IF_CFG, reinterpret_cast<uint8_t *>(&r), 1) != 0) return Step::Failed;
+         r.pp_od           = 0;
+         r.h_lactive       = 0;
+         r.i2c_i3c_disable = 1;
+         return done(lsm6dsv16x_write_reg(c, LSM6DSV16X_IF_CFG, reinterpret_cast<uint8_t *>(&r), 1));
+     }},
+    // 2. BDU on, auto-increment on.
+    {"BDU", [](auto *c) { return done(lsm6dsv16x_set_block_data_update(c, PROPERTY_ENABLE)); }},
+    {"auto-increment", [](auto *c) { return done(lsm6dsv16x_set_auto_increment(c, PROPERTY_ENABLE)); }},
+    // 3, 4. Full scales.
+    {"accel +-8 g", [](auto *c) { return done(lsm6dsv16x_set_xl_full_scale(c, LSM6DSV16X_8g)); }},
+    {"gyro +-2000 dps", [](auto *c) { return done(lsm6dsv16x_set_gy_full_scale(c, LSM6DSV16X_2000dps)); }},
+    // 6. SFLP at 480 Hz, nothing of it in the FIFO: its gravity vector goes in
+    // only for Stage 3's diagnostics (setGravityBatch, `diag on`).
+    {"SFLP 480 Hz", [](auto *c) { return done(lsm6dsv16x_set_sflp_data_rate(c, LSM6DSV16X_SFLP_480Hz)); }},
+    {"SFLP enable", [](auto *c) { return done(lsm6dsv16x_set_sflp_game_rotation(c, PROPERTY_ENABLE)); }},
+    {"SFLP batch off", [](auto *c) {
+         const lsm6dsv16x_fifo_sflp_raw_t off = {};
+         return done(lsm6dsv16x_set_fifo_sflp_batch(c, off));
+     }},
+    // 7, 8. FIFO: accel and gyro at 960 Hz, timestamps, watermark, INT1.
+    {"FIFO accel", [](auto *c) { return done(lsm6dsv16x_set_fifo_xl_batch(c, LSM6DSV16X_XL_BATCHED_AT_960Hz)); }},
+    {"FIFO gyro", [](auto *c) { return done(lsm6dsv16x_set_fifo_gy_batch(c, LSM6DSV16X_GY_BATCHED_AT_960Hz)); }},
+    {"timestamp", [](auto *c) { return done(lsm6dsv16x_set_timestamp(c, PROPERTY_ENABLE)); }},
+    {"FIFO timestamp", [](auto *c) { return done(lsm6dsv16x_set_fifo_timestamp_batch(c, LSM6DSV16X_TMSTMP_DEC_1)); }},
+    {"FIFO watermark", [](auto *c) { return done(lsm6dsv16x_set_fifo_watermark(c, Lsm6dsv16x::kFifoWatermarkWords)); }},
+    {"INT1 route", [](auto *c) {
+         lsm6dsv16x_pin_int_route_t int1 = {};
+         int1.fifo_th                    = 1;
+         return done(lsm6dsv16x_set_pin_int1_route(c, &int1));
+     }},
+    {"FIFO continuous", [](auto *c) { return done(lsm6dsv16x_set_fifo_mode(c, LSM6DSV16X_STREAM_MODE)); }},
+    {"accel HP mode", [](auto *c) { return done(lsm6dsv16x_set_xl_mode(c, LSM6DSV16X_XL_HIGH_PERFORMANCE_MD)); }},
+    {"gyro HP mode", [](auto *c) { return done(lsm6dsv16x_set_gy_mode(c, LSM6DSV16X_GY_HIGH_PERFORMANCE_MD)); }},
+    {"INTERNAL_FREQ_FINE", [](auto *c) { return done(lsm6dsv16x_get_odr_cal_reg(c, &gFreqFine)); }},
+    // 5. Accel and gyro 960 Hz. Last, so data starts with everything else in
+    // place, and together, so both start in the same cycle.
+    {"960 Hz", [](auto *c) {
+         return done(lsm6dsv16x_set_xl_data_rate(c, LSM6DSV16X_ODR_AT_960Hz) |
+                     lsm6dsv16x_set_gy_data_rate(c, LSM6DSV16X_ODR_AT_960Hz));
+     }},
+    // Later set-ups must end up the same: noise can corrupt a write.
+    {"read back", [](auto *) {
+         ImuRegs r;
+         if (!Lsm6dsv16x::readRegs(r)) return Step::Failed;
+         if (!gHaveRegs) gConfigured = r;
+         gHaveRegs = true;
+         return r == gConfigured ? Step::Ok : Step::Failed;
+     }},
+};
+constexpr int kConfigSteps = sizeof(kConfig) / sizeof(kConfig[0]);
+
 }  // namespace
+
+int Lsm6dsv16x::configSteps() { return kConfigSteps; }
+
+ImuRecovery::StepResult Lsm6dsv16x::configStep(int i)
+{
+    return i >= 0 && i < kConfigSteps ? kConfig[i].run(&gCtx) : Step::Failed;
+}
+
+bool Lsm6dsv16x::loseSetup(bool corrupt)
+{
+    if (corrupt) return lsm6dsv16x_set_xl_data_rate(&gCtx, LSM6DSV16X_ODR_OFF) == 0;
+    lsm6dsv16x_func_cfg_access_t r = {};
+    r.sw_por                       = 1;
+    return lsm6dsv16x_write_reg(&gCtx, LSM6DSV16X_FUNC_CFG_ACCESS, reinterpret_cast<uint8_t *>(&r), 1) == 0;
+}
+
+bool Lsm6dsv16x::readRegs(ImuRegs &r)
+{
+    return lsm6dsv16x_read_reg(&gCtx, ImuRegs::kFirst, r.v, ImuRegs::kCount) == 0;
+}
+
+bool Lsm6dsv16x::identify(ImuLoss &loss, ImuRegs &regs)
+{
+    uint8_t id = 0;
+    if (!readWhoAmI(id) || id != LSM6DSV16X_ID || !readRegs(regs)) {
+        // A corrupted write can leave another register bank selected, which
+        // hides WHO_AM_I: back to the main one for the next try.
+        lsm6dsv16x_set_mem_bank(&gCtx, LSM6DSV16X_MAIN_MEM_BANK);
+        return false;
+    }
+    loss = imuLoss(regs, gDefaults, gConfigured);
+    return true;
+}
 
 bool Lsm6dsv16x::configure()
 {
-    const stmdev_ctx_t *c = &gCtx;
-    bool ok = true;
-
-    // 1. Software reset, then wait for it to complete (the driver polls).
-    ok &= step(lsm6dsv16x_sw_reset(c), "software reset");
-    vTaskDelay(pdMS_TO_TICKS(2));
-
-    // Interface: push-pull, active-high interrupt pins; I2C/I3C off (SPI only).
-    lsm6dsv16x_if_cfg_t ifCfg = {};
-    ok &= step(lsm6dsv16x_read_reg(c, LSM6DSV16X_IF_CFG, reinterpret_cast<uint8_t *>(&ifCfg), 1),
-               "read IF_CFG");
-    ifCfg.pp_od           = 0;
-    ifCfg.h_lactive       = 0;
-    ifCfg.i2c_i3c_disable = 1;
-    ok &= step(lsm6dsv16x_write_reg(c, LSM6DSV16X_IF_CFG, reinterpret_cast<uint8_t *>(&ifCfg), 1),
-               "write IF_CFG");
-
-    // 2. BDU on, auto-increment on.
-    ok &= step(lsm6dsv16x_set_block_data_update(c, PROPERTY_ENABLE), "BDU");
-    ok &= step(lsm6dsv16x_set_auto_increment(c, PROPERTY_ENABLE), "auto-increment");
-
-    // 3, 4. Full scales.
-    ok &= step(lsm6dsv16x_set_xl_full_scale(c, LSM6DSV16X_8g), "accel +-8 g");
-    ok &= step(lsm6dsv16x_set_gy_full_scale(c, LSM6DSV16X_2000dps), "gyro +-2000 dps");
-
-    // 6. SFLP at 480 Hz, nothing of it in the FIFO: its gravity vector goes in
-    // only for Stage 3's diagnostics (setGravityBatch, `diag on`).
-    ok &= step(lsm6dsv16x_set_sflp_data_rate(c, LSM6DSV16X_SFLP_480Hz), "SFLP 480 Hz");
-    ok &= step(lsm6dsv16x_set_sflp_game_rotation(c, PROPERTY_ENABLE), "SFLP enable");
-    lsm6dsv16x_fifo_sflp_raw_t sflp = {};
-    ok &= step(lsm6dsv16x_set_fifo_sflp_batch(c, sflp), "SFLP batch off");
-
-    // 7, 8. FIFO: accel and gyro at 960 Hz, timestamps, watermark, INT1.
-    ok &= step(lsm6dsv16x_set_fifo_xl_batch(c, LSM6DSV16X_XL_BATCHED_AT_960Hz), "FIFO accel");
-    ok &= step(lsm6dsv16x_set_fifo_gy_batch(c, LSM6DSV16X_GY_BATCHED_AT_960Hz), "FIFO gyro");
-    ok &= step(lsm6dsv16x_set_timestamp(c, PROPERTY_ENABLE), "timestamp");
-    ok &= step(lsm6dsv16x_set_fifo_timestamp_batch(c, LSM6DSV16X_TMSTMP_DEC_1), "FIFO timestamp");
-    ok &= step(lsm6dsv16x_set_fifo_watermark(c, kFifoWatermarkWords), "FIFO watermark");
-    lsm6dsv16x_pin_int_route_t int1 = {};
-    int1.fifo_th = 1;
-    ok &= step(lsm6dsv16x_set_pin_int1_route(c, &int1), "INT1 route");
-    ok &= step(lsm6dsv16x_set_fifo_mode(c, LSM6DSV16X_STREAM_MODE), "FIFO continuous");
-
-    // 5. Accel and gyro 960 Hz, high-performance. Last, so data starts with
-    // everything else in place.
-    ok &= step(lsm6dsv16x_set_xl_mode(c, LSM6DSV16X_XL_HIGH_PERFORMANCE_MD), "accel HP mode");
-    ok &= step(lsm6dsv16x_set_gy_mode(c, LSM6DSV16X_GY_HIGH_PERFORMANCE_MD), "gyro HP mode");
-    ok &= step(lsm6dsv16x_set_xl_data_rate(c, LSM6DSV16X_ODR_AT_960Hz), "accel 960 Hz");
-    ok &= step(lsm6dsv16x_set_gy_data_rate(c, LSM6DSV16X_ODR_AT_960Hz), "gyro 960 Hz");
-
-    ok &= step(lsm6dsv16x_get_odr_cal_reg(c, &gFreqFine), "read INTERNAL_FREQ_FINE");
-
-    Serial.printf("IMU: %s: +-8 g, +-2000 dps, 960 Hz HP, SFLP 480 Hz (not batched), FIFO wtm %u, "
+    for (int i = 0, busy = 0; i < kConfigSteps;) {
+        const Step r = configStep(i);
+        if (r == Step::Failed || (r == Step::Busy && ++busy >= ImuRecovery::kMaxBusy)) {
+            Serial.printf("IMU: configuration FAILED: %s\n", kConfig[i].name);
+            return false;
+        }
+        if (r == Step::Busy) vTaskDelay(pdMS_TO_TICKS(1));
+        else ++i;
+    }
+    Serial.printf("IMU: configured: +-8 g, +-2000 dps, 960 Hz HP, SFLP 480 Hz (not batched), FIFO wtm %u, "
                   "freq fine %d (ODR %.2f Hz)\n",
-                  ok ? "configured" : "configuration FAILED", kFifoWatermarkWords, gFreqFine,
-                  kOdrHz * (1.0f + 0.0013f * gFreqFine));
-    return ok;
+                  kFifoWatermarkWords, gFreqFine, kOdrHz * (1.0f + 0.0013f * gFreqFine));
+    return true;
 }
 
 int8_t Lsm6dsv16x::freqFine() { return gFreqFine; }

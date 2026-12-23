@@ -1,0 +1,13 @@
+Firmware 0.15.1, tilt +77.83 deg
+imulose 1: ok, back after 0.4 s, "it had lost power", tilt +77.80 deg (-0.03)
+imulose 2: ok, back after 0.4 s, "it had lost power", tilt +77.97 deg (+0.14)
+imulose 3: ok, back after 0.4 s, "it had lost power", tilt +77.95 deg (+0.12)
+imulose 4: ok, back after 0.4 s, "it had lost power", tilt +77.96 deg (+0.13)
+imulose 5: ok, back after 0.4 s, "it had lost power", tilt +77.81 deg (-0.02)
+imulose corrupt 1: ok, back after 0.4 s, "its settings were corrupted", tilt +77.77 deg (-0.06)
+imulose corrupt 2: ok, back after 0.4 s, "its settings were corrupted", tilt +77.87 deg (+0.03)
+imulose corrupt 3: ok, back after 0.4 s, "its settings were corrupted", tilt +77.88 deg (+0.05)
+imulose corrupt 4: ok, back after 0.4 s, "its settings were corrupted", tilt +77.89 deg (+0.06)
+imulose corrupt 5: ok, back after 0.4 s, "its settings were corrupted", tilt +77.80 deg (-0.03)
+Afterwards: 962.2 samples/s of 962.5: ok
+PASS: 10 of 10 came back right

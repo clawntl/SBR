@@ -7,6 +7,7 @@
 
 #include <stdint.h>
 
+#include "imu/ImuRecovery.h"
 #include "lsm6dsv16x_reg.h"
 
 namespace Lsm6dsv16x {
@@ -31,7 +32,7 @@ bool readWhoAmI(uint8_t &id);
 // Software reset and the §5.1 configuration: +-8 g, +-2000 dps, 960 Hz
 // high-performance, SFLP at 480 Hz (nothing batched unless setGravityBatch),
 // FIFO in continuous mode with accel, gyro and timestamps, watermark 2,
-// INT1 = FIFO threshold (push-pull, active high). Logs each failed step.
+// INT1 = FIFO threshold (push-pull, active high). Logs a failed step.
 bool configure();
 
 // INTERNAL_FREQ_FINE, read by configure(): the IMU's clock is off by
@@ -39,6 +40,18 @@ bool configure();
 int8_t freqFine();
 
 // --- Control task only (it holds the SPI bus) ---
+
+// Bringing it back when it went silent (ImuRecovery.h, spec §5.5): what
+// happened to it (false: WHO_AM_I or the bus is wrong), then the set-up of
+// configure() a step at a time, without waiting or logging.
+bool readRegs(ImuRegs &r);
+bool identify(ImuLoss &loss, ImuRegs &regs);
+int configSteps();
+ImuRecovery::StepResult configStep(int i);
+// `imulose`: takes the set-up away on purpose, to test bringing it back. As
+// losing power would (its power-on reset), or (corrupt) as a write it was never
+// sent: the accelerometer off.
+bool loseSetup(bool corrupt);
 
 // Takes the SPI bus for good, so transactions skip the bus lock.
 bool acquireBus();

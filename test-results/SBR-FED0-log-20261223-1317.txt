@@ -1,0 +1,26 @@
+1:15:58 PM  page   Connected
+1:16:00 PM  page   Start motors
+1:16:03 PM  robot  Paused
+1:16:03 PM  page   Resume
+1:16:03 PM  robot  Waiting to be held upright
+1:16:06 PM  robot  Balancing
+1:16:14 PM  robot  IMU not answering
+1:16:14 PM  robot  Lying down or fallen
+1:16:17 PM  page   Resume (gamepad)
+1:16:17 PM  robot  Waiting to be held upright
+1:16:18 PM  robot  Balancing
+1:16:25 PM  robot  Lying down or fallen
+1:16:27 PM  page   Resume (gamepad)
+1:16:27 PM  robot  Waiting to be held upright
+1:16:31 PM  robot  Balancing
+1:16:38 PM  robot  IMU not answering
+1:16:38 PM  robot  Lying down or fallen
+1:16:41 PM  page   Resume (gamepad)
+1:16:41 PM  robot  Waiting to be held upright
+1:16:42 PM  robot  Balancing
+1:16:52 PM  page   Pause (gamepad)
+1:16:52 PM  robot  Paused
+1:16:55 PM  robot  IMU not answering
+1:16:55 PM  robot  Paused
+1:17:10 PM  robot  Motors not ready
+1:17:11 PM  robot  Paused

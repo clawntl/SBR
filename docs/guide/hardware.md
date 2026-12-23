@@ -17,8 +17,8 @@ What the robot is made of and how it's wired. Exact values: [implementation-plan
 | 3S 18650 Li-ion | Battery | Fitted; the first runs were on a current-limited bench supply |
 | INA226 (later) | Battery monitor | Not fitted; GPIO50/51 kept for it |
 
-Today the controller is on a **protoboard**. A controller PCB will replace it; it also fixes the IMU breakout's
-loose connection (if IMU data drops out the light goes bright red).
+Today the controller is on a **protoboard**. A controller PCB will replace it; it also does away with
+the ESP32-S31's plug-in header, whose bad contact makes the IMU drop out after a knock (the light goes bright red).
 
 ## Power
 
@@ -67,6 +67,21 @@ mapped to these by a fixed matrix found in Stage 2.
 **Read path:** the INT1 interrupt (in IRAM) wakes the control task, which reads the FIFO status, burst-reads every
 7-byte word (tag + 6 data bytes) and decodes it by tag. Normally exactly one accel/gyro pair per cycle; more than 2
 cycles' worth at once is counted as an overrun.
+
+**If it goes silent** (0.15.0): the motors are cut after 3 cycles without data. After 250 ms the firmware sets the IMU up
+again by itself, a step per cycle, and keeps trying every 250 ms until it answers; the tilt then starts again from
+gravity. It takes about 0.4 s once the IMU answers, and the robot waits for **Resume**. The page's log says what was
+found:
+
+| Log | Likely cause |
+|---|---|
+| It wasn't answering | Its connection or power was still broken |
+| It had lost power | Its power dipped (a loose contact), or a static discharge |
+| It had reset itself | Noise on the SPI wires |
+| Its settings were corrupted | Noise, or a loose contact on the SPI wires |
+| Its settings were intact | The FIFO or the interrupt was stuck |
+
+Spec: [§5.5](../implementation-plan.md#55-setting-a-silent-imu-up-again).
 
 ## CAN bus
 

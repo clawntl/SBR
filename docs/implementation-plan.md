@@ -288,6 +288,28 @@ Added 0.13.0 (user, 2026-12-22, roadmap W-29), for the Stage 3 jig error (C-6): 
 - **Cost:** one subtraction and one multiplication per axis per sample on the control task; the fit runs on the console task.
 - Code: `firmware/src/est/AccelCal.h`; unit tests `test/test_accel_cal` (six faces, the jig alone, the ±90° error going away, noise, a bent pose, refusals). Guided: `tools/stage3_test.py --tests accelcal,angle`.
 
+### 5.5 Setting a silent IMU up again
+
+Added 0.15.0 (user, 2026-12-23, roadmap W-32). After a knock, or a touch on the ESP32-S31, the IMU could stay silent until a restart; the ESP32's RESET button alone, with the IMU still powered, brought it back. So it had lost its set-up, which until then was only written at start-up.
+
+- **When:** no accel + gyro pair for 250 ms (`ImuRecovery::kSilentMs`; the dropouts that end by themselves last about 0.1 s) and the state isn't `Active`. The gate has cut the motors after 3 cycles without data (§7.7), so a balancing robot is `Tripped` long before.
+- **What happened to it:** WHO_AM_I, then registers 0x01–0x19 in one read, compared with two copies kept from start-up: just after the software reset, and set up.
+
+| Found | Means | Points to |
+|---|---|---|
+| WHO_AM_I wrong | "it wasn't answering" | Connection or power still broken. Tries again every 250 ms |
+| Same as after a reset, IF_CFG (0x03) 0 | "it had lost power" | Its power dipped (loose contact), or a static discharge |
+| Same as after a reset, IF_CFG as set up | "it had reset itself" | A stray write to its reset bit: noise. A software reset leaves IF_CFG as it was, only losing power clears it (measured 2026-12-23) |
+| Neither copy | "its settings were corrupted" | A write it was never sent: noise or a loose contact on the SPI lines |
+| Same as set up | "its settings were intact" | FIFO or INT1 stuck |
+
+- **Set-up:** the steps of §5.1, the same table start-up uses (`Lsm6dsv16x::configStep`), one per control cycle (3 ms each without INT1, 24 steps), so the 0 A frames to the drivers never stop (they time out after 100 ms). Then the registers are read back and must match the copy from start-up. A failed step starts again after 250 ms.
+- **Back:** after 48 samples (50 ms), until which the gate still counts it as silent; the same at start-up, where the first samples put θ up to 11° off for about 3 s (measured 2026-12-23). The tilt then starts again from gravity, as the robot can have been moved; the gyro bias, calibration and mounting offset stay; heading starts from 0. About 0.4 s in all from the last sample.
+- **Never resumes by itself** from `Tripped`: someone has to press Resume. If Resume was pressed while it was silent, the state is `Waiting` and it starts once held upright, as always.
+- **Told:** a notice on every page and its log ("IMU back after 0.4 s: it had lost power"); on the console also the registers as found.
+- **Test** (0.15.1): `imulose` takes the set-up away as losing power would (`SW_POR`), `imulose corrupt` as a stray write (the accelerometer off); only while `Disabled`. `tools/imu_recovery_test.py` does each five times over USB (batteries out, resting still) and checks that it is back within 1 s, gives the right reason, reads the same tilt within 0.5°, and samples at the full rate afterwards.
+- Code: `firmware/src/imu/ImuRecovery.h` (when and what), `Lsm6dsv16x.cpp`, `ControlTask.cpp` (`recoverImu`); unit tests `test/test_imu_recovery`.
+
 ---
 
 ## 6. Estimator
@@ -576,6 +598,7 @@ With one device nothing changes: it is the owner and nothing about people shows.
 | `canloop` | 1 | Self-test in loopback mode |
 | `stream e` | 3 | `roll;pitch;yaw` in degrees from our filter (λ, θ, ψ), 50 Hz, for `tools/stage3_test.py` (and IMU-Visualiser's Euler mode). `stream q` (the SFLP quaternion, Stage 2's axis check) was removed in 0.12.0 |
 | `stream off` | 2 | Stop streaming |
+| `imulose [corrupt]` | — | Makes the IMU lose its set-up on purpose, to test setting it up again (§5.5). Only while `Disabled` |
 | `diag on/off` | 3 | Stage 3's diagnostics: θ without lever-arm compensation (a second gravity filter) and θ_sflp from the SFLP gravity vector, in `imu` and `peak`. Off from start-up (0.12.0); `peak start` and `tools/stage3_test.py` turn it on |
 | `bin on/off` | 5 | Binary telemetry |
 | `balance` | 7 | `Waiting`, then `Active` once held upright; also after a trip |

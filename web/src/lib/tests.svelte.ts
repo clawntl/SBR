@@ -204,7 +204,8 @@ async function run(test: TestFile): Promise<void> {
         goOnline();
       } else if (kind === "drive") {
         // A short break in balancing (the IMU dropping out for 0.1 s, H-1) is
-        // ridden over and noted; longer than DRIVE_GAP_MS stops the test.
+        // ridden over and noted; longer than DRIVE_GAP_MS stops the test, or
+        // with "else": "continue" only this step, so its recording is kept.
         const c = (v: unknown) => Math.max(-1, Math.min(1, +(v as number) || 0));
         const d = s.drive as unknown[];
         let since = live.t?.state === "balancing" ? 0 : performance.now(), breaks = 0;
@@ -216,6 +217,7 @@ async function run(test: TestFile): Promise<void> {
             since = performance.now();
             breaks++;
           } else if (performance.now() - since > DRIVE_GAP_MS) {
+            if (s.else === "continue") throw new Error("it stopped balancing");
             stopTest("it stopped balancing");
           }
         });
