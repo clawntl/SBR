@@ -25,6 +25,15 @@ export class People {
     this.version++;
   }
 
+  /** The robot restarted: only what it keeps in NVS is left (the password, the remembered devices). */
+  reboot() {
+    this.devs = [];
+    this.owner = this.driver = this.tuner = null;
+    this.ask = null;
+    this.tries = 0; this.lockUntil = 0;
+    this.version++;
+  }
+
   present(d) { return !!d && d.conns > 0 && this.devs.includes(d); }
   listed(d) { return !!d && this.devs.includes(d) && (d.conns > 0 || d === this.owner); }
   canTakeOver(now) { return !this.owner || (this.owner.conns === 0 && now - this.owner.goneAt >= GONE_MS); }

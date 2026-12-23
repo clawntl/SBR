@@ -752,6 +752,12 @@ export function simRobot(repo) {
         robot.battFixed = v > 0;
         if (v > 0) robot.batt = v; else robot.batt = 11.4;
         res.end("ok");
+      } else if (url === "/sim/battery-pulled" && req.method === "POST") {  // gone without a goodbye, back after ?ms=2000
+        robot.down = Date.now() + (parseFloat(new URL(req.url, "http://x").searchParams.get("ms")) || 2000);
+        for (const c of [...robot.clients]) c.vanish();
+        robot.people.reboot();
+        robot.setState("paused");
+        res.end("ok");
       } else if (url === "/sim/drop-hello" && req.method === "POST") {  // the next hello is lost (the page must say it again)
         robot.dropHello = true;
         res.end("ok");

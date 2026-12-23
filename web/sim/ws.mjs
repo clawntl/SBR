@@ -9,7 +9,8 @@ const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
 /**
  * Accepts an HTTP upgrade request. Returns a connection with send(text),
- * close(), and the handlers onText(string), onBinary(Buffer), onClose().
+ * close(), vanish() (goes silent without a goodbye, as a robot whose battery is
+ * pulled), and the handlers onText(string), onBinary(Buffer), onClose().
  */
 export function acceptWebSocket(req, socket) {
   const key = req.headers["sec-websocket-key"];
@@ -42,8 +43,12 @@ export function acceptWebSocket(req, socket) {
   conn.send = (text) => { if (conn.open) socket.write(frame(0x1, Buffer.from(text))); };
   conn.close = () => { if (conn.open) socket.write(frame(0x8, Buffer.alloc(0))); end(); };
 
+  let gone = false;
+  conn.vanish = () => { gone = true; if (conn.open) { conn.open = false; conn.onClose(); } };
+
   let buf = Buffer.alloc(0);
   socket.on("data", (data) => {
+    if (gone) return;
     buf = Buffer.concat([buf, data]);
     for (;;) {
       if (buf.length < 2) return;

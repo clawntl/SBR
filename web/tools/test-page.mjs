@@ -34,7 +34,8 @@ const FAKE_PAD = `
 const KEEP_ME = `(() => { const k = ["sbr.id", "sbr.ownerKey"].map((x) => [x, localStorage.getItem(x)]); localStorage.clear();
   for (const [x, v] of k) if (v !== null) localStorage.setItem(x, v); })();`;
 const ERRORS = `window.__errs = []; addEventListener("error", (e) => __errs.push(e.message));
-  addEventListener("unhandledrejection", (e) => __errs.push(String(e.reason)));`;
+  addEventListener("unhandledrejection", (e) => __errs.push(String(e.reason)));
+  window.__socks = []; window.WebSocket = class extends WebSocket { constructor(...a) { super(...a); if (String(a[0]).endsWith("/ws")) __socks.push(this); } };`;
 
 const { page, close } = await launch();
 // Clicks the first visible button whose text starts with this (inside scope).
@@ -281,6 +282,27 @@ try {
   await page.goto(`${base}/#drive`, 300);
   await sleep(4000);  // the previous load's connection has closed by then
   check("people: a lost hello is said again, still the owner", (await sim()).people.ownerHere);
+
+  // ---- The battery pulled and put back, the page left open: the old connection gets no goodbye, so
+  // the browser holds its close event back for a minute. The page must be back long before that.
+  const online = () => page.eval(`!!document.querySelector(".conn.on")`);
+  const back = async () => (await sim()).people.ownerHere && await online();
+  await post("/sim/battery-pulled?ms=2000");
+  check("battery pulled: the page says it's offline", await until(async () => !(await online()), 6000));
+  check("battery pulled: back by itself, still the owner", await until(back, 8000));
+  await post("/sim/battery-pulled?ms=4500");
+  await until(async () => !(await online()), 6000);
+  await page.eval(`document.dispatchEvent(new Event("visibilitychange"))`);  // back from the phone's sign-in page
+  check("battery pulled: back again after leaving the page", await until(back, 8000));
+  // The old connection's close event, which the browser holds back for a minute: now, so the test needn't wait
+  await page.eval(`__socks.slice(0, -1).forEach((s) => s.dispatchEvent(new CloseEvent("close")))`);
+  await sleep(300);
+  check("battery pulled: the old connection's late close changes nothing", await online()
+    && await page.eval(`__socks.length >= 3 && __socks.at(-1).readyState === 1`));
+  await page.click(".pausebig button");
+  check("battery pulled: Resume works", await until(async () => (await sim()).state === "balancing", 3000));
+  await page.click(".pausebig button");
+  await until(async () => (await sim()).state === "paused", 1500);
 
   // ---- Phone upright: everything on one screen
   await page.device("pixel6");

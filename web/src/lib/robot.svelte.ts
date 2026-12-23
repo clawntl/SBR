@@ -76,7 +76,7 @@ let offlineUntil = 0;
 export function goOffline(ms: number): void {
   offlineUntil = Date.now() + ms;
   log(`Offline for ${Math.round(ms / 1000)} s (test)`);
-  ws?.close();
+  drop();
 }
 
 /** Ends an `offline` step early (a stopped test). */
@@ -130,27 +130,38 @@ function receive(msg: Message): void {
   handlers.get("*")?.forEach((fn) => fn(msg));
 }
 
+/** Gives up on the connection now, without waiting for the browser's close
+ *  event: with the robot gone (battery pulled) nothing answers the close, and
+ *  the browser holds that event back for a minute. */
+function drop(): void {
+  const old = ws;
+  ws = null;
+  old?.close();
+  if (robot.connected) log("Connection lost");
+  robot.connected = false;
+  lastState = "";
+  scheduleReconnect();
+}
+
 export function connect(): void {
   if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
   if (Date.now() < offlineUntil) { scheduleReconnect(); return; }
   triedAt = Date.now();
-  ws = new WebSocket(`ws://${location.host}/ws`);
-  ws.binaryType = "arraybuffer";
-  ws.onopen = () => {
+  // Each socket's events count only while it is the current one: a dropped
+  // one's close can come long after the next has connected.
+  const s = ws = new WebSocket(`ws://${location.host}/ws`);
+  s.binaryType = "arraybuffer";
+  s.onopen = () => {
+    if (s !== ws) return;
     retryDelay = 500;
     lastMsg = Date.now();
     robot.connected = true;
     connectHooks.forEach((fn) => fn());
     log("Connected");
   };
-  ws.onclose = () => {
-    if (robot.connected) log("Connection lost");
-    robot.connected = false;
-    lastState = "";
-    scheduleReconnect();
-  };
-  ws.onerror = () => ws?.close();
-  ws.onmessage = (evt) => {
+  s.onclose = () => { if (s === ws) drop(); };
+  s.onmessage = (evt) => {
+    if (s !== ws) return;
     lastMsg = Date.now();
     if (typeof evt.data !== "string") return;
     let msg: Message;
@@ -161,10 +172,23 @@ export function connect(): void {
 
 // Telemetry comes 10 times a second, so a connection that has gone quiet
 // (phone asleep, robot reset, a captive-portal sheet freezing the socket) is
-// closed and reopened rather than left hanging. So is a try that gets no
+// dropped and opened again rather than left hanging. So is a try that gets no
 // answer: one made while the Wi-Fi was away can hang long after it is back.
-setInterval(() => {
-  if (isOpen() && Date.now() - lastMsg > 3500) ws!.close();
-  else if (ws?.readyState === WebSocket.CONNECTING && Date.now() - triedAt > 6000) ws.close();
-}, 1000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) connect(); });
+function dropIfDead(): void {
+  if (isOpen() ? Date.now() - lastMsg > 3500 : ws?.readyState === WebSocket.CONNECTING && Date.now() - triedAt > 6000) drop();
+}
+setInterval(dropIfDead, 1000);
+
+// Back on the page, or the phone back on a network: try now, not at the next
+// retry. A try made before that may have gone out over mobile data, so start again.
+function tryNow(): void {
+  if (document.hidden) return;
+  dropIfDead();
+  if (ws?.readyState === WebSocket.CONNECTING && Date.now() - triedAt > 1000) drop();
+  retryDelay = 500;
+  connect();
+}
+document.addEventListener("visibilitychange", tryNow);
+addEventListener("pageshow", tryNow);
+addEventListener("focus", tryNow);
+addEventListener("online", tryNow);

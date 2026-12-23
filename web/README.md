@@ -85,7 +85,8 @@ the owner password, a pretend device asking to drive (`POST /sim/fake?name=&kind
 messages: the battery running down (`POST /sim/battery?v=8.9` holds it at a
 voltage, no `v` puts it back) and a runaway (`POST /sim/lift`: lifted while it
 balances), a lost hello (`POST /sim/drop-hello`: the page must say it
-again), and the IMU dropping out for 0.15 s (`POST /sim/imu-stall`: a test's drive
+again), the battery pulled and put back (`POST /sim/battery-pulled?ms=2000`:
+gone without a goodbye; the page must connect again), and the IMU dropping out for 0.15 s (`POST /sim/imu-stall`: a test's drive
 step rides over it). `POST /sim/owner-reset` is the console's `owner reset`. The simulated robot answers driver commands,
 firmware uploads, Wi-Fi commands and the people messages like the robot
 (`sim/people.mjs` is `People.h` in JavaScript: keep them in step).
