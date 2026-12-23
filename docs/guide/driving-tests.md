@@ -169,7 +169,7 @@ and 0.2° between front and back (user, bubble level).
 robot disagrees. Standing on two wheels, its side lean λ is the slope across it, so turning on the spot shows the slope: in three of
 the four turning runs λ swings by 0.36 to 0.55° once a turn, the same size as the level says, but with the low side at the LEFT; so
 does what the motors have to push against. If the robot is right, it moved uphill and the carpet's pile did it. One of the two has
-its sign wrong. To settle it: read the level at the same spot, then again turned end for end (that takes out its own error), and check
+its sign wrong. The user won't measure it further (2026-12-23), so it stays open. What would settle it: read the level at the same spot, then again turned end for end (that takes out its own error), and check
 the sign of λ with a card under one wheel. Until then nothing may correct for the slope by λ. The wheels and gyro
 see neither slope nor pile move it; that takes a sensor that sees the floor or the room (roadmap P-12).
 
