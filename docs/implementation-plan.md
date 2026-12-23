@@ -709,8 +709,8 @@ USB alone gives the 5V pin only about 4.6–4.7 V (VBUS through a Schottky), onl
 ### Stage 8: Driving and heading (mode W)
 - **Tasks:** the reference generator with feed-forward (§7.4), `drive`, heading hold. The command source beyond serial is an open decision.
 - **Tests:** 2 m out and back with set-point steps; spin on the spot; push while stopped; heading drift over 5 min. Plot θ against θ_ref during accelerations: the lean should lead the speed change, not lag it.
-- **Acceptance:** returns within 3 cm after a push; heading drift < 2°/min; no overshoot beyond 10 % on a speed step (measured until the target starts to come down again; the surge as it leans back to brake is reported on its own, 2026-12-23).
-- **Accepted by the user 2026-12-17:** driving and heading hold work in use. The numbers above weren't measured then; measured 2026-12-22 (roadmap C-9). Guided test: `tools/web-tests/stage8-driving.json`, `tools/balance_report.py`, [guide](guide/stage7-8-checks.md). Heading drift comes from Stage 7's 5 minutes.
+- **Acceptance:** returns within 3 cm after a push; heading drift < 2°/min; no overshoot beyond 10 % on a speed step (measured until the robot is told to brake, when its target lean turns back; the surge as it leans back is reported on its own, 2026-12-23).
+- **Accepted by the user 2026-12-17:** driving and heading hold work in use. The numbers above weren't measured then. **All checks passed 2026-12-23** on 0.14.0 (roadmap C-9): pushes rest within 1.8 cm, speed steps 3 % and 1 % over, heading drift +0.97°/min (2026-12-22). Guided test: `tools/web-tests/stage8-driving.json`, `tools/balance_report.py`, [guide](guide/stage7-8-checks.md). Heading drift comes from Stage 7's 5 minutes.
 
 ### Stage 9: Ring mode, then extras
 - **Tasks:** mode R controller (§7.3), `pose <deg>`. Then mode changes (wheels ↔ rings) once the trajectory is reviewed with the user. Then whatever the user picks from §11.

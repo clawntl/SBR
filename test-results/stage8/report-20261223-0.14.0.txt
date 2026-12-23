@@ -1,0 +1,33 @@
+== sbr-stage-8-driving-20261223-1256.json: Stage 8 driving, firmware 0.14.0, 2026-12-23T12:56Z
+  settings: kTilt 6.5, kRate 0.5, kSpeed 0.06, kPos 0.12, trim 0.35, accel 0.65, brake 1.5
+  speed curve: 0.20 s, Expo 50 %
+  push-forward:
+    moved +16.7 cm in 0.5 s, leant -12.1 deg, up to 0.27 A per wheel
+    still again 1.7 s after the push, +1.8 cm from its target (-0.2 cm before the push)
+    PASS (back within 3 cm)
+  push-back:
+    moved -19.6 cm in 0.3 s, leant +16.4 deg, up to 0.49 A per wheel
+    still again 1.7 s after the push, -0.3 cm from its target (+2.2 cm before the push)
+    PASS (back within 3 cm)
+  push-forward-turned:
+    moved +16.8 cm in 0.3 s, leant -14.4 deg, up to 0.33 A per wheel
+    still again 1.6 s after the push, +1.3 cm from its target (+0.6 cm before the push)
+    PASS (back within 3 cm)
+  push-back-turned:
+    moved -18.5 cm in 0.3 s, leant +15.4 deg, up to 0.63 A per wheel
+    still again 1.7 s after the push, -0.5 cm from its target (+1.1 cm before the push)
+    PASS (back within 3 cm)
+  At rest, both ways round (what holds it off its target):
+    steady current -0.036 A, turned +171 deg +0.004 A (both wheels together)
+    from the floor (changes sign with it) -0.020 A, from the robot (balance angle, cable) -0.016 A
+  speed steps:
+    forward: asked 0.50 m/s, peak 0.511 m/s (+3 %), leans +88 ms before it speeds up; told to brake 1.1 s after getting there, surges to +23 %; after stopping 0.04 m/s the other way: PASS
+    back: asked 0.50 m/s, peak 0.503 m/s (+1 %), leans +81 ms before it speeds up; told to brake 1.1 s after getting there, surges to +20 %; after stopping 0.07 m/s the other way: PASS
+    at the end +2.8 cm from its target
+  spins: 90 deg/s asked, peaks +103 and -103 deg/s (+15 %); no limit in the spec
+  ---
+  C-9 push-forward: PASS
+  C-9 push-back: PASS
+  C-9 push-forward-turned: PASS
+  C-9 push-back-turned: PASS
+  C-9 speed step: PASS

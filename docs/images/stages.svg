@@ -27,8 +27,8 @@
 <circle cx="742" cy="140" r="24" fill="#dafbe1" stroke="#1a7f37" stroke-width="2"/>
 <text x="742" y="146" font-size="17" fill="#1a7f37" font-weight="700" text-anchor="middle">7</text>
 <text x="742" y="190" font-size="13" fill="#1f2328" font-weight="600" text-anchor="middle">First balance</text>
-<circle cx="838" cy="140" r="24" fill="#fff8c5" stroke="#9a6700" stroke-width="2"/>
-<text x="838" y="146" font-size="17" fill="#9a6700" font-weight="700" text-anchor="middle">8</text>
+<circle cx="838" cy="140" r="24" fill="#dafbe1" stroke="#1a7f37" stroke-width="2"/>
+<text x="838" y="146" font-size="17" fill="#1a7f37" font-weight="700" text-anchor="middle">8</text>
 <text x="838" y="190" font-size="13" fill="#1f2328" font-weight="600" text-anchor="middle">Driving</text>
 <circle cx="934" cy="140" r="24" fill="#f6f8fa" stroke="#57606a" stroke-width="2"/>
 <text x="934" y="146" font-size="17" fill="#57606a" font-weight="700" text-anchor="middle">9</text>
@@ -37,10 +37,8 @@
 <path d="M712 98H868" stroke="#1a7f37" stroke-width="1.6"/>
 <rect x="70" y="237" width="22" height="16" rx="4" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.5"/>
 <text x="104" y="250" font-size="13" fill="#57606a" font-weight="400" text-anchor="start">Done</text>
-<rect x="160.4" y="237" width="22" height="16" rx="4" fill="#fff8c5" stroke="#9a6700" stroke-width="1.5"/>
-<text x="194.4" y="250" font-size="13" fill="#57606a" font-weight="400" text-anchor="start">Accepted in use; some checks not run</text>
-<rect x="462.0" y="237" width="22" height="16" rx="4" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
-<text x="496.0" y="250" font-size="13" fill="#57606a" font-weight="400" text-anchor="start">In progress, or checks still to run</text>
-<rect x="757.0" y="237" width="22" height="16" rx="4" fill="#f6f8fa" stroke="#57606a" stroke-width="1.5"/>
-<text x="791.0" y="250" font-size="13" fill="#57606a" font-weight="400" text-anchor="start">Not started</text>
+<rect x="160.4" y="237" width="22" height="16" rx="4" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+<text x="194.4" y="250" font-size="13" fill="#57606a" font-weight="400" text-anchor="start">In progress, or checks still to run</text>
+<rect x="455.4" y="237" width="22" height="16" rx="4" fill="#f6f8fa" stroke="#57606a" stroke-width="1.5"/>
+<text x="489.4" y="250" font-size="13" fill="#57606a" font-weight="400" text-anchor="start">Not started</text>
 </svg>

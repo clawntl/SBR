@@ -236,9 +236,13 @@ def report_steps(rec):
             continue
         run = [i for i, x in enumerate(ref) if sign * x > 0.02 * top]
         a, b = run[0], min(len(v), run[-1] + FS)
-        # Up to where the target starts to come down again: the overshoot. After it: the
-        # surge as it leans back to brake, which is how it brakes, not an overshoot.
-        slow = max(i for i in run if sign * ref[i] > 0.995 * top)
+        # Up to where it is told to brake: the overshoot. After it: the surge as it leans
+        # back, which is how it brakes. The target lean shows when: with the speed curve it
+        # turns back before the target speed comes down.
+        lean_ref = rec["theta_ref_deg"]
+        rest = mean(lean_ref[max(0, a - FS // 2):max(1, a - FS // 10)])
+        there = next(i for i in run if sign * ref[i] > 0.98 * top)
+        slow = next((i for i in range(there, b) if sign * (lean_ref[i] - rest) < -0.3), b - 1)
         peak = max(sign * x for x in v[a:slow + 1])
         over = 100 * (peak / top - 1)
         surge = 100 * (max(sign * x for x in v[slow:b]) / top - 1)
@@ -249,7 +253,7 @@ def report_steps(rec):
         move = next((i for i in range(a, b) if sign * v[i] > 0.1 * top), None)
         lead = f", leans {(move - lean) / FS * 1000:+.0f} ms before it speeds up" if lean and move else ""
         print(f"    {name}: asked {top:.2f} m/s, peak {peak:.3f} m/s ({over:+.0f} %){lead}; "
-              f"as it starts to brake {surge:+.0f} %; after stopping {back:.2f} m/s the other way: {verdict(over <= OVERSHOOT_PCT)}")
+              f"told to brake {(slow - there) / FS:.1f} s after getting there, surges to {surge:+.0f} %; after stopping {back:.2f} m/s the other way: {verdict(over <= OVERSHOOT_PCT)}")
         worst = over if worst is None else max(worst, over)
     end = mean([(w - q) * R_WHEEL_CM for w, q in zip(rec["wheel_rad"][-FS:], rec["wheel_ref_rad"][-FS:])])
     print(f"    at the end {end:+.1f} cm from its target")

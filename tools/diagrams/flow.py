@@ -46,8 +46,8 @@ s.save("wifi.svg")
 s = Svg(1000, 300, "The stages", "Each stage ends with tests on the robot. Details: docs/ROADMAP.md.")
 st = [("0", "Toolchain", "done"), ("1", "Bring-up", "done"), ("2", "IMU stream", "done"), ("3", "Gravity filter", "done"),
       ("4", "Motor link", "done"), ("5", "Timing", "done"), ("6", "Model, gains", "open"), ("7", "First balance", "done"),
-      ("8", "Driving", "gaps"), ("9", "Ring mode", "todo")]
-C2 = {"done": "green", "gaps": "yellow", "open": "blue", "todo": "grey"}
+      ("8", "Driving", "done"), ("9", "Ring mode", "todo")]
+C2 = {"done": "green", "open": "blue", "todo": "grey"}
 x0, dx, y = 70, 96, 140
 s.add(f'<path d="M{x0} {y}H{x0 + 9*dx}" stroke="{LINE}" stroke-width="4" data-under=""/>')
 for i, (n, name, k) in enumerate(st):
@@ -56,6 +56,6 @@ for i, (n, name, k) in enumerate(st):
     s.text(x, y + 50, name, 13, INK, 600, "middle")
 s.text(x0 + 7.5 * dx, 90, "balances and drives today", 12.5, MUTED, 400, "middle")
 s.add(f'<path d="M{x0 + 7*dx - 30} 98H{x0 + 8*dx + 30}" stroke="{COL["green"][0]}" stroke-width="1.6"/>')
-s.legend(70, 250, [("Done", "green", "box"), ("Accepted in use; some checks not run", "yellow", "box"), ("In progress, or checks still to run", "blue", "box"), ("Not started", "grey", "box")])
+s.legend(70, 250, [("Done", "green", "box"), ("In progress, or checks still to run", "blue", "box"), ("Not started", "grey", "box")])
 s.save("stages.svg")
 print("ok")

@@ -9,9 +9,16 @@ do step by step and saves a results file at the end.
 | 2. Driving (Stage 8) | `stage8-driving.json` | 4 min | 1.5 m in front and behind, 1 m each side |
 
 **Do Stage 7 first.** It also shows whether the robot still stands upright after the new mounting offset
-(2026-12-22). Stage 7 passed on 2026-12-22. On 2026-12-23 Stage 8 failed its speed steps
-(24 % over forwards, 15 % backwards; the limit is 10 %) and its pushes back (5.5 cm). **0.14.0 should fix both, but
-so far only in simulation**: this test is the proof.
+(2026-12-22).
+
+**Both have passed:** Stage 7 on 2026-12-22, Stage 8 on 2026-12-23 with 0.14.0. Run them again after a change to the
+gains, the weight or the drive settings. Stage 8 before and after 0.14.0:
+
+| | 0.13.0 | 0.14.0 | Limit |
+|---|---|---|---|
+| Rests after a push, worst of four | 5.5 cm | 1.8 cm | 3 cm |
+| Over the speed asked for, forwards and back | 24 %, 15 % | 3 %, 1 % | 10 % |
+| Stops from 0.5 m/s in | 20–22 cm | 16 cm | None |
 
 ## Before you start
 
@@ -63,7 +70,7 @@ gains, acceleration, braking and speed curve.
 |---|---|
 | Return after a push | Rests within 3 cm of its target, all four pushes |
 | Speed steps | Peak speed at most 10 % over the speed asked for, forwards and back, until it starts to brake |
-| Surge as it starts to brake | Reported only: it has to run ahead for a moment to lean back (about 20 % of 0.5 m/s expected at 1.5 m/s²) |
+| Surge as it starts to brake | Reported only: it has to run ahead for a moment to lean back (20–23 % of 0.5 m/s measured at 1.5 m/s²) |
 | Spins | Reported only: the spec has no limit |
 
 **Why it turns round:** standing still, the robot can rest a few centimetres off its target, where the position gain
@@ -92,5 +99,6 @@ How it works them out, from the recordings (every control cycle, 960 a second) u
 | Distance from its target | (wheel angle − wheel target) × 2.9 cm, the wheel radius. "Rests" is the mean of the last 2 s |
 | Still again | The last time it was over 1 cm from where it came to rest |
 | Speed over the target | Peak wheel speed (26 ms average) against the peak speed of its moving target |
+| Starts to brake | When the target lean turns back past upright. With the speed curve that comes before the target speed drops |
 | Leans before it speeds up | Time from 1° of lean to 10 % of the speed. It should be positive: the lean leads (spec §10, Stage 8) |
 | Hands off, heading drift | The page's telemetry, 10 times a second |

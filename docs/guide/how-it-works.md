@@ -241,7 +241,8 @@ so that $u = -K\mathbf{x}$. In the firmware's convention (all gains positive, $i
 The position gain is above the LQR's on purpose (0.13.2). After a push the robot stops where static friction holds
 it, at about ±0.05 A per wheel, and a larger position gain leaves it nearer its target. In a simulation with that
 friction it rests within 0.5 cm at 0.12, against 3.9 cm at 0.069 with the balance angle at 0; the margins stay the
-same (−15.3 / +15.6 dB, 62°, with the firmware's gains). To be checked on the robot ([roadmap](../ROADMAP.md) C-9).
+same (−15.3 / +15.6 dB, 62°, with the firmware's gains). On the robot four pushes came to rest within 1.8 cm, against
+up to 5.5 cm before (2026-12-23, [roadmap](../ROADMAP.md) C-9).
 
 With the LQR gains, the closed-loop poles are $-75.8$, $-16.4$ and $-1.34 \pm 0.88j$ rad/s.
 
@@ -339,15 +340,16 @@ to roll *back* a little. If the target speed rises at once, the robot falls behi
 push harder to catch up, and it goes past the target. With the head start it is already leaning when the target
 moves. Smoothing the lean too hardly helps (34 % over becomes 30 %).
 
-| Simulated: 0 to 0.5 m/s at 0.65 m/s² | Over the speed asked for | Swings back after stopping |
-|---|---|---|
-| Curve off | 34 % (measured on the robot: 24 % forwards, 15 % back) | 0.15 m/s |
-| 0.20 s, Expo 50 % (default) | 8 % | 0.03 m/s |
-| 0.25 s, Expo 50 % | 3 % | |
-| 0.30 s, Expo 0 % | 9 % | |
+| 0 to 0.5 m/s at 0.65 m/s² | Over the speed asked for, simulated | Measured: forwards, back | Swings back after stopping, simulated | Measured |
+|---|---|---|---|---|
+| Curve off | 34 % | 24 %, 15 % (0.13.0) | 0.15 m/s | 0.14, 0.15 m/s |
+| 0.20 s, Expo 50 % (default) | 8 % | 3 %, 1 % (0.14.0) | 0.03 m/s | 0.04, 0.07 m/s |
+| 0.25 s, Expo 50 % | 3 % | | | |
+| 0.30 s, Expo 0 % | 9 % | | | |
 
-8–9 % also with 15 % more mass, 15 % less motor torque or more friction. The cost: it stops further on, by the speed
-times the curve's average delay, $v\,T\,(1 - \int_0^1 S\,du)$: 13 cm from 0.95 m/s with the default. The page shows it.
+In simulation it stays at 8–9 % with 15 % more mass, 15 % less motor torque or more friction. The cost: it stops
+further on, by the speed times the curve's average delay, $v\,T\,(1 - \int_0^1 S\,du)$: 13 cm from 0.95 m/s with the
+default. The page shows it.
 
 **Braking.** With the default curve, simulated:
 
@@ -359,7 +361,11 @@ times the curve's average delay, $v\,T\,(1 - \int_0^1 S\,du)$: 13 cm from 0.95 m
 | 2.0 m/s² (the most) | 18–20° | 14 cm, +27 % | 37 cm, +15 % |
 
 The surge can't be avoided: to lean back, the wheels have to run ahead of the body for a moment. 2 m/s² is the most
-because the motors cut out 25° from the balance angle. None of this has been measured on the robot yet
+because the motors cut out 25° from the balance angle.
+
+Measured on the robot from 0.5 m/s at 1.5 m/s² (2026-12-23, forwards and back): it rolls on 16.2 and 15.5 cm, surges
+to +23 % and +20 %, and leans back 13.6 and 12.0°. It is within 1 cm of its furthest point in 0.33 s. On 0.13.0,
+braking at 0.65 m/s² without the curve, it took 20–22 cm and 0.57 s. The other rows are only simulated
 ([roadmap](../ROADMAP.md) C-9, W-30, W-31).
 
 **In the control cycle** the ramp's last 576 values (0.6 s) are kept, and the sum is only worked out while the ramp
