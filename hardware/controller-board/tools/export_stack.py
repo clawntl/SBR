@@ -4,7 +4,8 @@
 
 Options: --out FILE   where to write (default: cad/STEP Files/Controller Boards Stacked.step)
          --gap MM     distance between the boards, the height of the printed spacers (default 5.5)
-         --no-plug    leave out the XT30ULW-F battery plug
+         --plug KIND   battery plug: A (default) or B for the XT30ULW-F with its wires up or down,
+                       U for the straight XT30U-F, none for no plug
          --bare       boards only, without parts (small file, for sketching around)
 
 It reads the saved board file and never changes it, so KiCad can stay open; save the board first. The control board is
@@ -17,6 +18,7 @@ import pcbnew
 HERE=os.path.dirname(os.path.abspath(__file__)); PROJECT=os.path.dirname(HERE); REPO=os.path.dirname(os.path.dirname(PROJECT))
 BOARD=os.path.join(PROJECT,'Controller Board S31.kicad_pcb'); MODELS=os.path.join(PROJECT,'CustomParts','3dmodels')
 CLI=os.path.join(os.path.dirname(sys.executable),'kicad-cli.exe')
+PLUGS={'A':'XT30ULW-F_A.step','B':'XT30ULW-F_B.step','U':'XT30U-F.step'}
 SPLIT=83.0             # y of the middle of the snap-off gap on the panel (mm)
 SIZE=(55.0,40.0)       # each board, checked below
 EDGE=pcbnew.Edge_Cuts; mm=pcbnew.ToMM; iu=pcbnew.FromMM
@@ -42,12 +44,15 @@ def half(path,power):
     for d in list(b.GetDrawings()):
         if d.GetLayer()!=EDGE or not mine(mm(d.GetBoundingBox().GetCenter().y)): b.Delete(d)
     x1,y1,x2,y2=outline(b); joint=y2 if power else y1      # the edge the tabs were on
-    for d in list(b.GetDrawings()):                        # its pieces between the tabs become one straight line
+    for d in list(b.GetDrawings()):                        # close the gaps the tabs left; a cut-out in the edge stays
         a,c=d.GetStart(),d.GetEnd()
         if d.GetShape()==pcbnew.SHAPE_T_SEGMENT and all(abs(mm(p.y)-joint)<.01 for p in(a,c)): b.Delete(d)
         elif d.GetShape()==pcbnew.SHAPE_T_ARC: ends+=[p for p in(a,c) if abs(mm(p.y)-joint)<.01]
-    if len(ends)!=2: sys.exit(f'Expected 2 corners on the joined edge at y {joint:.2f}, found {len(ends)}: has the outline changed?')
-    s=pcbnew.PCB_SHAPE(b,pcbnew.SHAPE_T_SEGMENT); s.SetLayer(EDGE); s.SetWidth(iu(.05)); s.SetStart(ends[0]); s.SetEnd(ends[1]); b.Add(s)
+    want=4 if power else 2                                 # the 2 corners, and the 2 sides of the battery plug's cut-out
+    if len(ends)!=want: sys.exit(f'Expected {want} arc ends on the joined edge at y {joint:.2f}, found {len(ends)}: has the outline changed?')
+    ends=sorted((pcbnew.VECTOR2I(p.x,p.y) for p in ends),key=lambda p:p.x)
+    for p,q in zip(ends[::2],ends[1::2]):
+        s=pcbnew.PCB_SHAPE(b,pcbnew.SHAPE_T_SEGMENT); s.SetLayer(EDGE); s.SetWidth(iu(.05)); s.SetStart(p); s.SetEnd(q); b.Add(s)
     if abs(x2-x1-SIZE[0])>.02 or abs(y2-y1-SIZE[1])>.02: sys.exit(f'Board is {x2-x1:.2f} x {y2-y1:.2f} mm, expected {SIZE[0]} x {SIZE[1]}: has the outline changed?')
     return b,(x1,y1,x2,y2)
 
@@ -74,15 +79,15 @@ def step(pcb,out,centre,*extra):
 
 def main():
     a=argparse.ArgumentParser(description=__doc__.split('\n')[0]); a.add_argument('--out',default=os.path.join(REPO,'cad','STEP Files','Controller Boards Stacked.step'))
-    a.add_argument('--gap',type=float,default=5.5); a.add_argument('--no-plug',action='store_true'); a.add_argument('--bare',action='store_true'); o=a.parse_args()
+    a.add_argument('--gap',type=float,default=5.5); a.add_argument('--plug',choices=list(PLUGS)+['none'],default='A'); a.add_argument('--bare',action='store_true'); o=a.parse_args()
     tmp=tempfile.mkdtemp(prefix='sbr_stack_')
     try:
         path=lambda n:os.path.join(tmp,n); mid=lambda e:((e[0]+e[2])/2,(e[1]+e[3])/2)
         top,e=half(BOARD,True); thick=mm(top.GetDesignSettings().GetBoardThickness())
-        if not o.no_plug: add_model(top,'XT30ULW-F',0,0,os.path.join(MODELS,'XT30ULW-F.step'),None,like=top.FindFootprintByReference('J3'))
+        if o.plug!='none': add_model(top,'Battery_plug',0,0,os.path.join(MODELS,PLUGS[o.plug]),None,like=top.FindFootprintByReference('J3'))
         if o.bare:
             for f in list(top.GetFootprints()):
-                if f.GetReference()!='XT30ULW-F': f.Models().clear()
+                if f.GetReference()!='Battery_plug': f.Models().clear()
         print('Power board...'); save(top,path('Power board.kicad_pcb')); step(path('Power board.kicad_pcb'),path('Power board.step'),mid(e))
         low,e=half(BOARD,False); c=mid(e)
         if o.bare:

@@ -69,16 +69,26 @@ for y in(-.75,-.25,.25,.75):
     h=.125 if abs(y)>.5 else .1; m.box(-.76,y-h,0,-.4,y+h,.12,SN); m.box(.4,y-h,0,.76,y+h,.12,SN)
 for y in(-1,1): m.box(-.15,min(y*1.01,y*.6),0,.15,max(y*1.01,y*.6),.12,SN)
 m.save(D+'TI-RSE0010A.step')
-# Amass XT30ULW-F battery plug, from its spec sheet 2025V0: 13.4 long, 11.0 wide, 7.6 thick; other sizes measured from the drawing's scale (about 0.05 mm).
-# Same origin as Amass's XT30PW-M model, so that both need the same offset to be plugged together (16.4 mm over both, as in the sheet).
-# x: "-" and the chamfered corners at -x. y: tip at -3, seated against the socket's mouth at -9, rear end at -16.4. The wires leave towards -z (the board side).
-YEL=(.95,.80,.05); m=Step('XT30ULW-F'); L=lambda v:-(v+3)
-m.prism([(-4.34,-.87),(-3.36,-1.85),(-.75,-1.85),(-.75,-.5),(.75,-.5),(.75,-1.85),(4.04,-1.85),(4.34,-1.55),(4.34,1.55),(4.04,1.85),(-3.36,1.85),(-4.34,.87)],'y',L(0),L(5.99),YEL)
-def slab(w,z0,z1,c,l0,l1,low=True): m.prism(([(-w+c,z0),(w-c,z0),(w,z0+c)] if low else [(-w,z0),(w,z0)])+[(w,z1-c),(w-c,z1),(-w+c,z1),(-w,z1-c)]+([(-w,z0+c)] if low else []),'y',L(l0),L(l1),YEL)
-slab(5.3,-2.8,2.8,.9,5.99,6.5); slab(5,-2.8,2.8,.9,6.5,8.9); slab(5.5,-1.2,2.8,.9,8.9,13.4,False)
-for k in(-1,1): m.prism([(k*3.87,-1.2),(k*5.5,-1.2),(k*5.5,-3.5),(k*4.2,-4.8),(k*3.87,-4.8)],'y',L(8.9),L(13.4),YEL); m.box(k*2.5-.75,L(11.7),-2,k*2.5+.75,L(10.4),-1.2,GOLD)
-m.box(-3.87,L(9.6),-4.8,3.87,L(8.9),-1.2,YEL); m.box(-3.87,L(13.4),-4.8,3.87,L(12.7),-1.2,YEL); m.box(-1.1,L(12.7),-4.8,1.1,L(9.6),-1.2,YEL)
-m.save(D+'XT30ULW-F.step')
+# Battery plugs for tools/export_stack.py. Same origin as Amass's XT30PW-M model, so that both need the same offset to be plugged together.
+# x: "-" and the chamfered corners at -x. y: tip at -3, seated against the socket's mouth at -9. z: the board is at -z.
+# XT30ULW-F, from its spec sheet 2025V0 (B version): 13.4 long, 11.0 wide, 7.6 thick; other sizes measured from the drawing's scale (about 0.05 mm).
+# It comes in two versions with the same tip: B's wires leave towards the board (same side as the notch), A's away from it (drawing: china-amass.com/biao/419.html).
+YEL=(.95,.80,.05); L=lambda v:-(v+3)
+for ver,s in(('A',-1),('B',1)):
+    m=Step('XT30ULW-F_'+ver)
+    m.prism([(-4.34,-.87),(-3.36,-1.85),(-.75,-1.85),(-.75,-.5),(.75,-.5),(.75,-1.85),(4.04,-1.85),(4.34,-1.55),(4.34,1.55),(4.04,1.85),(-3.36,1.85),(-4.34,.87)],'y',L(0),L(5.99),YEL)
+    def slab(w,z0,z1,c,l0,l1,low=True): m.prism([(x,s*z) for x,z in([(-w+c,z0),(w-c,z0),(w,z0+c)] if low else [(-w,z0),(w,z0)])+[(w,z1-c),(w-c,z1),(-w+c,z1),(-w,z1-c)]+([(-w,z0+c)] if low else [])],'y',L(l0),L(l1),YEL)
+    def bx(x0,l0,z0,x1,l1,z1,c=YEL): m.box(x0,L(l0),min(s*z0,s*z1),x1,L(l1),max(s*z0,s*z1),c)
+    slab(5.3,-2.8,2.8,.9,5.99,6.5); slab(5,-2.8,2.8,.9,6.5,8.9); slab(5.5,-1.2,2.8,.9,8.9,13.4,False)
+    for k in(-1,1): m.prism([(x,s*z) for x,z in((k*3.87,-1.2),(k*5.5,-1.2),(k*5.5,-3.5),(k*4.2,-4.8),(k*3.87,-4.8))],'y',L(8.9),L(13.4),YEL); bx(k*2.5-.75,11.7,-2,k*2.5+.75,10.4,-1.2,GOLD)
+    bx(-3.87,9.6,-4.8,3.87,8.9,-1.2); bx(-3.87,13.4,-4.8,3.87,12.7,-1.2); bx(-1.1,12.7,-4.8,1.1,9.6,-1.2)
+    m.save(D+f'XT30ULW-F_{ver}.step')
+# XT30U-F, straight: 12.4 long, 10.2 wide, 5.6 thick (Amass catalogue 2026-02, p9); the rest estimated from the ULW-F.
+m=Step('XT30U-F')
+m.prism([(-4.34,-.87),(-3.36,-1.85),(4.04,-1.85),(4.34,-1.55),(4.34,1.55),(4.04,1.85),(-3.36,1.85),(-4.34,.87)],'y',L(0),L(5.99),YEL)
+m.prism([(-5.1,-1.6),(-3.9,-2.8),(4.3,-2.8),(5.1,-2),(5.1,2),(4.3,2.8),(-3.9,2.8),(-5.1,1.6)],'y',L(5.99),L(9.4),YEL)
+for k in(-1,1): m.box(k*2.5-1,L(12.4),-1,k*2.5+1,L(9.4),1,GOLD)
+m.save(D+'XT30U-F.step')
 def fp(lib,name,model,off=(0,0,0),rot=(0,0,0)):
     t=open(KF+lib+'.pretty/'+name+'.kicad_mod',encoding='utf8').read(); i=t.index('(model "'); d=0
     for j in range(i,len(t)):
