@@ -1,0 +1,197 @@
+(footprint "LED_Xinglight_XL-4020RGBC-2812B_4x2mm_P0.85mm"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(descr "4x2m Addressable RGB LED NeoPixel, https://www.lcsc.com/datasheet/C3647024.pdf")
+	(tags "LED RGB NeoPixel 4020")
+	(property "Reference" "REF**"
+		(at 0 -1.675 0)
+		(layer "F.SilkS")
+		(uuid "9d064523-153f-441c-bfd5-15b12f8dff2d")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "LED_Xinglight_XL-4020RGBC-2812B_4x2mm_P0.85mm"
+		(at 0 1.75 0)
+		(layer "F.Fab")
+		(uuid "0417ebb3-3608-41b0-80e7-9ff5388177fb")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 180)
+		(unlocked yes)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "7c2a97c0-d23e-4ebd-a0b0-0a41f6b1d195")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 180)
+		(unlocked yes)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "cc73eeb2-29a0-4488-9cce-ed0f6ee65d4d")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr smd)
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_rect
+		(start -2.1 -0.975)
+		(end 2.1 0.975)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.SilkS")
+		(uuid "91139582-57ac-4972-9905-355068eb370f")
+	)
+	(fp_poly
+		(pts
+			(xy -2.25 -0.4) (xy -2.5 -0.55) (xy -2.5 -0.25)
+		)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill yes)
+		(layer "F.SilkS")
+		(uuid "a7fe3e40-c9e1-4a4d-931a-d62ae36d7dce")
+	)
+	(fp_arc
+		(start -1.539988 -1.539988)
+		(mid 0 -2.177872)
+		(end 1.539988 -1.539988)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "Cmts.User")
+		(uuid "a1016945-2593-4c3d-a74e-a17a4d577fe4")
+	)
+	(fp_arc
+		(start -1.328768 -1.328768)
+		(mid 0 -1.879162)
+		(end 1.328768 -1.328768)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "Cmts.User")
+		(uuid "71a7e1ed-b6b9-4aca-821c-b1ce423c11e6")
+	)
+	(fp_arc
+		(start -1.10708 -1.10708)
+		(mid 0 -1.565648)
+		(end 1.10708 -1.10708)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "Cmts.User")
+		(uuid "8d11b0b8-3a32-4748-860f-1325f70cbe45")
+	)
+	(fp_rect
+		(start -2.25 -1.1)
+		(end 2.25 1.1)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+		(uuid "26fcc3b9-2087-42fb-8908-ce9ec930f544")
+	)
+	(fp_line
+		(start -1.975 -0.275)
+		(end -1.4 -0.85)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "739713ea-cfc0-42ae-bc3f-9352dfb624d9")
+	)
+	(fp_rect
+		(start -1.975 -0.85)
+		(end 1.975 0.85)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.Fab")
+		(uuid "26cd259f-704d-4619-9c2c-bd8e1ac64729")
+	)
+	(fp_text user "${REFERENCE}"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(uuid "89ecad60-1503-4362-889d-4496583000d4")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.15)
+			)
+		)
+	)
+	(pad "1" smd roundrect
+		(at -1.275 0.3 270)
+		(size 1.15 0.41)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.25)
+		(uuid "53c3e7e9-801b-4fee-a6a9-c97291f457e3")
+	)
+	(pad "2" smd roundrect
+		(at -0.425 0.3 270)
+		(size 1.15 0.41)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.25)
+		(uuid "7dd24b30-39bb-46e9-8849-9120bb707f2f")
+	)
+	(pad "3" smd roundrect
+		(at 0.425 0.3 270)
+		(size 1.15 0.41)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.25)
+		(uuid "66de6c9b-5c8d-469d-ae74-c62c2e1197d0")
+	)
+	(pad "4" smd roundrect
+		(at 1.275 0.3 270)
+		(size 1.15 0.41)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.25)
+		(uuid "898c1ba0-a088-4599-acb7-413cd4e94b37")
+	)
+	(embedded_fonts no)
+	(model "${KIPRJMOD}/CustomParts/3dmodels/XL-4020RGBC-2812B.step"
+		(offset
+			(xyz 0 0 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+)

@@ -603,6 +603,38 @@
       {
         "netclass": "GND",
         "pattern": "*GND*"
+      },
+      {
+        "netclass": "PWR",
+        "pattern": "V_*"
+      },
+      {
+        "netclass": "PWR",
+        "pattern": "*/V_FUSED"
+      },
+      {
+        "netclass": "PWR",
+        "pattern": "*VB_SW"
+      },
+      {
+        "netclass": "PWR",
+        "pattern": "*/5V_SRC"
+      },
+      {
+        "netclass": "High Speed",
+        "pattern": "*/CAN*"
+      },
+      {
+        "netclass": "High Speed",
+        "pattern": "*/USB_*"
+      },
+      {
+        "netclass": "High Speed",
+        "pattern": "*/SPI1_*"
+      },
+      {
+        "netclass": "High Speed",
+        "pattern": "*/SCK_MCU"
       }
     ]
   },

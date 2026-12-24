@@ -69,6 +69,13 @@
 	(constraint clearance (min 0.15mm))
 )
 
+# Pads of one part sit where its maker puts them, often closer than the net class clearance.
+# 0.15mm is JLCPCB's minimum between SMD pads of different nets. Pads of different parts keep the net class clearance.
+(rule "Clearance: pads of the same part"
+	(condition "A.Type == 'Pad' && B.Type == 'Pad' && A.Parent == B.Parent && A.Net != B.Net")
+	(constraint clearance (min 0.15mm))
+)
+
 # ----------------------------------- Silkscreen ----------------------------------------------------
 
 (rule "Minimum Text"
@@ -102,4 +109,22 @@
 (rule "Test Point Courtyard Exclusion"
 	(constraint courtyard_clearance (min -1mm))
 	(condition "A.Reference =='FM*'")
+)
+
+# ----------------------------------- Thermal reliefs: board link -------------------------------------
+
+# The 1.27 mm link pins are small and hard to solder if the copper areas draw the heat away (user, 2026-12-24).
+# Every pin: 0.25 mm spokes over a 0.25 mm gap, at least 2. Ground pins join the pour on the inner layers only.
+(rule "Link pins: thermal gap"
+	(condition "A.Type == 'Pad' && (A.memberOfFootprint('J7') || A.memberOfFootprint('J8') || A.memberOfFootprint('J12') || A.memberOfFootprint('J13'))")
+	(constraint thermal_relief_gap (min 0.25mm))
+	(constraint thermal_spoke_width (min 0.2mm) (opt 0.25mm) (max 0.3mm))
+	(constraint zone_connection thermal_reliefs)
+	(constraint min_resolved_spokes 2)
+)
+
+(rule "Link ground pins: no pour connection on the outer layers"
+	(layer outer)
+	(condition "A.Type == 'Pad' && (A.NetName == 'GND' || A.NetName == 'GNDPWR') && (A.memberOfFootprint('J7') || A.memberOfFootprint('J8') || A.memberOfFootprint('J12') || A.memberOfFootprint('J13'))")
+	(constraint zone_connection none)
 )

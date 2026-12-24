@@ -797,7 +797,7 @@ The user will mark these; `docs/ROADMAP.md` (E items) has the latest answers. Ot
 | Mass properties: m_body, CoM height and inertia in `tools/model/robot.json` are from weighed parts and estimates (2026-12-17). Remake the CAD in SolidCraft, measure everything, then model the distribution properly | Weighed parts and estimates | Before tuning Stage 9 (ring mode) |
 | Saturation priority | Plain per-wheel clamp | Stage 7 |
 | Command source beyond serial | Joystick on the temporary web page (user, 2026-12-12) | Done |
-| Second CAN controller | **Decided** (user, 2026-12-23): the bus for add-on modules (roadmap P-7), on GPIO47/49, separate from the motor bus. Its transceiver and connector go on the controller PCB (roadmap H-1). No firmware yet; frames to agree with the first module | Done; frames before the first module |
+| Second CAN controller | **Decided** (user, 2026-12-23): the bus for add-on modules (roadmap P-7), on GPIO47/49, separate from the motor bus. Its transceiver and two connectors go on the controller PCB (roadmap H-1), its 120 Ω switched by GPIO45. No firmware yet; frames to agree with the first module | Done; frames before the first module |
 | Battery monitor (INA226 on GPIO50/51) | Not on the protoboard; don't implement | When the user adds it |
 | Input-to-CAN latency over its 300 µs target (303 µs mean, Stage 5): make it faster, keep telemetry lean (user, 2026-12-22) | Stage 3's diagnostics only with `diag on`; unused streams and telemetry fields removed (0.12.0); the cycle's code in internal RAM, `-O2`, one SPI transfer fewer (0.12.1): 152 µs balancing | Done |
 | Auto-tuning: a separate part of the Tune page, eventually (user, 2026-12-17) | Not designed yet; agree the method first | When the user asks |

@@ -3,7 +3,7 @@
 	(generator "eeschema")
 	(generator_version "10.0")
 	(uuid "a7d0bfc3-312e-4bbd-9285-17fc6d48996f")
-	(paper "A3")
+	(paper "A4")
 	(lib_symbols)
 	(sheet
 		(at 110.49 100.33)
