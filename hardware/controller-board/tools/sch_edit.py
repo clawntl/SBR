@@ -198,6 +198,16 @@ class R:
     def text(s,t,x,y): s.s.text(t,x*U,y*U)
     def gnd(s,x,y,n,l=2): s.w((x,y),(x,y+l)); s.pw(n,x,y+l,270)
     def up(s,x,y,n,l=2): s.w((x,y),(x,y-l)); s.pw(n,x,y-l,90)
+    def split_wires(s):
+        """Split wires at junctions, as KiCad's editor does. Other tools may drop a junction on an unbroken wire."""
+        J=[s.pos(n)[0] for n in kids(s.t,'junction')]; n=0
+        for w in kids(s.t,'wire'):
+            (x1,y1),(x2,y2)=s.pos(w)
+            if x1!=x2 and y1!=y2: continue
+            on=sorted({(round(x,3),round(y,3)) for x,y in J if min(x1,x2)-.01<=x<=max(x1,x2)+.01 and min(y1,y2)-.01<=y<=max(y1,y2)+.01 and min(abs(x-x1)+abs(y-y1),abs(x-x2)+abs(y-y2))>.05})
+            if not on: continue
+            s.t.remove(w); p=sorted([(x1,y1),*on,(x2,y2)]); s.w(*p); n+=1
+        return n
     def finish(s):
         W=[[(round(a,2),round(b,2)) for a,b in s.pos(n)] for n in kids(s.t,'wire')]; P=[]
         for y in kids(s.t,'symbol'): P+=set((round(a,2),round(b,2)) for a,b in s.pinsof(y).values())
@@ -208,6 +218,7 @@ class R:
                 if p in(a,b): c+=1
                 elif (a[0]==b[0]==p[0] and min(a[1],b[1])<p[1]<max(a[1],b[1])) or (a[1]==b[1]==p[1] and min(a[0],b[0])<p[0]<max(a[0],b[0])): c+=2
             if c>=3 and p not in J: s.s.junction(p[0]*U,p[1]*U)
+        s.split_wires()
         i=s.base
         for n in kids(s.t,'symbol'):
             r=prop(n,'Reference')

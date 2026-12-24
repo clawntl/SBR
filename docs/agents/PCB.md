@@ -7,6 +7,7 @@ This is the specification, the rules and the state of the robot's two new boards
 - KiCad 10 project: `hardware/controller-board/` ("Controller Board S31"). Sheets: `control_board.kicad_sch` and `power_distribution.kicad_sch`.
 - Read as well: spec §1 (hardware, decisions) and §2 (pin map), and `docs/guide/hardware.md`.
 - Motor driver project, for reference: MiniFOC Mk2 ([clawntl/BLDC-Driver](https://github.com/clawntl/BLDC-Driver)), in the `MiniFOC` folder beside this repo.
+- PCB work goes on the `controller-board` branch for now, not `main` (user, 2026-12-24).
 - `firmware/` is **read only** during PCB work (user, 2026-12-24). The rest of the repo may be edited.
 
 ## Rules
@@ -106,6 +107,11 @@ The two boards use separate net names (`GNDPWR`, `+5V_PDB`, `+3V3_PDB` on the po
 - **Live editing:** edit the files on disk, then run `python -I -X utf8 tools/kicad_live.py reload` in the project folder. It triggers File > Revert in the open editors and refuses if there are unsaved changes. Run `status` first; if it says UNSAVED, ask the user to save. Tested on the schematic editor only, not yet the PCB editor.
 - **Edit `.kicad_pro` only while KiCad is fully closed.** KiCad writes its own copy when it closes; on 2026-12-24 that undid the DRC settings below.
 - Every DRC check is on: 13 that the template ignored are now warnings (user, 2026-12-24). Four ERC checks are still ignored, as the template had them: footprint filters, four-way junctions, simulation models and single global labels.
+- **KiCad version: stay on 10.0.x.** KiCad 11 broke most add-ons (user, 2026-12-24), and a project saved in a newer KiCad can't be opened in an older one.
+- **KiCad MCP server** ([mixelpixx/KiCAD-MCP-Server](https://github.com/mixelpixx/KiCAD-MCP-Server)), on trial since 2026-12-24. Pinned to v2.10.0 in `C:/dev/KiCAD-MCP-Server`; don't update it without checking it still supports KiCad 10 (from 2027 its development targets 11). It starts with 37 core tools; open others with `open_toolbox`.
+  - Compare netlists before and after every schematic edit it makes. In testing, moving R24 removed the junction at C28 and disconnected it, because the wire ran unbroken past C28's pin. The sheets' wires are now split at junctions, and four test moves then kept every connection. Keep wires split: `sch_edit.py` does it on save.
+  - It is set to edit while KiCad is open and to reload the schematic editor afterwards. That is not tested yet: check for unsaved changes first with `kicad_live.py status`.
+  - Useful: `check_schematic_legibility`, ERC and DRC. For layout: placement checks, board sync and autorouting, not tried yet. Try each on a copy first.
 - `tools/sch_edit.py` moves parts and draws wires from Python. Work on a copy, then prove a redraw with `tools/compare_netlists.py before.net after.net`, ERC and an image. Print only errors and differences.
 - Libraries: `CustomParts/` and `lcsc/` in the project; PCM libraries `PCM_Espressif`, `PCM_Capacitor_AKL` and `PCM_Resistor_AKL` must be installed in KiCad.
 - **PartDB** is the user's parts database. It appears in KiCad as an HTTP library through `PartDB.kicad_httplib`, which holds a token and is ignored by git: never print it or commit it. A part appears in KiCad only once its KiCad fields are filled; 80 parts were filled on 2026-12-24 (list: `docs/partdb-proposed-changes.csv`). The LM66200, LSM6DSV16X and SIT1051 entries use this project's CustomParts library, so they work only in this project. Ask before changing stock, prices or deleting anything.
