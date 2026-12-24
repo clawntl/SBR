@@ -62,18 +62,18 @@ Fixed by the firmware.
 | Module CAN | TX 47, RX 49 |
 | MOD_TERM_OFF (new, high turns the module bus's 120 Ω off) | 45 |
 | I²C | SDA 50, SCL 51 |
-| RGB LEDs: left status light, headlights, taillights | 60 |
-| RGB LEDs: right status light, LED boards (new) | 40 |
+| RGB LEDs, the robot's own: both status lights, headlights, taillights | 60 |
+| RGB LEDs, the plug-in LED boards (new) | 40 |
 | BOOT button, also the user button | 61 |
 | UART0 (test pads) | TX 58, RX 59 |
 | USB Serial/JTAG | D− 33, D+ 34 |
 | PWR_KILL (new, high turns the robot off) | 48 |
-| PWR_BTN (new, low while pressed) | 6 |
+| PWR_BTN (new, **high** while pressed) | 6 |
 | LED1, LED2 (new, high = on) | 38, 39 |
 | Strapping pins: check their level at reset | 36, 37, 60, 61 |
 
 - USB Serial/JTAG is GPIO33/34, **not** the module's USB_DM/USB_DP: those are the separate High-Speed OTG port and stay unconnected. Source: Espressif hardware design guidelines (PDF p20) and ESP32-S31 datasheet (p31, p32). Agreed by the user 2026-12-24.
-- PWR_KILL and PWR_BTN still need firmware: on a press, stop the motors, then drive PWR_KILL high.
+- PWR_KILL and PWR_BTN still need firmware (W-34 in the roadmap): act when the button is released after less than 0.7 s, stop the motors safely, then drive PWR_KILL high. A longer press belongs to the hardware switch-off.
 - LED1 and LED2 are on module pins 23 and 24 (ESP32-S31-WROOM-1 datasheet v0.5 p14); neither is a strapping pin. Proposed 2026-12-24, for the user to confirm. No firmware yet. GPIO40 (pin 25) now carries the LED boards' data (user, 2026-12-24). The BOOT button is already the firmware's user button (`PinConfig.h`), so the separate one was dropped. Don't hold it while switching on: that starts the programming mode.
 
 ## The circuit as drawn (2026-12-24)
@@ -81,8 +81,14 @@ Fixed by the firmware.
 **Power board**
 - Battery path: J3 XT30 → F2 7 A fuse → Q1 AO4407A reverse protection (gate clamp D2, R24) → Q2 AO4407A switch (D3, C22, C23, R25, R26) → V_IN → R8 3 mΩ shunt with U13 INA226 (address 0x40) → V_M → motor wires J9 and J10. Worst-case battery current is about 5 A.
 - V_M surge parts: D6 SMBJ15A, C26 and C43 47 µF 35 V each, C31 10 µF. The two 47 µF (Roqang RVT1V470M0605, C72522) are 5.4 ± 0.5 mm tall and replace one 100 µF of 7.7 mm, too tall (user, 2026-12-24). The XT30 is about as tall. If even that is too much: Vishay T52E5476M035C0055 (C695942), 1.5 mm, about $5, few in stock.
-- Power button: SW3 pulls PG low through D5, which turns Q2 on. The 5 V buck starts, and HOLD (from +5V_PDB) keeps Q3 on. Pressing again pulls PWR_BTN low; the ESP32 stops the motors and drives PWR_KILL high, and Q4 releases HOLD.
-- 5 V buck: U6 AP63205WU from V_M, so the shunt sees its current too. R32 100k and R33 15k start it near 8.9 V and stop it near 7.9 V. Losing 5 V releases the latch, so a flat pack is disconnected.
+- Power button (redrawn 2026-12-24 to the behaviour the user asked for). SW3 feeds BTN from the battery side through R49 2.2k; D19 (5.1 V zener) holds BTN near 5 V, R50 10k pulls it low when released.
+  - Tap while off: BTN turns Q3 on through R51 and D5, Q3 pulls PG low, Q2 turns on, the 5 V buck starts and HOLD (R27, R28 from +5V_PDB) keeps Q3 on. A tap of 35 ms is enough.
+  - Tap while on: PWR_BTN goes high (R52 47k with R23 100k on the control board: 3.3 to 3.6 V). The ESP32 stops the robot safely and drives PWR_KILL high; Q4 pulls HOLD low.
+  - Hold: C49 10 µF charges through R53 680k until D4 and Q4 pull HOLD low, whatever the ESP32 does. The power goes while the button is still held and stays off. Nominal 2.4 s; 1.1 to 3.8 s with every part at its worst (Q4's threshold is 0.8 to 1.5 V, BSS138 datasheet). Held from off, the robot comes on and goes off again at the same time.
+  - D20 empties C49 on release, so quick taps don't add up. C25 and R31 keep Q4 on for about 1 s after a switch-off: a tap within that second does nothing.
+  - A restart of the ESP32 keeps the power on: HOLD comes from the 5 V, and PWR_KILL is held low by R29 (GPIO48 is not a strapping pin).
+  - Simulated with KiCad's ngspice at 9.3 to 12.6 V with simplified transistor and buck models; not yet built.
+- 5 V buck: U6 AP63205WU from V_M, so the shunt sees its current too. R32 100k and R33 15k start it near 8.9 V and stop it near 7.9 V. Losing 5 V releases the latch, so a flat pack is disconnected. Q2 needs about 0.1 s to turn off, though: if a heavy load made the dip and the pack recovers above 8.9 V within that time, the buck restarts and the robot only resets. It switches off for good once the pack stays below that at light load.
 - Module 5 V buck: U11 AP63205WU, a copy of U6's circuit (C38, C39, C41, C42, L4, R35, R36) from V_M to +5V_MOD_PDB. It feeds the module ports and the LED sockets directly, not through IC2, which carries 2.5 A at most (LM66200 p1). It limits its own current: at a lasting overload it switches off after 2 ms and retries after 16 ms (Diodes DS41326 p11). Modules have no power from USB alone.
 - LEDs, ice blue 0402 (XL-1005BGWC, C42436699, from stock; user, 2026-12-24): D7 BATTERY from V_M (R38 5.1k, about 2 mA; lit while the robot is switched on), D8 5V (R39 2.2k), D9 MODULE 5V (R40 2.2k).
 - Headlights D14 (left), D15 (right) and taillights D16 (right), D17 (left): side-view RGB, XINGLIGHT XL-4020RGBC-2812B (C3647024), 100 nF each (C44 to C47), on +5V_PDB. 12 mA per colour, so 144 mA for all four at full white. Their data comes from the status lights over link pin 5. No side-view RGBW LED was found at LCSC.
@@ -93,14 +99,15 @@ Fixed by the firmware.
   | 1 | GND | GND |
   | 2 | 5 V (+5V_MOD) | 5 V (+5V_MOD) |
   | 3 | data in, through R46 470 Ω | data in, through R47 470 Ω |
-  | 4 | data back from the board's last LED (LED_RET) | not connected |
+  | 4 | data back from the board's last LED (BOARDS_RET) | not connected |
 
   - The right LED board must bring its last LED's data output back on pin 4. The same board can be used on both sides.
-  - Data comes from GPIO40 (user, 2026-12-24), through the right status light D18, which sends it on at 5 V. So the headlights and taillights, on GPIO60, work whatever is plugged in here.
-  - R48 (1 kΩ) from LED_OUT to LED_RET passes the data on when the right board is unplugged. With it plugged in, its last LED drives LED_RET against at most 5 mA. If it has no return wire, both sides show the same pattern. Not guaranteed: the last LED must hold LED_RET below its low limit (0.23 × VDD = 1.15 V for the XL-4020, datasheet p5), which needs an output below about 300 Ω, and that datasheet gives no output strength. So put no large series resistor in the LED board's return line. Sure ways round it: a plug in J15 with pins 3 and 4 joined when no right board is fitted, and leaving R48 off if it disturbs the data.
+  - Data comes straight from GPIO40 at 3.3 V (user, 2026-12-24; before, the right status light passed it on at 5 V). The headlights, taillights and status lights are all on GPIO60, so they work whatever is plugged in here.
+  - An LED board whose LEDs need more than 3.3 V for a high carries its own level shifter at pin 3 (user, 2026-12-24), for example an SN74LV1T34 or SN74AHCT1G125 on 5 V (check the datasheet when choosing). The XL-4020RGBC-2812B needs 2.5 V and works without one. Fit it on both boards: with the right one unplugged, the left one gets 3.3 V through R48.
+  - R48 (1 kΩ) from BOARDS_DATA to BOARDS_RET passes the data on when the right board is unplugged. With it plugged in, its last LED drives BOARDS_RET against at most 3.3 mA. If it has no return wire, both sides show the same pattern. Not guaranteed: the last LED must hold BOARDS_RET below the next low limit (0.23 × VDD = 1.15 V for the XL-4020, datasheet p5), which needs an output below about 530 Ω (about 300 Ω for a level shifter with a 0.8 V limit), and that datasheet gives no output strength. So put no large series resistor in the LED board's return line. Sure ways round it: a plug in J15 with pins 3 and 4 joined when no right board is fitted, and leaving R48 off if it disturbs the data.
   - Same plug as the I²C socket J6, with ground and power on the same pins, so power is never reversed. A sensor plugged into an LED socket gets 5 V, which can damage a 3.3 V one: "LED 5V" is printed beside both.
   - Limits: 1 A per socket (SH contact), and 2 A from U11 for both LED boards and the CAN modules together, which now all cross the link on J12's three 5 V pins (1 A each). At full white 1 A is about 16 LEDs of 60 mA, or 27 of 36 mA.
-  - On USB alone +5V_MOD is off but D18 has power: R46 and R47 limit the current into an unpowered LED board's data pin to about 10 mA.
+  - On USB alone +5V_MOD is off: R46 and R47 limit the current from GPIO40 into an unpowered LED board's data pin to about 7 mA.
   - Plan: 20 LEDs per side, with U11 as it is (user, 2026-12-24). At full white that is 0.72 A per side with 36 mA LEDs (1.44 A for both, 0.56 A left for the CAN modules), but 1.2 A per side with 60 mA LEDs, too much for the socket and for U11. So the firmware limits brightness: half of full white with 60 mA LEDs is 0.6 A per side, 1.2 A for both, 0.8 A left for the modules.
   - A short in a strip also turns off the module CAN ports' 5 V, not the ESP32.
 
@@ -115,8 +122,8 @@ Fixed by the firmware.
 - Both CAN chips have 100 nF and 10 µF on VCC (C1 and C35, C15 and C17).
 - USB-C: J4 with 5.1k on CC1 and CC2, U7 USBLC6-2SC6, 22 Ω in each data line (Espressif hardware design guidelines, PDF p20).
 - USB plug-in spike: R37 1 Ω 0603 in series with C32 10 µF, beside C8 1 µF at J4 (user, 2026-12-24). The cable's inductance rings with C8. A simple simulation (5.1 V, 0.5 to 1 µH, 0.2 to 0.35 Ω, capacitors reduced for DC bias) gives a peak of 8.3 to 9.0 V without them and 5.1 to 5.3 V with them; IC2 takes 6 V at most (LM66200 p4). An estimate, to be measured on the first board. C8 and C32 add up to 11 µF nominal, about 7 µF at 5 V; USB allows 10 µF.
-- RGB status lights: D18 (right, C48) and D1 (left, C14), the same XL-4020RGBC-2812B with 100 nF each, on 5 V: 72 mA for both at full white. GPIO60 drives D1 and GPIO40 drives D18, directly (no level shifter). At 5 V its high level is 0.5 × VDD = 2.5 V (datasheet p5), 0.8 V below the ESP32's 3.3 V. Colour order GRB, as the WS2812B. R17 pulls GPIO60 up, as it is a strapping pin.
-- Two light chains. GPIO60: D1 status left → R45 470 Ω → link pin 5 → D14 front left → D15 front right → D16 rear right → D17 rear left. GPIO40: D18 status right → R46 → right LED board (J15) → back on J15 pin 4 → R47 → left LED board (J14). So on GPIO40 LED 1 is the status light, 2 to 21 are on the right and 22 to 41 on the left, with 20 each. Every LED is set on its own. Firmware for one LED on GPIO60 lights only the left status light. R45 limits the current into D14's data pin when the power board is off (USB only) to about 10 mA.
+- RGB status lights: D18 (right, C48) and D1 (left, C14), the same XL-4020RGBC-2812B with 100 nF each, on 5 V: 72 mA for both at full white. GPIO60 drives D18, and D18 drives D1, with no level shifter. At 5 V its high level is 0.5 × VDD = 2.5 V (datasheet p5), 0.8 V below the ESP32's 3.3 V. Colour order GRB, as the WS2812B. R17 pulls GPIO60 up, as it is a strapping pin.
+- Two light chains (user, 2026-12-24: the right status light belongs with the robot's own lights). GPIO60, nets LIGHTS_…: 1 status right D18 → 2 status left D1 → R45 470 Ω → link pin 5 → 3 front left D14 → 4 front right D15 → 5 rear right D16 → 6 rear left D17. GPIO40, nets BOARDS_…: R46 → right LED board (J15) → back on J15 pin 4 → R47 → left LED board (J14), so 1 to 20 are on the right and 21 to 40 on the left. Every LED is set on its own. Firmware for one LED on GPIO60 lights only the right status light. R45 limits the current into D14's data pin when the power board is off (USB only) to about 10 mA.
 - EN: R13 10k and C13 1 µF, with SW1. SW2 is BOOT / USER.
 - I²C: J6 JST SM04B-SRSS-TB (C160404), pin 1 GND, 2 3.3 V, 3 SDA, 4 SCL, as STEMMA QT and Qwiic.
 - LEDs: D11 USB (R42 2.2k), ice blue 0402 as on the power board; D10 3V3 (R41 1k), and D12 LED1 (R43 1k) and D13 LED2 (R44 1k) for the firmware to use, orange 0402 (XL-1005UOC, C965791, from stock). D10 is orange because ice blue needs 2.7 to 3.4 V, too much for the 3.3 V rail.
@@ -225,7 +232,7 @@ These are the parts whose own pads are closer than the class clearances, and par
 - `tools/sch_edit.py` moves parts and draws wires from Python. Work on a copy, then prove a redraw with `tools/compare_netlists.py before.net after.net`, ERC and an image. Print only errors and differences.
 - Libraries: `CustomParts/` and `lcsc/` in the project; PCM libraries `PCM_Espressif`, `PCM_Capacitor_AKL` and `PCM_Resistor_AKL` must be installed in KiCad.
 - **PartDB** is the user's parts database. It appears in KiCad as an HTTP library through `PartDB.kicad_httplib`, which holds a token and is ignored by git: never print it or commit it. A part appears in KiCad only once its KiCad fields are filled; 80 parts were filled on 2026-12-24 (list: `docs/partdb-proposed-changes.csv`). The LM66200, LSM6DSV16X, SIT1051 and INA226 entries use this project's CustomParts library, so they work only in this project. Ask before changing stock, prices or deleting anything.
-- Expected ERC result: 0 errors, 5 warnings (2 `lib_symbol_mismatch`, 2 `pin_to_pin`, 1 `unconnected_wire_endpoint`). AP63205WU (U6 and U11) differs from KiCad's library copy (the project's copy matches the Diodes datasheet, p1–2), and IMU pins 2 and 3 tied to GND (allowed: ST datasheet p11).
+- Expected ERC result: 0 errors, 4 warnings (2 `lib_symbol_mismatch`, 2 `pin_to_pin`). AP63205WU (U6 and U11) differs from KiCad's library copy (the project's copy matches the Diodes datasheet, p1–2), and IMU pins 2 and 3 tied to GND (allowed: ST datasheet p11).
 
 ## Open items
 
@@ -242,7 +249,15 @@ These are the parts whose own pads are closer than the class clearances, and par
 - [ ] J4's 8 hole-clearance errors stay visible (user, 2026-12-24) until JLCPCB confirms 0.19 mm from an unplated hole to a pad.
 - [ ] First board: measure the control board's 5 V current (2 A at most through the link) and the Wi-Fi range.
 - [ ] Check the remaining footprints against their datasheets.
-- [ ] Check the 7 A fuse F2 against the modules' extra load. Full module load adds about 1.2 A at a low battery (10 W, 90%, 9 V: estimate) to the worst case of about 5 A. Littelfuse derates F2 by 25% for continuous use: 5.25 A.
+- [x] 7 A fuse F2 against the full load (2026-12-24, calculated): both motors at the 2 A limit and full speed take about 3.5 A, each buck at 2 A about 1.2 A at 9 V: 5.9 A together. Littelfuse's 25% derating gives 5.25 A continuous, so only everything at its maximum for a long time could open it; balancing takes well under 1 A. 7 A stays.
+- [ ] Power board schematic review (2026-12-24): no wiring faults; the bucks' parts match Diodes DS41326 table 3; ratings checked against the datasheets. For the user to decide:
+  - Done (user, 2026-12-24): holding the power button switches off in hardware, see *Power button* above.
+  - J9 and J10 have no + and − on the board: a motor driver wired the wrong way round would be destroyed.
+  - No test pads for V_M, 5 V, module 5 V, 3.3 V and GND.
+  - GPIO40 floats during a reset (no pull resistor, ESP32-S31 datasheet pin table), so the LED boards could flicker: 10 kΩ to GND.
+- [x] Shunt R8 stays 3 mΩ (user asked, 2026-12-24). INA226: 2.5 µV per step is 0.83 mA, its 10 µV offset at most 3.3 mA, range ±27 A; at 5.9 A it loses 18 mV and 0.10 W (rated 1 W). 10 mΩ would clip at 8.2 A, 1 mΩ would triple the offset error. Route the two sense tracks from the inner edges of R8's pads: 0.3 mΩ of shared copper is already a 10% error.
+- [ ] Buy R53: 680 kΩ 0402 (UNI-ROYAL 0402WGF6803TCE, C4131), not in PartDB. The other parts of the button circuit are in stock or already on the list.
+- [ ] Inductor L3/L4 (FTC303018D4R7MBCA): shops list 3.4 A and 4.7 A without saying which is the saturation current. Either is enough (Diodes asks for 2.7 A, the peak is about 2.3 A). The maker's datasheet still has to be saved.
 - [ ] Test the module bus at 5 Mbit/s with the 120 Ω switched on and off, on the first board.
-- [ ] Firmware for PWR_BTN and PWR_KILL, MOD_TERM_OFF (high when both module ports are used), the INA226, LED1 and LED2, the two light chains (GPIO60: 5 LEDs, the left status light first; GPIO40: the right status light, then 20 right and 20 left; with a brightness limit), and the IMU's new height.
-- [ ] Try R48 on a breadboard before ordering: with the left LED board unplugged, the right one must still work.
+- [ ] Firmware for PWR_BTN and PWR_KILL, MOD_TERM_OFF (high when both module ports are used), the INA226, LED1 and LED2, the two light chains (GPIO60: 6 LEDs, the right status light first; GPIO40: 20 right, then 20 left; with a brightness limit), and the IMU's new height.
+- [ ] Try R48 on a breadboard before ordering: with the right LED board unplugged, the left one must still work.

@@ -6245,7 +6245,7 @@
 		)
 		(uuid "33456507-256f-4d41-b419-8788e6f18c80")
 	)
-	(text "Side-view RGB LEDs at the front and rear edges.\nData comes from the control board's left status light.\nOrder: front left, front right, rear right, rear left."
+	(text "Side-view RGB LEDs at the front and rear edges, 3rd to 6th on GPIO60\nafter the two status lights on the control board.\nOrder: front left, front right, rear right, rear left."
 		(exclude_from_sim no)
 		(at 19.05 252.73 0)
 		(effects
@@ -6256,7 +6256,7 @@
 		)
 		(uuid "356f9b3b-0d13-4021-9803-a7bd881e0ced")
 	)
-	(text "Feeds the module CAN ports and the LED strips, so a fault there cannot pull down the ESP32.\nU11 limits a short itself: it switches off and retries every 16 ms.\nR35/R36: on near 8.9 V, off near 7.9 V."
+	(text "Feeds the module CAN ports and the LED sockets, so a fault there can't pull down the ESP32.\nU11 limits a short itself: it switches off and retries every 16 ms.\nR35/R36: on near 8.9 V, off near 7.9 V."
 		(exclude_from_sim no)
 		(at 54 228.5 0)
 		(effects
@@ -6316,9 +6316,9 @@
 		)
 		(uuid "65467f02-7e1c-4df4-bc77-442f7480a624")
 	)
-	(text "Press: SW3 pulls PG low, Q2 turns on, the 5 V buck starts and HOLD keeps Q3 on. Press again: PWR_BTN goes low, the ESP32 stops the motors, then drives PWR_KILL high.\nLosing +5V_PDB also releases the latch, so a flat pack is disconnected."
+	(text "Tap while off: SW3 puts BTN at 5 V (R49, D19), D5 turns Q3 on, Q2 turns on, the 5 V buck starts and HOLD (R27) keeps Q3 on. A tap of 35 ms is enough.\nTap while on: PWR_BTN goes high (R52 with R23 on the control board). The ESP32 stops the motors, then drives PWR_KILL high.\nHold about 2.4 s (1.1 to 3.8 s over tolerances): C49 charges through R53 until Q4 turns on. That pulls HOLD low and cuts the battery, whatever the ESP32 does.\nD20 empties C49 at once on release, so taps do not add up. C25 keeps Q4 on until the 5 V is gone. Losing +5V_PDB releases the latch too."
 		(exclude_from_sim no)
-		(at 19.05 168.91 0)
+		(at 19.05 170.18 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -6832,17 +6832,6 @@
 	)
 	(wire
 		(pts
-			(xy 58.42 137.16)
-			(xy 58.42 144.78)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "04df4642-d0fa-4c2b-8b6b-c929fdb9069e")
-	)
-	(wire
-		(pts
 			(xy 210.82 198.12)
 			(xy 210.82 200.66)
 		)
@@ -6884,28 +6873,6 @@
 			(type default)
 		)
 		(uuid "06790e2b-8149-438e-94e1-726b2e330700")
-	)
-	(wire
-		(pts
-			(xy 172.72 121.92)
-			(xy 190.5 121.92)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "074afd8e-1e65-47e7-b69f-ab29618c9caf")
-	)
-	(wire
-		(pts
-			(xy 198.12 142.24)
-			(xy 198.12 144.78)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "09a4d897-6c65-43d5-af5f-5ee1fcc2da6f")
 	)
 	(wire
 		(pts
@@ -8174,17 +8141,6 @@
 	)
 	(wire
 		(pts
-			(xy 198.12 127)
-			(xy 198.12 132.08)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "7ccd227e-9c08-4acb-b795-f9a1aec9bfe8")
-	)
-	(wire
-		(pts
 			(xy 165.1 208.28)
 			(xy 165.1 209.55)
 		)
@@ -8215,17 +8171,6 @@
 			(type default)
 		)
 		(uuid "80408392-020b-43e9-958c-14e8ffc529a1")
-	)
-	(wire
-		(pts
-			(xy 66.04 137.16)
-			(xy 58.42 137.16)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "8118e4e2-41b9-496b-a2e9-9d87f7410c0b")
 	)
 	(wire
 		(pts
@@ -8468,17 +8413,6 @@
 			(type default)
 		)
 		(uuid "a13a75fa-a5bc-48ea-889d-7cd5aea8f088")
-	)
-	(wire
-		(pts
-			(xy 205.74 121.92)
-			(xy 210.82 121.92)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "a16a294f-fe08-4908-a61d-ea274baae25d")
 	)
 	(wire
 		(pts
@@ -9302,7 +9236,7 @@
 		)
 		(uuid "2139c849-e5ca-4f0f-b916-1cec752e207b")
 	)
-	(label "LIGHTS"
+	(label "LIGHTS_OUT"
 		(at 245.11 187.96 0)
 		(effects
 			(font
@@ -9444,16 +9378,6 @@
 		)
 		(uuid "c38573ef-0b19-443d-abc7-cd1997ac3c35")
 	)
-	(label "BTN"
-		(at 198.12 130.81 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "d58ff306-de0e-49c7-bd6c-ee64951cdd13")
-	)
 	(label "HOLD"
 		(at 152.4 134.62 0)
 		(effects
@@ -9464,7 +9388,7 @@
 		)
 		(uuid "e6f3e258-11ee-4442-a517-1ad692ba9ab7")
 	)
-	(label "LIGHTS"
+	(label "LIGHTS_OUT"
 		(at 95.25 262.89 0)
 		(effects
 			(font
@@ -11605,7 +11529,7 @@
 		(dnp no)
 		(uuid "2193f392-2b26-4850-b457-c7906787f6b1")
 		(property "Reference" "D4"
-			(at 67.31 133.35 90)
+			(at 72.39 138.43 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -11615,7 +11539,7 @@
 			)
 		)
 		(property "Value" "BAT54C"
-			(at 67.31 135.255 90)
+			(at 73.025 140.462 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -15674,83 +15598,6 @@
 		)
 	)
 	(symbol
-		(lib_id "power:GNDPWR")
-		(at 198.12 144.78 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "6911d8f2-ef43-4884-92fb-5c53de4487b5")
-		(property "Reference" "#PWR3335"
-			(at 198.12 147.78 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "GNDPWR"
-			(at 198.12 149.18 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 198.12 144.78 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 198.12 144.78 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Power symbol creates a global label with name \"GNDPWR\" , global ground"
-			(at 198.12 144.78 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "16c79900-d02d-4756-8af8-40b91b8e087b")
-		)
-		(instances
-			(project "Controller Board S31"
-				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3335")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
 		(lib_id "Device:C_Polarized")
 		(at 313.69 64.77 0)
 		(unit 1)
@@ -15853,7 +15700,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "70669a92-c29f-4a22-a42b-914c8da8f2e9")
-		(property "Reference" "#PWR3336"
+		(property "Reference" "#PWR3335"
 			(at 116.84 277.32 0)
 			(hide yes)
 			(show_name no)
@@ -15913,7 +15760,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3336")
+					(reference "#PWR3335")
 					(unit 1)
 				)
 			)
@@ -15930,7 +15777,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "70ac1806-a4f0-49f5-81bb-a7a914640ce3")
-		(property "Reference" "#PWR3337"
+		(property "Reference" "#PWR3336"
 			(at 359.41 67.77 0)
 			(hide yes)
 			(show_name no)
@@ -15990,7 +15837,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3337")
+					(reference "#PWR3336")
 					(unit 1)
 				)
 			)
@@ -16007,7 +15854,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "7215d8e4-7dec-4813-b714-6479633f4348")
-		(property "Reference" "#PWR3338"
+		(property "Reference" "#PWR3337"
 			(at 327.66 188.42 90)
 			(hide yes)
 			(show_name no)
@@ -16067,7 +15914,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3338")
+					(reference "#PWR3337")
 					(unit 1)
 				)
 			)
@@ -16084,7 +15931,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "773a8610-e9ce-474a-a15d-e6aa8eb6102b")
-		(property "Reference" "#PWR3339"
+		(property "Reference" "#PWR3338"
 			(at 30.48 215.09 0)
 			(hide yes)
 			(show_name no)
@@ -16144,7 +15991,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3339")
+					(reference "#PWR3338")
 					(unit 1)
 				)
 			)
@@ -16355,7 +16202,7 @@
 	)
 	(symbol
 		(lib_id "Diode:BAT54C")
-		(at 198.12 121.92 0)
+		(at 146.05 124.46 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -16365,27 +16212,29 @@
 		(dnp no)
 		(uuid "7cab48ad-cb69-4bf4-a871-5117275fb9b5")
 		(property "Reference" "D5"
-			(at 198.12 115.57 0)
+			(at 148.59 127.508 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
+				(justify left)
 			)
 		)
 		(property "Value" "BAT54C"
-			(at 198.12 117.475 0)
+			(at 148.59 129.54 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
+				(justify left)
 			)
 		)
 		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
-			(at 198.12 121.92 0)
+			(at 146.05 124.46 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -16396,7 +16245,7 @@
 			)
 		)
 		(property "Datasheet" "~"
-			(at 198.12 121.92 0)
+			(at 146.05 124.46 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -16407,7 +16256,7 @@
 			)
 		)
 		(property "Description" "dual schottky barrier diode, common cathode"
-			(at 198.12 121.92 0)
+			(at 146.05 124.46 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -16418,7 +16267,7 @@
 			)
 		)
 		(property "LCSC" "C37704"
-			(at 198.12 121.92 0)
+			(at 146.05 124.46 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -16457,7 +16306,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "7cb09ede-7145-4cf6-a293-ec9b81552646")
-		(property "Reference" "#PWR3340"
+		(property "Reference" "#PWR3339"
 			(at 326.39 74.12 0)
 			(hide yes)
 			(show_name no)
@@ -16517,7 +16366,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3340")
+					(reference "#PWR3339")
 					(unit 1)
 				)
 			)
@@ -16627,7 +16476,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "8382e0ee-9de9-4a5b-a384-1b9d76ad4c87")
-		(property "Reference" "#PWR3341"
+		(property "Reference" "#PWR3340"
 			(at 337.82 139.7 0)
 			(hide yes)
 			(show_name no)
@@ -16687,7 +16536,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3341")
+					(reference "#PWR3340")
 					(unit 1)
 				)
 			)
@@ -16704,7 +16553,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "8409fc6e-9cd7-4d77-bb48-65b4e8a0b550")
-		(property "Reference" "#FLG3342"
+		(property "Reference" "#FLG3341"
 			(at 185.42 52.61 0)
 			(hide yes)
 			(show_name no)
@@ -16764,7 +16613,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#FLG3342")
+					(reference "#FLG3341")
 					(unit 1)
 				)
 			)
@@ -16781,7 +16630,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "847fdff6-1cc7-4b83-bd60-7abc16210314")
-		(property "Reference" "#PWR3343"
+		(property "Reference" "#PWR3342"
 			(at 175.26 277.32 0)
 			(hide yes)
 			(show_name no)
@@ -16841,7 +16690,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3343")
+					(reference "#PWR3342")
 					(unit 1)
 				)
 			)
@@ -16858,7 +16707,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "85c324bc-25da-4ced-bb43-8191983c3b04")
-		(property "Reference" "#PWR3344"
+		(property "Reference" "#PWR3343"
 			(at 339.09 74.12 0)
 			(hide yes)
 			(show_name no)
@@ -16918,7 +16767,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3344")
+					(reference "#PWR3343")
 					(unit 1)
 				)
 			)
@@ -16936,7 +16785,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "8cef693b-8e18-4c3a-83b1-96bc619e3e66")
-		(property "Reference" "#PWR3345"
+		(property "Reference" "#PWR3344"
 			(at 237.49 46.99 0)
 			(hide yes)
 			(show_name no)
@@ -16996,7 +16845,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3345")
+					(reference "#PWR3344")
 					(unit 1)
 				)
 			)
@@ -17105,7 +16954,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "8daaeaed-9be8-4184-b011-13f2394c3197")
-		(property "Reference" "#PWR3346"
+		(property "Reference" "#PWR3345"
 			(at 186.69 259.54 0)
 			(hide yes)
 			(show_name no)
@@ -17165,7 +17014,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3346")
+					(reference "#PWR3345")
 					(unit 1)
 				)
 			)
@@ -17182,7 +17031,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "8dd188ec-af4b-49f6-8249-2e412229408d")
-		(property "Reference" "#PWR3347"
+		(property "Reference" "#PWR3346"
 			(at 114.3 155.4 0)
 			(hide yes)
 			(show_name no)
@@ -17242,7 +17091,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3347")
+					(reference "#PWR3346")
 					(unit 1)
 				)
 			)
@@ -17259,7 +17108,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "8f5211aa-713a-4f91-9448-6481c7412abb")
-		(property "Reference" "#PWR3348"
+		(property "Reference" "#PWR3347"
 			(at 45.72 226.52 0)
 			(hide yes)
 			(show_name no)
@@ -17319,7 +17168,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3348")
+					(reference "#PWR3347")
 					(unit 1)
 				)
 			)
@@ -17532,7 +17381,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "9a6b518a-1a84-4ae7-93a4-a42b1efac8a1")
-		(property "Reference" "#PWR3349"
+		(property "Reference" "#PWR3348"
 			(at 128.27 259.54 0)
 			(hide yes)
 			(show_name no)
@@ -17592,7 +17441,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3349")
+					(reference "#PWR3348")
 					(unit 1)
 				)
 			)
@@ -17701,7 +17550,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "a2582aed-5309-4231-bd9c-b270b262435d")
-		(property "Reference" "#PWR3350"
+		(property "Reference" "#PWR3349"
 			(at 273.05 185.88 90)
 			(hide yes)
 			(show_name no)
@@ -17761,7 +17610,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3350")
+					(reference "#PWR3349")
 					(unit 1)
 				)
 			)
@@ -17876,7 +17725,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "a32b2b86-d87d-46cf-93c3-9d3d38a33212")
-		(property "Reference" "#PWR3351"
+		(property "Reference" "#PWR3350"
 			(at 38.1 160.48 0)
 			(hide yes)
 			(show_name no)
@@ -17936,7 +17785,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3351")
+					(reference "#PWR3350")
 					(unit 1)
 				)
 			)
@@ -18137,7 +17986,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "ab82642a-74d3-4ff2-bf04-65574b2ab9a6")
-		(property "Reference" "#PWR3352"
+		(property "Reference" "#PWR3351"
 			(at 172.72 145.24 0)
 			(hide yes)
 			(show_name no)
@@ -18197,7 +18046,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3352")
+					(reference "#PWR3351")
 					(unit 1)
 				)
 			)
@@ -18480,7 +18329,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "afd2f68a-947b-48a6-81de-f7130d00e068")
-		(property "Reference" "#PWR3353"
+		(property "Reference" "#PWR3352"
 			(at 273.05 190.96 90)
 			(hide yes)
 			(show_name no)
@@ -18540,7 +18389,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3353")
+					(reference "#PWR3352")
 					(unit 1)
 				)
 			)
@@ -18633,7 +18482,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "b083d3a6-63eb-401b-8bf9-7777920fbdd5")
-		(property "Reference" "#PWR3354"
+		(property "Reference" "#PWR3353"
 			(at 116.84 248.11 0)
 			(hide yes)
 			(show_name no)
@@ -18693,7 +18542,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3354")
+					(reference "#PWR3353")
 					(unit 1)
 				)
 			)
@@ -19018,7 +18867,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "b66b1dba-a1bd-49e4-aa71-6b9addeeb015")
-		(property "Reference" "#PWR3355"
+		(property "Reference" "#PWR3354"
 			(at 157.48 259.54 0)
 			(hide yes)
 			(show_name no)
@@ -19078,7 +18927,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3355")
+					(reference "#PWR3354")
 					(unit 1)
 				)
 			)
@@ -19095,7 +18944,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "b6a3789c-9028-4f14-a524-6075e2dc5200")
-		(property "Reference" "#PWR3356"
+		(property "Reference" "#PWR3355"
 			(at 299.72 74.12 0)
 			(hide yes)
 			(show_name no)
@@ -19155,7 +19004,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3356")
+					(reference "#PWR3355")
 					(unit 1)
 				)
 			)
@@ -19265,7 +19114,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "c211871e-03cf-4bcd-b5d8-df9159a4ad26")
-		(property "Reference" "#PWR3357"
+		(property "Reference" "#PWR3356"
 			(at 116.84 220.98 0)
 			(hide yes)
 			(show_name no)
@@ -19325,7 +19174,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3357")
+					(reference "#PWR3356")
 					(unit 1)
 				)
 			)
@@ -19342,7 +19191,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "c2caee22-4eba-4f10-a15b-8ce6e347b75c")
-		(property "Reference" "#PWR3358"
+		(property "Reference" "#PWR3357"
 			(at 252.73 185.88 90)
 			(hide yes)
 			(show_name no)
@@ -19402,7 +19251,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3358")
+					(reference "#PWR3357")
 					(unit 1)
 				)
 			)
@@ -19604,7 +19453,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "ca0b83ac-0853-4b8d-9265-8a81db308328")
-		(property "Reference" "#PWR3359"
+		(property "Reference" "#PWR3358"
 			(at 309.88 213.82 0)
 			(hide yes)
 			(show_name no)
@@ -19664,7 +19513,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3359")
+					(reference "#PWR3358")
 					(unit 1)
 				)
 			)
@@ -19681,7 +19530,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "cb2e153d-6475-4c2c-ac3e-f01d6223172d")
-		(property "Reference" "#PWR3360"
+		(property "Reference" "#PWR3359"
 			(at 215.9 259.54 0)
 			(hide yes)
 			(show_name no)
@@ -19741,7 +19590,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3360")
+					(reference "#PWR3359")
 					(unit 1)
 				)
 			)
@@ -19758,7 +19607,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "d25bfa8e-d1d6-450a-8127-8fe0d3634e4a")
-		(property "Reference" "#PWR3361"
+		(property "Reference" "#PWR3360"
 			(at 327.66 190.96 90)
 			(hide yes)
 			(show_name no)
@@ -19818,7 +19667,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3361")
+					(reference "#PWR3360")
 					(unit 1)
 				)
 			)
@@ -19835,7 +19684,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "d4a74296-2562-4d16-bb87-3bf777aebcd8")
-		(property "Reference" "#FLG3362"
+		(property "Reference" "#FLG3361"
 			(at 323.85 208.82 0)
 			(hide yes)
 			(show_name no)
@@ -19895,7 +19744,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#FLG3362")
+					(reference "#FLG3361")
 					(unit 1)
 				)
 			)
@@ -19912,7 +19761,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "d5c48d40-6c77-407a-96b6-f3d69eab5b5b")
-		(property "Reference" "#PWR3363"
+		(property "Reference" "#PWR3362"
 			(at 273.05 188.42 90)
 			(hide yes)
 			(show_name no)
@@ -19972,7 +19821,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3363")
+					(reference "#PWR3362")
 					(unit 1)
 				)
 			)
@@ -19990,7 +19839,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "d7072589-bd7b-4266-975b-72a97f018159")
-		(property "Reference" "#PWR3364"
+		(property "Reference" "#PWR3363"
 			(at 69.85 223.52 0)
 			(hide yes)
 			(show_name no)
@@ -20050,7 +19899,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3364")
+					(reference "#PWR3363")
 					(unit 1)
 				)
 			)
@@ -20067,7 +19916,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "da4ed137-8aea-446d-a757-aac4cb9a8c64")
-		(property "Reference" "#FLG3365"
+		(property "Reference" "#FLG3364"
 			(at 262.89 208.82 0)
 			(hide yes)
 			(show_name no)
@@ -20127,7 +19976,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#FLG3365")
+					(reference "#FLG3364")
 					(unit 1)
 				)
 			)
@@ -20144,7 +19993,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "dbdaa315-a3dd-42d3-8cb7-b49211674bf6")
-		(property "Reference" "#FLG3366"
+		(property "Reference" "#FLG3365"
 			(at 297.18 52.61 0)
 			(hide yes)
 			(show_name no)
@@ -20204,7 +20053,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#FLG3366")
+					(reference "#FLG3365")
 					(unit 1)
 				)
 			)
@@ -20221,7 +20070,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "dc04044c-ca2e-41b7-9cbd-3e1015beaf8a")
-		(property "Reference" "#PWR3367"
+		(property "Reference" "#PWR3366"
 			(at 307.34 190.96 90)
 			(hide yes)
 			(show_name no)
@@ -20281,7 +20130,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3367")
+					(reference "#PWR3366")
 					(unit 1)
 				)
 			)
@@ -20483,7 +20332,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "e5d60735-8c65-46d0-8206-26a6b763384f")
-		(property "Reference" "#PWR3368"
+		(property "Reference" "#PWR3367"
 			(at 248.92 213.82 0)
 			(hide yes)
 			(show_name no)
@@ -20543,7 +20392,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3368")
+					(reference "#PWR3367")
 					(unit 1)
 				)
 			)
@@ -20641,7 +20490,7 @@
 	)
 	(symbol
 		(lib_id "Switch:SW_Push")
-		(at 198.12 137.16 270)
+		(at 41.91 116.84 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -20651,29 +20500,27 @@
 		(dnp no)
 		(uuid "ec4f5667-1462-42d6-bc68-f77b65ea3b54")
 		(property "Reference" "SW3"
-			(at 203.2 136.144 90)
+			(at 41.91 112.522 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(justify left)
 			)
 		)
 		(property "Value" "POWER"
-			(at 203.2 138.176 90)
+			(at 41.91 119.634 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(justify left)
 			)
 		)
 		(property "Footprint" "CustomParts:SW_ShouHan_TS24CA_SideButton"
-			(at 198.12 137.16 90)
+			(at 41.91 116.84 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -20684,7 +20531,7 @@
 			)
 		)
 		(property "Datasheet" "~"
-			(at 198.12 137.16 90)
+			(at 41.91 116.84 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -20695,7 +20542,7 @@
 			)
 		)
 		(property "Description" "Push button switch, generic, two pins"
-			(at 198.12 137.16 90)
+			(at 41.91 116.84 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -20706,7 +20553,7 @@
 			)
 		)
 		(property "LCSC" "C393942"
-			(at 198.12 137.16 90)
+			(at 41.91 116.84 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -21017,7 +20864,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "eeab07a4-f61e-4937-9531-4e981dd2a0f1")
-		(property "Reference" "#PWR3369"
+		(property "Reference" "#PWR3368"
 			(at 187.96 222.71 0)
 			(hide yes)
 			(show_name no)
@@ -21077,7 +20924,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3369")
+					(reference "#PWR3368")
 					(unit 1)
 				)
 			)
@@ -21094,7 +20941,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "f14deb97-1d66-433e-a829-f118a0b1c675")
-		(property "Reference" "#PWR3370"
+		(property "Reference" "#PWR3369"
 			(at 165.1 201.12 0)
 			(hide yes)
 			(show_name no)
@@ -21154,7 +21001,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3370")
+					(reference "#PWR3369")
 					(unit 1)
 				)
 			)
@@ -21172,7 +21019,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "f4846eed-3b5b-4347-8559-fb0370e5b1c2")
-		(property "Reference" "#PWR3371"
+		(property "Reference" "#PWR3370"
 			(at 243.84 77.47 0)
 			(hide yes)
 			(show_name no)
@@ -21232,7 +21079,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3371")
+					(reference "#PWR3370")
 					(unit 1)
 				)
 			)
@@ -21249,7 +21096,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "fa4cf552-75aa-4b51-9588-a88c808236a6")
-		(property "Reference" "#FLG3372"
+		(property "Reference" "#FLG3371"
 			(at 293.37 208.82 0)
 			(hide yes)
 			(show_name no)
@@ -21309,7 +21156,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#FLG3372")
+					(reference "#FLG3371")
 					(unit 1)
 				)
 			)
@@ -21476,7 +21323,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "fe89bd68-3d26-4a84-8cfb-dfe97e66868d")
-		(property "Reference" "#PWR3373"
+		(property "Reference" "#PWR3372"
 			(at 165.1 222.71 0)
 			(hide yes)
 			(show_name no)
@@ -21536,7 +21383,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3373")
+					(reference "#PWR3372")
 					(unit 1)
 				)
 			)
@@ -21545,5 +21392,1393 @@
 	(no_connect
 		(at 212.09 262.89)
 		(uuid "b7f2b4e0-9af8-48af-8776-f24533ca6cff")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 29.21 116.84 90)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "eeca1785-45a6-4b3f-a22c-54d8fd686b33")
+		(property "Reference" "R49"
+			(at 29.21 114.427 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "2.2k"
+			(at 29.21 119.253 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 29.21 116.84 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 29.21 116.84 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Resistor"
+			(at 29.21 116.84 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C25879"
+			(at 29.21 116.84 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "abfd70dd-a02d-463c-a67a-10d4f6095a0d")
+		)
+		(pin "2"
+			(uuid "839c473f-723e-46a7-a576-71398930f476")
+		)
+		(instances
+			(project "Controller Board S31"
+				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
+					(reference "R49")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 72.39 123.19 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "43fd6e65-33ce-48a4-b399-38b448e81b47")
+		(property "Reference" "R50"
+			(at 74.93 122.174 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "10k"
+			(at 74.93 124.206 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 72.39 123.19 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 72.39 123.19 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Resistor"
+			(at 72.39 123.19 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C25744"
+			(at 72.39 123.19 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "8b212765-9145-4c67-821f-26482830e42d")
+		)
+		(pin "2"
+			(uuid "56c5861e-3e53-47b5-9d5c-d9c177af437b")
+		)
+		(instances
+			(project "Controller Board S31"
+				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
+					(reference "R50")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 146.05 115.57 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "79def761-ce8d-4d4b-8ae0-34b592a35010")
+		(property "Reference" "R51"
+			(at 148.59 114.554 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "47k"
+			(at 148.59 116.586 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 146.05 115.57 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 146.05 115.57 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Resistor"
+			(at 146.05 115.57 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C25792"
+			(at 146.05 115.57 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "d2a2da9b-eba5-4b7d-9240-e80b18a10089")
+		)
+		(pin "2"
+			(uuid "9f87d092-c955-47ff-9341-3172e5a72ca7")
+		)
+		(instances
+			(project "Controller Board S31"
+				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
+					(reference "R51")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 200.66 121.92 90)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "74a222f3-5b27-4a76-8bb7-7cf904b69f46")
+		(property "Reference" "R52"
+			(at 200.66 119.507 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "47k"
+			(at 200.66 124.333 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 200.66 121.92 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 200.66 121.92 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Resistor"
+			(at 200.66 121.92 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C25792"
+			(at 200.66 121.92 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "2af291df-75b8-499c-8db6-2532ca6a400c")
+		)
+		(pin "2"
+			(uuid "cf8a9c42-8f22-48d1-b702-3157d4e386a3")
+		)
+		(instances
+			(project "Controller Board S31"
+				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
+					(reference "R52")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 92.71 116.84 90)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "90a82d69-61c4-4b6f-aab6-8ad675805f3b")
+		(property "Reference" "R53"
+			(at 92.71 114.427 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "680k"
+			(at 92.71 119.253 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 92.71 116.84 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 92.71 116.84 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Resistor"
+			(at 92.71 116.84 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C4131"
+			(at 92.71 116.84 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "ca53df90-1400-4d0c-9b9e-93feb5a3d956")
+		)
+		(pin "2"
+			(uuid "be106c8b-f94e-4236-b598-ea997f9f4ee7")
+		)
+		(instances
+			(project "Controller Board S31"
+				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
+					(reference "R53")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:C")
+		(at 106.68 123.19 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "1ee3e9ee-745c-42f0-9df7-66583c293b7e")
+		(property "Reference" "C49"
+			(at 109.22 122.174 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "10uF"
+			(at 109.22 124.206 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+			(at 106.68 123.19 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 106.68 123.19 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Unpolarized capacitor"
+			(at 106.68 123.19 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C19702"
+			(at 106.68 123.19 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "bcd52a24-7b8c-4d22-b57d-540059a07eb3")
+		)
+		(pin "2"
+			(uuid "603d57b8-64c0-4f58-8832-a44df74706e5")
+		)
+		(instances
+			(project "Controller Board S31"
+				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
+					(reference "C49")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:D_Zener")
+		(at 54.61 123.19 270)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "9f80688d-ab64-4750-b22f-822e15623b2c")
+		(property "Reference" "D19"
+			(at 57.15 122.174 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "BZT52B5V1S"
+			(at 57.15 124.206 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Diode_SMD:D_SOD-323"
+			(at 54.61 123.19 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 54.61 123.19 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Zener diode"
+			(at 54.61 123.19 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C5261067"
+			(at 54.61 123.19 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "f3651346-3b0a-44a6-b0d2-6e64c257487b")
+		)
+		(pin "2"
+			(uuid "b6d46e29-5a6e-41b8-938a-13873419c740")
+		)
+		(instances
+			(project "Controller Board S31"
+				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
+					(reference "D19")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Diode:BAT54C")
+		(at 87.63 125.73 180)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "857f54f2-3e64-42d0-8a17-74ac63a33f84")
+		(property "Reference" "D20"
+			(at 92.075 122.555 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "BAT54C"
+			(at 87.63 129.921 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+			(at 87.63 125.73 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 87.63 125.73 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "dual schottky barrier diode, common cathode"
+			(at 87.63 125.73 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C37704"
+			(at 87.63 125.73 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "75a1a441-b613-49ee-bef5-f38508164103")
+		)
+		(pin "2"
+			(uuid "9ce580f2-7f42-4918-9ecd-9d87d135f948")
+		)
+		(pin "3"
+			(uuid "a872b645-5552-4698-bd31-417435bb8925")
+		)
+		(instances
+			(project "Controller Board S31"
+				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
+					(reference "D20")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "VB_SW"
+		(at 19.05 116.84 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "939c04f1-76e6-4aac-87f1-fa8c7924a5b4")
+	)
+	(wire
+		(pts
+			(xy 19.05 116.84)
+			(xy 25.4 116.84)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "d5ae72f6-d4ca-4a1c-8a05-d189d7ec9fa5")
+	)
+	(wire
+		(pts
+			(xy 33.02 116.84)
+			(xy 36.83 116.84)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "223fd782-dc0c-42de-8d01-a46d3582ba1d")
+	)
+	(label "BTN"
+		(at 48.26 116.84 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "459c2465-70f9-47d9-852e-89237d20a0c9")
+	)
+	(wire
+		(pts
+			(xy 54.61 116.84)
+			(xy 54.61 119.38)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "72395d21-f49f-4737-9ef5-8a4630712555")
+	)
+	(wire
+		(pts
+			(xy 54.61 127)
+			(xy 54.61 128.27)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "7713cd97-3b10-42e5-8a54-fadbdca6ca10")
+	)
+	(symbol
+		(lib_id "power:GNDPWR")
+		(at 54.61 128.27 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "055d78fc-d077-4550-9961-6c0d969d3ac2")
+		(property "Reference" "#PWR3373"
+			(at 54.61 131.27 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GNDPWR"
+			(at 54.61 132.67 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 54.61 128.27 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 54.61 128.27 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"GNDPWR\" , global ground"
+			(at 54.61 128.27 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "dade959a-0f65-4df0-aea7-58ac9678e91e")
+		)
+		(instances
+			(project "Controller Board S31"
+				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
+					(reference "#PWR3373")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 72.39 116.84)
+			(xy 72.39 119.38)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "520aaf69-d1a9-45fc-975f-fdbe049d368e")
+	)
+	(wire
+		(pts
+			(xy 72.39 127)
+			(xy 72.39 128.27)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "3a5c36f5-145f-47cc-b6d2-be4cd0fb9be2")
+	)
+	(symbol
+		(lib_id "power:GNDPWR")
+		(at 72.39 128.27 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "7f95a4de-37ce-4034-920c-4ab02faa7d7b")
+		(property "Reference" "#PWR3374"
+			(at 72.39 131.27 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GNDPWR"
+			(at 72.39 132.67 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 72.39 128.27 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 72.39 128.27 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"GNDPWR\" , global ground"
+			(at 72.39 128.27 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "7afc3bb3-1c20-4a43-ae57-5e9a99ad07b7")
+		)
+		(instances
+			(project "Controller Board S31"
+				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
+					(reference "#PWR3374")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 87.63 116.84)
+			(xy 88.9 116.84)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "f880cd5d-2272-4f53-bdab-4c41bb378e56")
+	)
+	(wire
+		(pts
+			(xy 87.63 116.84)
+			(xy 87.63 120.65)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "ea71a828-1a38-46a6-bc74-9667b0ecc10d")
+	)
+	(wire
+		(pts
+			(xy 96.52 116.84)
+			(xy 96.52 125.73)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "2987e6b2-5b16-4d7a-a276-107eb889bf86")
+	)
+	(wire
+		(pts
+			(xy 96.52 125.73)
+			(xy 95.25 125.73)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "53d009fa-8d49-4343-a17e-6dfd468aa37a")
+	)
+	(wire
+		(pts
+			(xy 80.01 125.73)
+			(xy 80.01 132.08)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "180b79a3-c983-4e1d-aed5-411f565adafe")
+	)
+	(wire
+		(pts
+			(xy 80.01 132.08)
+			(xy 96.52 132.08)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "cf6d4615-efed-4690-a8ba-80e419670a12")
+	)
+	(wire
+		(pts
+			(xy 96.52 132.08)
+			(xy 96.52 125.73)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "5a21d3e6-7db6-490a-9ac9-0b84d06e4d2a")
+	)
+	(wire
+		(pts
+			(xy 96.52 116.84)
+			(xy 106.68 116.84)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "9f2bdeda-e4c7-4748-a3bb-4f2fd96423a6")
+	)
+	(wire
+		(pts
+			(xy 106.68 116.84)
+			(xy 106.68 119.38)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "d38a770f-ffea-4abf-b0b7-29c435894e0d")
+	)
+	(wire
+		(pts
+			(xy 106.68 127)
+			(xy 106.68 128.27)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "438622e4-0e8b-46dd-97a2-318dcdc29976")
+	)
+	(symbol
+		(lib_id "power:GNDPWR")
+		(at 106.68 128.27 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "7139da8a-5da1-4e2a-8443-5d719d945923")
+		(property "Reference" "#PWR3375"
+			(at 106.68 131.27 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GNDPWR"
+			(at 106.68 132.67 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 106.68 128.27 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 106.68 128.27 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"GNDPWR\" , global ground"
+			(at 106.68 128.27 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "b257cd49-cd54-40a5-ae67-b8eb2d7864df")
+		)
+		(instances
+			(project "Controller Board S31"
+				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
+					(reference "#PWR3375")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "LONG"
+		(at 99.06 116.84 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "90a6572d-59ba-4711-a6df-2825ad673ce2")
+	)
+	(wire
+		(pts
+			(xy 66.04 137.16)
+			(xy 55.88 137.16)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "59be3ff8-595c-4c4a-addb-f07e8b2cd6c4")
+	)
+	(label "LONG"
+		(at 55.88 137.16 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "2e601c09-d861-4808-a4ad-b27debba52f0")
+	)
+	(wire
+		(pts
+			(xy 138.43 124.46)
+			(xy 138.43 120.65)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "a406956a-1fdb-4412-a38c-beadda742478")
+	)
+	(wire
+		(pts
+			(xy 138.43 120.65)
+			(xy 146.05 120.65)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "ca870fff-8f2b-4912-b781-868fa361ae19")
+	)
+	(wire
+		(pts
+			(xy 146.05 120.65)
+			(xy 153.67 120.65)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "2271ca15-69d8-436d-8b02-8a543b255def")
+	)
+	(wire
+		(pts
+			(xy 153.67 120.65)
+			(xy 153.67 124.46)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "720404e3-a32a-4eb1-a1f4-c3c2f48f30fc")
+	)
+	(wire
+		(pts
+			(xy 146.05 119.38)
+			(xy 146.05 120.65)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "ba4d3b6d-0c92-4b77-bb0c-890cdebf3309")
+	)
+	(wire
+		(pts
+			(xy 146.05 111.76)
+			(xy 146.05 110.49)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "62108676-cace-479d-89f4-5185fd10cd22")
+	)
+	(wire
+		(pts
+			(xy 146.05 110.49)
+			(xy 138.43 110.49)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "144e4391-6bbc-4ee2-8598-c0a8970ea7c9")
+	)
+	(label "BTN"
+		(at 138.43 110.49 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "b5498aae-92cb-4e70-892f-70dcf97bfeda")
+	)
+	(wire
+		(pts
+			(xy 146.05 129.54)
+			(xy 146.05 134.62)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "90215531-9900-458d-a9af-0d8b0dd82803")
+	)
+	(wire
+		(pts
+			(xy 190.5 121.92)
+			(xy 196.85 121.92)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "9edc4249-2523-4835-81da-200f1f5a6237")
+	)
+	(label "BTN"
+		(at 190.5 121.92 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "2a787dcf-6689-4c66-a23f-86c594914a24")
+	)
+	(wire
+		(pts
+			(xy 204.47 121.92)
+			(xy 210.82 121.92)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "d00fa32e-e700-4e54-815d-db91d212d643")
+	)
+	(junction
+		(at 87.63 116.84)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "348b4e81-70a2-4b80-a8c4-8ce4564f4db5")
+	)
+	(junction
+		(at 96.52 125.73)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "a891e8e7-8086-4e7f-879a-0d6206e13197")
+	)
+	(junction
+		(at 96.52 116.84)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "d0f97703-afc4-4d2d-a4dc-3f71c67addaa")
+	)
+	(junction
+		(at 72.39 116.84)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "0637f95c-d9c9-4d5c-96ab-ea2f9609fbcb")
+	)
+	(junction
+		(at 146.05 120.65)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "1545c8a6-cc21-41d4-8c13-61bae8d7678b")
+	)
+	(junction
+		(at 54.61 116.84)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "0d37ab22-1ca7-477d-9ff3-d18ad958de69")
+	)
+	(wire
+		(pts
+			(xy 46.99 116.84)
+			(xy 54.61 116.84)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "d67af4a0-4c24-4d5e-945f-50859aa53b4d")
+	)
+	(wire
+		(pts
+			(xy 54.61 116.84)
+			(xy 72.39 116.84)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "e2ff079b-d2b7-4672-8a34-9308f5ced010")
+	)
+	(wire
+		(pts
+			(xy 72.39 116.84)
+			(xy 87.63 116.84)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "aa949db3-e89c-4c22-98f7-6c2cf426656d")
 	)
 )
