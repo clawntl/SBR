@@ -1,0 +1,64 @@
+Value,LCSC,KiCad symbol,KiCad footprint,Qty,References
+100nF,C85858,PCM_Capacitor_AKL:C_0402,PCM_Capacitor_SMD_AKL:C_0402_1005Metric,4,C1 C2 C4 C5
+4.7nF,C1538,PCM_Capacitor_AKL:C_0402,PCM_Capacitor_SMD_AKL:C_0402_1005Metric,1,C3
+1uF,C52923,PCM_Capacitor_AKL:C_0402,PCM_Capacitor_SMD_AKL:C_0402_1005Metric,2,C6 C7
+1uF,C52923,Device:C,Capacitor_SMD:C_0402_1005Metric,3,C8 C13 C20
+4.7uF,C23733,Device:C,Capacitor_SMD:C_0402_1005Metric,1,C9
+22uF,C45783,Device:C,Capacitor_SMD:C_0805_2012Metric,2,C10 C11
+100nF,C1525,Device:C,Capacitor_SMD:C_0402_1005Metric,5,C12 C14 C15 C16 C24
+10uF,C19702,Device:C,Capacitor_SMD:C_0603_1608Metric,3,C17 C19 C21
+4.7nF,C1538,Device:C,Capacitor_SMD:C_0402_1005Metric,1,C18
+XL-2020RGBC-WS2812B,C5349955,LED:WS2812B-2020,CustomParts:LED_XL-2020RGBC_2.0x2.0mm,1,D1
+0.5A hold 24V,C70076,Device:Polyfuse,Fuse:Fuse_1206_3216Metric,1,F1
+LM66200DRLR,C3235556,CustomParts:LM66200DRLR,Package_TO_SOT_SMD:SOT-583-8,1,IC2
+CAN Left,,Connector_Generic_MountingPin:Conn_01x03_MountingPin,Connector_JST:JST_GH_BM03B-GHS-TBT_1x03-1MP_P1.25mm_Vertical,1,J1
+CAN Right,,Connector_Generic_MountingPin:Conn_01x03_MountingPin,Connector_JST:JST_GH_BM03B-GHS-TBT_1x03-1MP_P1.25mm_Vertical,1,J2
+USB-C,C2765186,Connector:USB_C_Receptacle_USB2.0_16P,Connector_USB:USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal,1,J4
+Module CAN,C189895,Connector_Generic_MountingPin:Conn_01x04_MountingPin,Connector_JST:JST_GH_SM04B-GHS-TB_1x04-1MP_P1.25mm_Horizontal,1,J5
+I2C,,Connector_Generic:Conn_01x04,Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical,1,J6
+Board link (provisional),,Connector_Generic:Conn_02x05_Odd_Even,Connector_PinSocket_2.54mm:PinSocket_2x05_P2.54mm_Vertical,1,J7
+2.2uH 3A,C5832372,Device:L,Inductor_SMD:L_1008_2520Metric,1,L1
+60.4R,C137954,PCM_Resistor_AKL:R_0402,PCM_Resistor_SMD_AKL:R_0402_1005Metric,2,R1 R2
+10k,C60490,PCM_Resistor_AKL:R_0402,PCM_Resistor_SMD_AKL:R_0402_1005Metric,1,R3
+22R,C25092,Device:R,Resistor_SMD:R_0402_1005Metric,3,R4 R9 R10
+5.1k,C25905,Device:R,Resistor_SMD:R_0402_1005Metric,2,R5 R6
+100k,C25741,Device:R,Resistor_SMD:R_0402_1005Metric,5,R11 R27 R28 R29 R32
+22k,C25768,Device:R,Resistor_SMD:R_0402_1005Metric,2,R12 R25
+10k,C25744,Device:R,Resistor_SMD:R_0402_1005Metric,8,R13 R14 R15 R16 R17 R23 R24 R30
+470R,C25117,Device:R,Resistor_SMD:R_0402_1005Metric,1,R18
+4.7k,C25900,Device:R,Resistor_SMD:R_0402_1005Metric,2,R19 R20
+60.4R,C137954,Device:R,Resistor_SMD:R_0402_1005Metric,2,R21 R22
+RESET,C720477,Switch:SW_Push,lcsc_footprints:C720477_SW-SMD_L3_9-W3_0-P4_45,1,SW1
+BOOT,C720477,Switch:SW_Push,lcsc_footprints:C720477_SW-SMD_L3_9-W3_0-P4_45,1,SW2
+ESP32-S31-WROOM-1,,PCM_Espressif:ESP32-S31-WROOM-1,PCM_Espressif:ESP32-S31-WROOM-1,1,U1
+SIT1051ATK/3,C5382552,CustomParts:SIT1051ATK_3,CustomParts:DFN-8_L3.0-W3.0-P0.65-BL-EP-1,2,U2 U4
+LSM6DSV16XTR,C5267406,CustomParts:LSM6DSV16XTR,Package_LGA:LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y,1,U3
+TLV62569DBV,C141836,Regulator_Switching:TLV62569DBV,Package_TO_SOT_SMD:SOT-23-5,1,U5
+USBLC6-2SC6,C7519,Power_Protection:USBLC6-2SC6,Package_TO_SOT_SMD:SOT-23-6,1,U7
+TPS7A2018PDBVR,C963430,lcsc_imported:TPS7A2018PDBVR,Package_TO_SOT_SMD:SOT-23-5,1,U9
+1uF 25V,C52923,Device:C,Capacitor_SMD:C_0402_1005Metric,2,C22 C25
+100nF 50V,C85858,Device:C,Capacitor_SMD:C_0402_1005Metric,1,C23
+100uF 35V,C65221,Device:C_Polarized,Capacitor_SMD:CP_Elec_6.3x7.7,1,C26
+100nF,C1525,PCM_Capacitor_AKL:C_0402,PCM_Capacitor_SMD_AKL:C_0402_1005Metric,1,C27
+10uF 50V,C440198,PCM_Capacitor_AKL:C_0603,Capacitor_SMD:C_0805_2012Metric,1,C28
+22uF,C45783,PCM_Capacitor_AKL:C_0805,PCM_Capacitor_SMD_AKL:C_0805_2012Metric,2,C29 C30
+10uF 50V,C440198,Device:C,Capacitor_SMD:C_0805_2012Metric,1,C31
+100nF,C85858,Device:C,Capacitor_SMD:C_0402_1005Metric,1,C40
+BZT52C15,C173427,Device:D_Zener,Diode_SMD:D_SOD-123,2,D2 D3
+BAT54C,C37704,Diode:BAT54C,Package_TO_SOT_SMD:SOT-23,2,D4 D5
+SMBJ15A,C83846,Device:D_Zener,Diode_SMD:D_SMB,1,D6
+7A,C99548,Device:Fuse,Fuse:Fuse_Littelfuse-NANO2-451_453,1,F2
+XT30 Input,C431092,Connector_Generic:Conn_01x02,Connector_AMASS:AMASS_XT30PW-M_1x02_P2.50mm_Horizontal,1,J3
+Board link (provisional),,Connector_Generic:Conn_02x05_Odd_Even,Connector_PinHeader_2.54mm:PinHeader_2x05_P2.54mm_Vertical,1,J8
+Motor L wires,,Connector_Generic:Conn_01x02,Connector_Wire:SolderWire-0.75sqmm_1x02_P4.8mm_D1.25mm_OD2.3mm,1,J9
+Motor R wires,,Connector_Generic:Conn_01x02,Connector_Wire:SolderWire-0.75sqmm_1x02_P4.8mm_D1.25mm_OD2.3mm,1,J10
+4.7uH,C5832388,Device:L,Inductor_SMD:L_Changjiang_FTC303018D,1,L3
+AO4407A,C16072,CustomParts:AO4407A,Package_SO:SOIC-8_3.9x4.9mm_P1.27mm,2,Q1 Q2
+BSS138,C52895,Transistor_FET:BSS138,Package_TO_SOT_SMD:SOT-23,2,Q3 Q4
+3m ±1%,C20608716,Device:R,Resistor_SMD:R_1206_3216Metric,1,R8
+47k,C25792,Device:R,Resistor_SMD:R_0402_1005Metric,1,R26
+1M,C26083,Device:R,Resistor_SMD:R_0402_1005Metric,1,R31
+15k,C25756,Device:R,Resistor_SMD:R_0402_1005Metric,1,R33
+POWER,C720477,Switch:SW_Push,lcsc_footprints:C720477_SW-SMD_L3_9-W3_0-P4_45,1,SW3
+AP63205WU,C2071056,Regulator_Switching:AP63205WU,Package_TO_SOT_SMD:TSOT-23-6,1,U6
+INA226,C49851,Sensor_Energy:INA226,Package_SO:MSOP-10_3x3mm_P0.5mm,1,U13

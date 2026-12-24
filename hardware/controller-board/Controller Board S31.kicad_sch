@@ -1,0 +1,142 @@
+(kicad_sch
+	(version 20260306)
+	(generator "eeschema")
+	(generator_version "10.0")
+	(uuid "a7d0bfc3-312e-4bbd-9285-17fc6d48996f")
+	(paper "A3")
+	(lib_symbols)
+	(sheet
+		(at 110.49 100.33)
+		(size 36.83 27.94)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "0373f114-01a4-4f69-aaf7-eecfa57f46c6")
+		(property "Sheetname" "Power Distribution Board"
+			(at 110.49 99.6184 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "power_distribution.kicad_sch"
+			(at 110.49 128.8546 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "Controller Board S31"
+				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f"
+					(page "3")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 154.94 100.33)
+		(size 38.1 27.94)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "e43c6835-fc44-46d1-9c8c-bb352ef2329c")
+		(property "Sheetname" "Control Board"
+			(at 154.94 99.6184 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "control_board.kicad_sch"
+			(at 154.94 128.8546 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "Controller Board S31"
+				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f"
+					(page "2")
+				)
+			)
+		)
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+	(embedded_fonts no)
+	(embedded_files
+		(file
+			(name "KiCad-Template.kicad_wks")
+			(type worksheet)
+			(data |KLUv/WBSCK0SAEYZUSAQ1Q5qMaSOoRmHY7zfg9LTgIC0w162yfT6+B4RQOgA4EgAQwBIAJj7cby/
+				+EjVriZn3iKC3IojVatmH4nlh/wLAEBA0PG8l7PaJm8SLe6NnYkv+d916xhK626LTsqWFMvrnwIg
+				ICg3IM/yheKmECXZ+ZB3XE898Yf8wa/TqpRnZXDNwXgpCt3QipT/845fi/Xr9pLhj5P/fl9OH3qE
+				64md89kP/XLIfxLskJ/BiHc2WzGYD2IZSZC3ymLsqiXHYyFZUBQREoG5j0c0DZuUzlpV3rStwq5K
+				73XvJbr+1kMWXcQvPZpKua2DiFaeFkhBkM62CoC35KW5Ug4BATVrxXGAMHfJzHuoiy86M1pl3Yxu
+				0dGMWrRqmMXWx9DHobO7spq3rdq6cygajQeCRJhVpim6Q8JTTCSSxX+J7u4Muyg2MJQGHnug8ViE
+				mAyNpiDJMgaQRMSkqhvd4ZNoAOMm72kFj4hXSrvnIsMb3xejQ8eHLOpeDick2ZERUNcJD3Yb/9OJ
+				tFgwfsdm0WDOisMzUqfZz/Js4rlHpu+VzJBm90hovJRwd/Zle40KrJDj2WAQ78HTfYqPLjhjgtQA
+				iTwOtEHMo7NAR86SzeCEVxFhdqLD8n1Fim6iz4CGIjU0sAHtLJxoCCADWmiVhpcyzR7+VAURNUVA
+				yMeAYF2BD3B/u70tg7YeePqBzGhbXtM4W//l92tYRHa6xB2GA5tpoqPBB9TwAdfBQdhEGsTmgfdA
+				xGyhUQU3Ka3NyWAiiJnjEWsXdRuUXF34S1/gHAS95K2Ffwx6FQ==|
+			)
+			(checksum "B0C37C2663F54560B7FC51C727684E71")
+		)
+		(file
+			(name "Sheet.kicad_wks")
+			(type worksheet)
+			(data |KLUv/WBPCK0SAEYZUSAQ1Q5qMaSOoRmHY7zfg9LTgIC0w162yfT6+B4RQOgA4EgAQwBIAJj7cby/
+				+EjVriZn3iKC3IojVatmH4nlh/wLAEBA0PG8l7PaJm8SLe6NnYkv+d916xhK626LTsqWFMvrnwIg
+				ICg3IM/yheKmECXZ+ZB3XE898Yf8wa/TqpRnZXDNwXgpCt3QipT/845fi/Xr9pLhj5P/fl9OH3qE
+				64md89kP/XLIfxLskJ/BiHc2WzGYD2IZSZC3ymLsqiXHYyFZUBQREoG5j0c0DZuUzlpV3rStwq5K
+				73XvJbr+1kMWXcQvPZpKua2DiFaeFkhBkM62CoC35KW5Ug4BATVrxXGAMHfJzHuoiy86M1pl3Yxu
+				0dGMWrRqmMXWx9DHobO7spq3rdq6cygajQeCRJhVpim6Q8JTTCSSxX+J7u5Muyg2MJQGHnug8ViE
+				mAyNpiDJMgaQRMSkqhvd4ZNoAOMm72kFiYhXSrvPIsMP3xejQ8SHLOpeDick2ZERUNcJD2ob/9OJ
+				tFgwHsdm0WDOisMzkqbZyfJs4rlHpuOVTI9m30joupRAd/bleYwKrJDj2WAQ78HTfYqPLjhjgtQA
+				iTwOtEHMo7NAR86SzeCEVxFhdqLD8n1Fim6iz4CGIjU0sAHtLJxoCCADWmiVhpcyzR7+VAURNUVA
+				yMeAYF2BD3B/u70tg7YeePqBzGhbXtM4W//l92tYRHa6xB2GA5tpoqPBB9TwAdfBQdhEGsTmgfdA
+				xGyhUQU3Ka3NyWAiiJnjEWsXdRuUXF34S1/gHAS95K2Ffwx6FQ==|
+			)
+			(checksum "62B778AEA9DFA463F1FC9E370E09207B")
+		)
+	)
+)

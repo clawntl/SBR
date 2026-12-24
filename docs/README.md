@@ -17,8 +17,8 @@
 
 ## For AI assistants
 
-- [implementation-plan.md](implementation-plan.md) is the spec and [../CLAUDE.md](../CLAUDE.md) the working rules.
-  Read both before changing anything.
+- [implementation-plan.md](implementation-plan.md) is the spec and [../AGENTS.md](../AGENTS.md) the working rules, with a file per area in [agents/](agents/).
+  Read the ones for your area before changing anything.
 - [ROADMAP.md](ROADMAP.md) is the progress record. Item IDs (S, C, W, H, D, E, P) are stable: refer to them, and
   update the row in the same change that alters its status (see its last section).
 - The guides summarise the spec for people. Where they disagree, the spec and the code win; fix the guide.

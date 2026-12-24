@@ -1,0 +1,13 @@
+{
+    "meta": { "version": 1.0 },
+    "name": "PartDB",
+    "description": "PartDB parts",
+    "source": {
+        "type": "REST_API",
+        "api_version": "v1",
+        "root_url": "http://YOUR-PARTDB-ADDRESS/en/kicad-api/",
+        "token": "PASTE-READ-ONLY-TOKEN-HERE",
+        "timeout_parts_seconds": 60,
+        "timeout_categories_seconds": 600
+    }
+}

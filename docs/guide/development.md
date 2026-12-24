@@ -1,7 +1,7 @@
 # Development
 
 How to build, flash and test the firmware and the page. The rules for changes (pinned versions, the safety gate,
-what to ask first) are in [CLAUDE.md](../../CLAUDE.md) and [implementation-plan.md §0, §3](../implementation-plan.md).
+what to ask first) are in [FIRMWARE.md](../agents/FIRMWARE.md) and [implementation-plan.md §0, §3](../implementation-plan.md).
 
 ## How it's built
 
@@ -112,6 +112,6 @@ four are VS Code tasks (**Dependencies: …**).
 Then check them: `node web/tools/doc-check.mjs` lists text that overlaps other text or has a line running through
 it (it can't see lines crossing lines, so look at the pictures too).
 
-Keep the docs current with every change (rule in [CLAUDE.md](../../CLAUDE.md)): redraw `stages.svg` (in
+Keep the docs current with every change (rule in [AGENTS.md](../../AGENTS.md)): redraw `stages.svg` (in
 `tools/diagrams/flow.py`) when a stage changes, the control diagrams (`control.py`) when the model or controller
 changes, and retake the screenshots after a visible change to the page.
