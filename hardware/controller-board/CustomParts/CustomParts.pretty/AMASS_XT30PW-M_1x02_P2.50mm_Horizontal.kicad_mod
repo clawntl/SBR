@@ -516,9 +516,9 @@
 		(uuid "dcf9b550-d66d-4aed-b629-a4aaa009b914")
 	)
 	(embedded_fonts no)
-	(model "${KIPRJMOD}/CustomParts/3dmodels/Amass_XT30PW-M_pcb solder.stp"
+	(model "${KIPRJMOD}/CustomParts/3dmodels/Amass_XT30PW-M30.step"
 		(offset
-			(xyz -2.5 4 2.5)
+			(xyz -2.5 5.02 -1.6)
 		)
 		(scale
 			(xyz 1 1 1)

@@ -80,7 +80,8 @@
 
 (rule "Minimum Text"
 	(layer "?.Silkscreen")
-	(constraint text_thickness (min 0.15mm))
+	# The MiniFOC Mk2's 0.07mm lines came out fine at JLCPCB (user, 2026-12-24)
+	(constraint text_thickness (min 0.07mm))
 	(constraint text_height (min 0.6mm))
 )
 
@@ -109,6 +110,47 @@
 (rule "Test Point Courtyard Exclusion"
 	(constraint courtyard_clearance (min -1mm))
 	(condition "A.Reference =='FM*'")
+)
+
+# ----------------------------------- Thermal reliefs: how each part is soldered -------------------------------------
+
+# Top parts: hotplate. Through-hole parts: iron. Bottom parts: hot air (user, 2026-12-24). A later rule wins over an earlier one.
+(rule "Bottom sockets, hot air"
+	(condition "A.Type == 'Pad' && (A.memberOfFootprint('J1') || A.memberOfFootprint('J2') || A.memberOfFootprint('J5') || A.memberOfFootprint('J6') || A.memberOfFootprint('J11') || A.memberOfFootprint('J14') || A.memberOfFootprint('J15'))")
+	(constraint thermal_relief_gap (min 0.25mm))
+	(constraint thermal_spoke_width (min 0.25mm) (opt 0.3mm) (max 0.4mm))
+	(constraint zone_connection thermal_reliefs)
+)
+
+(rule "USB socket legs and ground test holes, iron"
+	(condition "A.Type == 'Pad' && (A.memberOfFootprint('J4') || A.memberOfFootprint('TP9') || A.memberOfFootprint('TP13')) && A.Pad_Type == 'Through-hole'")
+	(constraint thermal_relief_gap (min 0.25mm))
+	(constraint thermal_spoke_width (min 0.35mm) (opt 0.4mm) (max 0.5mm))
+	(constraint zone_connection thermal_reliefs)
+)
+
+(rule "Battery socket, iron: wide spokes for 10 A"
+	(condition "A.Type == 'Pad' && (A.memberOfFootprint('J3'))")
+	(constraint thermal_relief_gap (min 0.3mm))
+	(constraint thermal_spoke_width (min 1.95mm) (opt 2.0mm) (max 2.1mm))
+	(constraint zone_connection thermal_reliefs)
+)
+
+(rule "Motor wires, iron"
+	(condition "A.Type == 'Pad' && (A.memberOfFootprint('J9') || A.memberOfFootprint('J10'))")
+	(constraint thermal_relief_gap (min 0.3mm))
+	(constraint thermal_spoke_width (min 0.95mm) (opt 1.0mm) (max 1.1mm))
+	(constraint zone_connection thermal_reliefs)
+)
+
+(rule "Power parts, hotplate: solid copper"
+	(condition "A.Type == 'Pad' && (A.memberOfFootprint('Q1') || A.memberOfFootprint('Q2') || A.memberOfFootprint('F2') || A.memberOfFootprint('R8') || A.memberOfFootprint('L1') || A.memberOfFootprint('L3') || A.memberOfFootprint('L4') || A.memberOfFootprint('D6') || A.memberOfFootprint('C26') || A.memberOfFootprint('C43') || A.memberOfFootprint('U5') || A.memberOfFootprint('U6') || A.memberOfFootprint('U11') || A.memberOfFootprint('IC2') || A.memberOfFootprint('C28') || A.memberOfFootprint('C38'))")
+	(constraint zone_connection solid)
+)
+
+(rule "Ground pads under chips: solid"
+	(condition "A.Type == 'Pad' && (((A.memberOfFootprint('U1')) && A.Pad_Number == '41') || ((A.memberOfFootprint('U2') || A.memberOfFootprint('U4')) && A.Pad_Number == '9'))")
+	(constraint zone_connection solid)
 )
 
 # ----------------------------------- Thermal reliefs: board link -------------------------------------

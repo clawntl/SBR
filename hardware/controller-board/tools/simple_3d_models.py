@@ -69,7 +69,7 @@ for y in(-.75,-.25,.25,.75):
     h=.125 if abs(y)>.5 else .1; m.box(-.76,y-h,0,-.4,y+h,.12,SN); m.box(.4,y-h,0,.76,y+h,.12,SN)
 for y in(-1,1): m.box(-.15,min(y*1.01,y*.6),0,.15,max(y*1.01,y*.6),.12,SN)
 m.save(D+'TI-RSE0010A.step')
-# Battery plugs for tools/export_stack.py. Same origin as Amass's XT30PW-M model, so that both need the same offset to be plugged together.
+# Battery plugs for tools/export_stack.py. Offset (-2.5, 4, 2.5) from J3's pin 1 puts them plugged into J3 (export_stack.py).
 # x: "-" and the chamfered corners at -x. y: tip at -3, seated against the socket's mouth at -9. z: the board is at -z.
 # XT30ULW-F, from its spec sheet 2025V0 (B version): 13.4 long, 11.0 wide, 7.6 thick; other sizes measured from the drawing's scale (about 0.05 mm).
 # It comes in two versions with the same tip: B's wires leave towards the board (same side as the notch), A's away from it (drawing: china-amass.com/biao/419.html).
@@ -98,4 +98,4 @@ def fp(lib,name,model,off=(0,0,0),rot=(0,0,0)):
     t=t[:i]+'(model "${KIPRJMOD}/CustomParts/3dmodels/%s"\n\t\t(offset\n\t\t\t(xyz %s)\n\t\t)\n\t\t(scale\n\t\t\t(xyz 1 1 1)\n\t\t)\n\t\t(rotate\n\t\t\t(xyz %s)\n\t\t)\n\t)'%(model,g(off),g(rot))+t[j+1:]
     open(W+'/CustomParts/CustomParts.pretty/'+name+'.kicad_mod','w',encoding='utf8',newline='\n').write(t)
 fp('LED_SMD','LED_Xinglight_XL-4020RGBC-2812B_4x2mm_P0.85mm','XL-4020RGBC-2812B.step'); fp('Fuse','Fuse_Littelfuse-NANO2-451_453','Littelfuse-NANO2-451.step'); fp('Package_DFN_QFN','Texas_UQFN-10_1.5x2mm_P0.5mm','TI-RSE0010A.step')
-fp('Connector_AMASS','AMASS_XT30PW-M_1x02_P2.50mm_Horizontal','Amass_XT30PW-M_pcb solder.stp',(-2.5,4,2.5),(0,0,180))
+fp('Connector_AMASS','AMASS_XT30PW-M_1x02_P2.50mm_Horizontal','Amass_XT30PW-M30.step',(-2.5,5.02,-1.6),(0,0,180))

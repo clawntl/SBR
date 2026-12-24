@@ -22,7 +22,7 @@ Module CAN 2,C20089142,Connector_Generic_MountingPin:Conn_01x04_MountingPin,Conn
 5.1k,C25905,Device:R,Resistor_SMD:R_0402_1005Metric,3,R5 R6 R38
 100k,C25741,Device:R,Resistor_SMD:R_0402_1005Metric,7,R11 R23 R27 R28 R29 R32 R35
 22k,C25768,Device:R,Resistor_SMD:R_0402_1005Metric,2,R12 R25
-10k,C25744,Device:R,Resistor_SMD:R_0402_1005Metric,9,R13 R14 R15 R16 R17 R24 R30 R34 R50
+10k,C25744,Device:R,Resistor_SMD:R_0402_1005Metric,10,R13 R14 R15 R16 R17 R24 R30 R34 R50 R54
 470R,C25117,Device:R,Resistor_SMD:R_0402_1005Metric,4,R18 R45 R46 R47
 4.7k,C25900,Device:R,Resistor_SMD:R_0402_1005Metric,2,R19 R20
 60.4R,C137954,Device:R,Resistor_SMD:R_0402_1005Metric,2,R21 R22
@@ -56,7 +56,7 @@ INA226,C49851,Sensor_Energy:INA226,CustomParts:TI_DGS0010A_VSSOP-10_3x3mm_P0.5mm
 47uF 35V,C72522,Device:C_Polarized,Capacitor_SMD:CP_Elec_6.3x5.4,2,C26 C43
 LED1,C965791,Device:LED,LED_SMD:LED_0402_1005Metric,1,D12
 LED2,C965791,Device:LED,LED_SMD:LED_0402_1005Metric,1,D13
-7A,C99548,Device:Fuse,CustomParts:Fuse_Littelfuse-NANO2-451_453,1,F2
+10A,C44479,Device:Fuse,CustomParts:Fuse_Littelfuse-NANO2-451_453,1,F2
 XT30 Input,C431092,Connector_Generic:Conn_01x02,CustomParts:AMASS_XT30PW-M_1x02_P2.50mm_Horizontal,1,J3
 I2C,C160404,Connector_Generic_MountingPin:Conn_01x04_MountingPin,Connector_JST:JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal,1,J6
 2.2k,C25879,Device:R,Resistor_SMD:R_0402_1005Metric,4,R39 R40 R42 R49

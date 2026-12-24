@@ -156,8 +156,8 @@
         "min_microvia_drill": 0.1,
         "min_resolved_spokes": 1,
         "min_silk_clearance": 0.0,
-        "min_text_height": 0.8,
-        "min_text_thickness": 0.15,
+        "min_text_height": 0.6,
+        "min_text_thickness": 0.07,
         "min_through_hole_diameter": 0.3,
         "min_track_width": 0.15,
         "min_via_annular_width": 0.15,
@@ -555,25 +555,12 @@
         "wire_width": 6
       },
       {
-        "clearance": 0.2,
-        "name": "GND",
+        "clearance": 0.3,
+        "name": "BATTERY",
         "pcb_color": "rgba(0, 0, 0, 0.000)",
-        "priority": 1,
+        "priority": 0,
         "schematic_color": "rgba(0, 0, 0, 0.000)",
-        "track_width": 0.4,
-        "tuning_profile": "",
-        "via_diameter": 0.6,
-        "via_drill": 0.3
-      },
-      {
-        "clearance": 0.4,
-        "diff_pair_gap": 0.25,
-        "diff_pair_width": 0.2,
-        "name": "High Speed",
-        "pcb_color": "rgba(0, 0, 0, 0.000)",
-        "priority": 2,
-        "schematic_color": "rgba(0, 0, 0, 0.000)",
-        "track_width": 0.2,
+        "track_width": 2.0,
         "tuning_profile": "",
         "via_diameter": 0.6,
         "via_drill": 0.3
@@ -582,9 +569,79 @@
         "clearance": 0.3,
         "name": "PWR",
         "pcb_color": "rgba(0, 0, 0, 0.000)",
-        "priority": 0,
+        "priority": 1,
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 0.8,
+        "tuning_profile": "",
+        "via_diameter": 0.6,
+        "via_drill": 0.3
+      },
+      {
+        "clearance": 0.3,
+        "name": "SWITCH",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "priority": 2,
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 1.0,
+        "tuning_profile": "",
+        "via_diameter": 0.6,
+        "via_drill": 0.3
+      },
+      {
+        "clearance": 0.3,
+        "name": "USB",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "priority": 3,
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 0.27,
+        "tuning_profile": "",
+        "via_diameter": 0.6,
+        "via_drill": 0.3,
+        "diff_pair_width": 0.27,
+        "diff_pair_gap": 0.2
+      },
+      {
+        "clearance": 0.3,
+        "name": "CAN",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "priority": 4,
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 0.2,
+        "tuning_profile": "",
+        "via_diameter": 0.6,
+        "via_drill": 0.3,
+        "diff_pair_width": 0.2,
+        "diff_pair_gap": 0.35
+      },
+      {
+        "clearance": 0.3,
+        "name": "SPI",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "priority": 5,
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 0.2,
+        "tuning_profile": "",
+        "via_diameter": 0.6,
+        "via_drill": 0.3
+      },
+      {
+        "clearance": 0.2,
+        "name": "GND",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "priority": 6,
         "schematic_color": "rgba(0, 0, 0, 0.000)",
         "track_width": 0.4,
+        "tuning_profile": "",
+        "via_diameter": 0.6,
+        "via_drill": 0.3
+      },
+      {
+        "clearance": 0.2,
+        "name": "PWR_CB",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "priority": 7,
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 0.8,
         "tuning_profile": "",
         "via_diameter": 0.6,
         "via_drill": 0.3
@@ -597,43 +654,127 @@
     "netclass_assignments": {},
     "netclass_patterns": [
       {
+        "netclass": "PWR_CB",
+        "pattern": "+5V"
+      },
+      {
+        "netclass": "PWR_CB",
+        "pattern": "+3V3"
+      },
+      {
+        "netclass": "PWR_CB",
+        "pattern": "+5V_MOD"
+      },
+      {
+        "netclass": "PWR_CB",
+        "pattern": "+5V_IN"
+      },
+      {
+        "netclass": "PWR_CB",
+        "pattern": "V_USB_5V"
+      },
+      {
+        "netclass": "PWR_CB",
+        "pattern": "*/5V_SRC"
+      },
+      {
+        "netclass": "PWR_CB",
+        "pattern": "*/+5V"
+      },
+      {
+        "netclass": "PWR_CB",
+        "pattern": "*/+5V_MOD"
+      },
+      {
+        "netclass": "PWR_CB",
+        "pattern": "*/+5V_IN"
+      },
+      {
+        "netclass": "BATTERY",
+        "pattern": "V_BAT"
+      },
+      {
+        "netclass": "BATTERY",
+        "pattern": "V_IN"
+      },
+      {
+        "netclass": "BATTERY",
+        "pattern": "V_M"
+      },
+      {
+        "netclass": "BATTERY",
+        "pattern": "*/V_BAT"
+      },
+      {
+        "netclass": "BATTERY",
+        "pattern": "*/V_IN"
+      },
+      {
+        "netclass": "BATTERY",
+        "pattern": "*/V_M"
+      },
+      {
+        "netclass": "BATTERY",
+        "pattern": "*/V_FUSED"
+      },
+      {
+        "netclass": "BATTERY",
+        "pattern": "*VB_SW"
+      },
+      {
         "netclass": "PWR",
-        "pattern": "*+**V*"
+        "pattern": "*_PDB"
+      },
+      {
+        "netclass": "SWITCH",
+        "pattern": "*/SW_3V3"
+      },
+      {
+        "netclass": "SWITCH",
+        "pattern": "Net-(U6-SW)"
+      },
+      {
+        "netclass": "SWITCH",
+        "pattern": "Net-(U11-SW)"
       },
       {
         "netclass": "GND",
         "pattern": "*GND*"
       },
       {
-        "netclass": "PWR",
-        "pattern": "V_*"
+        "netclass": "USB",
+        "pattern": "*/USB_CON_*"
       },
       {
-        "netclass": "PWR",
-        "pattern": "*/V_FUSED"
+        "netclass": "USB",
+        "pattern": "*/USB_ESD_*"
       },
       {
-        "netclass": "PWR",
-        "pattern": "*VB_SW"
+        "netclass": "USB",
+        "pattern": "*/USB_MCU_*"
       },
       {
-        "netclass": "PWR",
-        "pattern": "*/5V_SRC"
+        "netclass": "CAN",
+        "pattern": "*/CAN_H"
       },
       {
-        "netclass": "High Speed",
-        "pattern": "*/CAN*"
+        "netclass": "CAN",
+        "pattern": "*/CAN_L"
       },
       {
-        "netclass": "High Speed",
-        "pattern": "*/USB_*"
+        "netclass": "CAN",
+        "pattern": "*/CAN2_H"
       },
       {
-        "netclass": "High Speed",
+        "netclass": "CAN",
+        "pattern": "*/CAN2_L"
+      },
+      {
+        "netclass": "SPI",
         "pattern": "*/SPI1_*"
       },
       {
-        "netclass": "High Speed",
+        "netclass": "SPI",
         "pattern": "*/SCK_MCU"
       }
     ]

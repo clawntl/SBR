@@ -57,10 +57,10 @@ def half(path,power):
     return b,(x1,y1,x2,y2)
 
 def add_model(board,name,x,y,file,offset,like=None):
-    """Put a STEP file on the board as a part's 3D model. like: a footprint whose place, angle and model offset to copy."""
+    """Put a STEP file on the board as a part's 3D model. like: a footprint whose place and model angle to copy."""
     f=pcbnew.FOOTPRINT(board); f.SetReference(name); m=pcbnew.FP_3DMODEL(); m.m_Filename=file.replace('\\','/')
     if like:
-        src=like.Models()[0]; m.m_Offset=src.m_Offset; m.m_Rotation=src.m_Rotation; f.SetPosition(like.GetPosition()); board.Add(f); f.SetOrientation(like.GetOrientation())
+        src=like.Models()[0]; m.m_Offset=pcbnew.VECTOR3D(*offset); m.m_Rotation=src.m_Rotation; f.SetPosition(like.GetPosition()); board.Add(f); f.SetOrientation(like.GetOrientation())
     else:
         f.SetPosition(pcbnew.VECTOR2I(iu(x),iu(y))); m.m_Offset=pcbnew.VECTOR3D(*offset); board.Add(f)
     f.Models().append(m); f.SetAttributes(pcbnew.FP_THROUGH_HOLE)
@@ -84,7 +84,7 @@ def main():
     try:
         path=lambda n:os.path.join(tmp,n); mid=lambda e:((e[0]+e[2])/2,(e[1]+e[3])/2)
         top,e=half(BOARD,True); thick=mm(top.GetDesignSettings().GetBoardThickness())
-        if o.plug!='none': add_model(top,'Battery_plug',0,0,os.path.join(MODELS,PLUGS[o.plug]),None,like=top.FindFootprintByReference('J3'))
+        if o.plug!='none': add_model(top,'Battery_plug',0,0,os.path.join(MODELS,PLUGS[o.plug]),(-2.5,4,2.5),like=top.FindFootprintByReference('J3'))
         if o.bare:
             for f in list(top.GetFootprints()):
                 if f.GetReference()!='Battery_plug': f.Models().clear()

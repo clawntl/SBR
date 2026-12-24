@@ -6086,6 +6086,129 @@
 			)
 			(embedded_fonts no)
 		)
+		(symbol "Connector:TestPoint"
+			(pin_numbers
+				(hide yes)
+			)
+			(pin_names
+				(offset 0.762)
+				(hide yes)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "TP"
+				(at 0 6.858 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "TestPoint"
+				(at 0 5.08 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at 5.08 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Datasheet" ""
+				(at 5.08 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "test point"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_keywords" "test point tp"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_fp_filters" "Pin* Test*"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "TestPoint_0_1"
+				(circle
+					(center 0 3.302)
+					(radius 0.762)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+			)
+			(symbol "TestPoint_1_1"
+				(pin passive line
+					(at 0 0 90)
+					(length 2.54)
+					(name "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
 	)
 	(rectangle
 		(start 203.2 15.24)
@@ -9430,7 +9553,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "0069172d-bb86-47f2-8b11-5838c3c75729")
-		(property "Reference" "#PWR3301"
+		(property "Reference" "#PWR3401"
 			(at 355.6 125.73 0)
 			(hide yes)
 			(show_name no)
@@ -9490,7 +9613,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3301")
+					(reference "#PWR3401")
 					(unit 1)
 				)
 			)
@@ -9893,7 +10016,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "0614f4d8-b8bb-4c2c-8886-70cfd8f2c503")
-		(property "Reference" "#PWR3302"
+		(property "Reference" "#PWR3402"
 			(at 44.45 57.61 0)
 			(hide yes)
 			(show_name no)
@@ -9953,7 +10076,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3302")
+					(reference "#PWR3402")
 					(unit 1)
 				)
 			)
@@ -10064,7 +10187,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "089f9287-068d-4b96-bfe7-9875c7ba7fc4")
-		(property "Reference" "#PWR3303"
+		(property "Reference" "#PWR3403"
 			(at 350.52 139.7 0)
 			(hide yes)
 			(show_name no)
@@ -10124,7 +10247,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3303")
+					(reference "#PWR3403")
 					(unit 1)
 				)
 			)
@@ -10142,7 +10265,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "0a0ce97d-729c-4d6e-aec9-dbf933b13888")
-		(property "Reference" "#PWR3304"
+		(property "Reference" "#PWR3404"
 			(at 260.35 52.07 0)
 			(hide yes)
 			(show_name no)
@@ -10203,7 +10326,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3304")
+					(reference "#PWR3404")
 					(unit 1)
 				)
 			)
@@ -10312,7 +10435,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "0c1d17ea-16de-4130-a955-924fd83a7a3f")
-		(property "Reference" "#PWR3305"
+		(property "Reference" "#PWR3405"
 			(at 266.7 145.24 0)
 			(hide yes)
 			(show_name no)
@@ -10372,7 +10495,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3305")
+					(reference "#PWR3405")
 					(unit 1)
 				)
 			)
@@ -10481,7 +10604,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "11ef96a3-35e3-4fe0-b85c-16c66bd5cf86")
-		(property "Reference" "#PWR3306"
+		(property "Reference" "#PWR3406"
 			(at 327.66 185.88 90)
 			(hide yes)
 			(show_name no)
@@ -10541,7 +10664,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3306")
+					(reference "#PWR3406")
 					(unit 1)
 				)
 			)
@@ -10558,7 +10681,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "12102fcf-f9a6-463a-8f72-e34bed01e392")
-		(property "Reference" "#PWR3307"
+		(property "Reference" "#PWR3407"
 			(at 210.82 201.12 0)
 			(hide yes)
 			(show_name no)
@@ -10618,7 +10741,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3307")
+					(reference "#PWR3407")
 					(unit 1)
 				)
 			)
@@ -10635,7 +10758,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "12a381a8-4736-48e8-98d7-cbe9e203aaac")
-		(property "Reference" "#PWR3308"
+		(property "Reference" "#PWR3408"
 			(at 93.98 160.48 0)
 			(hide yes)
 			(show_name no)
@@ -10695,7 +10818,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3308")
+					(reference "#PWR3408")
 					(unit 1)
 				)
 			)
@@ -10712,7 +10835,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "16ed7f43-9796-445f-b885-33101f9ae8d2")
-		(property "Reference" "#FLG3309"
+		(property "Reference" "#FLG3409"
 			(at 34.29 52.61 0)
 			(hide yes)
 			(show_name no)
@@ -10772,7 +10895,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#FLG3309")
+					(reference "#FLG3409")
 					(unit 1)
 				)
 			)
@@ -10881,7 +11004,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "19c1d7cc-417a-4933-91a3-299fba85fafe")
-		(property "Reference" "#PWR3310"
+		(property "Reference" "#PWR3410"
 			(at 359.41 85.55 0)
 			(hide yes)
 			(show_name no)
@@ -10941,7 +11064,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3310")
+					(reference "#PWR3410")
 					(unit 1)
 				)
 			)
@@ -10958,7 +11081,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "1b38e447-8210-4534-bdfb-915a59cbd87d")
-		(property "Reference" "#PWR3311"
+		(property "Reference" "#PWR3411"
 			(at 187.96 201.12 0)
 			(hide yes)
 			(show_name no)
@@ -11018,7 +11141,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3311")
+					(reference "#PWR3411")
 					(unit 1)
 				)
 			)
@@ -11035,7 +11158,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "1b447201-0f22-4d7a-8238-aa23f6ebf85a")
-		(property "Reference" "#PWR3312"
+		(property "Reference" "#PWR3412"
 			(at 146.05 150.32 0)
 			(hide yes)
 			(show_name no)
@@ -11095,7 +11218,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3312")
+					(reference "#PWR3412")
 					(unit 1)
 				)
 			)
@@ -11112,7 +11235,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "1dbd2c87-7705-4f05-8b8a-ceeae8ef982d")
-		(property "Reference" "#PWR3313"
+		(property "Reference" "#PWR3413"
 			(at 279.4 213.82 0)
 			(hide yes)
 			(show_name no)
@@ -11172,7 +11295,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3313")
+					(reference "#PWR3413")
 					(unit 1)
 				)
 			)
@@ -11190,7 +11313,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "1f3f9e03-c1fd-4a64-bd5f-4b495f64918b")
-		(property "Reference" "#PWR3314"
+		(property "Reference" "#PWR3414"
 			(at 237.49 34.29 0)
 			(hide yes)
 			(show_name no)
@@ -11250,7 +11373,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3314")
+					(reference "#PWR3414")
 					(unit 1)
 				)
 			)
@@ -11359,7 +11482,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "214d042f-7419-4436-94e6-d88976b6b926")
-		(property "Reference" "#PWR3315"
+		(property "Reference" "#PWR3415"
 			(at 34.29 67.77 0)
 			(hide yes)
 			(show_name no)
@@ -11419,7 +11542,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3315")
+					(reference "#PWR3415")
 					(unit 1)
 				)
 			)
@@ -11621,7 +11744,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "2616f368-0395-4820-8a43-8cee7bf0aad5")
-		(property "Reference" "#PWR3316"
+		(property "Reference" "#PWR3416"
 			(at 134.62 150.32 0)
 			(hide yes)
 			(show_name no)
@@ -11681,7 +11804,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3316")
+					(reference "#PWR3416")
 					(unit 1)
 				)
 			)
@@ -11884,7 +12007,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "2d5289bc-f03b-484f-abd6-b4df746177fe")
-		(property "Reference" "#PWR3317"
+		(property "Reference" "#PWR3417"
 			(at 224.79 59.69 0)
 			(hide yes)
 			(show_name no)
@@ -11944,7 +12067,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3317")
+					(reference "#PWR3417")
 					(unit 1)
 				)
 			)
@@ -11961,7 +12084,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "2f726f10-70a3-4aa3-aa4c-a228c605b2de")
-		(property "Reference" "#PWR3318"
+		(property "Reference" "#PWR3418"
 			(at 210.82 222.71 0)
 			(hide yes)
 			(show_name no)
@@ -12021,7 +12144,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3318")
+					(reference "#PWR3418")
 					(unit 1)
 				)
 			)
@@ -12039,7 +12162,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "3000ce71-e8de-4a8d-9c8b-76dff771d3e4")
-		(property "Reference" "#PWR3319"
+		(property "Reference" "#PWR3419"
 			(at 134.62 207.01 0)
 			(hide yes)
 			(show_name no)
@@ -12099,7 +12222,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3319")
+					(reference "#PWR3419")
 					(unit 1)
 				)
 			)
@@ -12116,7 +12239,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "36375f19-6d1e-42a5-a039-0c7242e13493")
-		(property "Reference" "#PWR3320"
+		(property "Reference" "#PWR3420"
 			(at 204.47 277.32 0)
 			(hide yes)
 			(show_name no)
@@ -12176,7 +12299,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3320")
+					(reference "#PWR3420")
 					(unit 1)
 				)
 			)
@@ -12269,7 +12392,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "37d4986f-a38a-43cb-b873-8c46627fb3fc")
-		(property "Reference" "#PWR3321"
+		(property "Reference" "#PWR3421"
 			(at 307.34 185.88 90)
 			(hide yes)
 			(show_name no)
@@ -12329,7 +12452,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3321")
+					(reference "#PWR3421")
 					(unit 1)
 				)
 			)
@@ -12346,7 +12469,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "380bcd80-315e-4fad-9411-9c8a3a973eb1")
-		(property "Reference" "#PWR3322"
+		(property "Reference" "#PWR3422"
 			(at 124.46 124.92 0)
 			(hide yes)
 			(show_name no)
@@ -12406,7 +12529,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3322")
+					(reference "#PWR3422")
 					(unit 1)
 				)
 			)
@@ -12505,7 +12628,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "3a637ef6-576f-4883-a731-3558ce7d2ff5")
-		(property "Reference" "#PWR3323"
+		(property "Reference" "#PWR3423"
 			(at 290.83 142.24 0)
 			(hide yes)
 			(show_name no)
@@ -12565,7 +12688,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3323")
+					(reference "#PWR3423")
 					(unit 1)
 				)
 			)
@@ -12583,7 +12706,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "3d91cc02-d683-4c91-bf2d-21b2a2cb5bac")
-		(property "Reference" "#PWR3324"
+		(property "Reference" "#PWR3424"
 			(at 129.54 220.98 0)
 			(hide yes)
 			(show_name no)
@@ -12643,7 +12766,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3324")
+					(reference "#PWR3424")
 					(unit 1)
 				)
 			)
@@ -12660,7 +12783,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "3e40534f-cb40-4aa9-ac92-7c5de08525f9")
-		(property "Reference" "#PWR3325"
+		(property "Reference" "#PWR3425"
 			(at 24.13 202.39 0)
 			(hide yes)
 			(show_name no)
@@ -12720,7 +12843,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3325")
+					(reference "#PWR3425")
 					(unit 1)
 				)
 			)
@@ -12827,7 +12950,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "40ddf380-b799-4b40-ac7b-b144ad70c4e6")
-		(property "Reference" "#PWR3326"
+		(property "Reference" "#PWR3426"
 			(at 251.46 133.81 0)
 			(hide yes)
 			(show_name no)
@@ -12887,7 +13010,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3326")
+					(reference "#PWR3426")
 					(unit 1)
 				)
 			)
@@ -12980,7 +13103,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "44fbd298-ff3c-4328-bcdd-b7cdcd5d2d8a")
-		(property "Reference" "#PWR3327"
+		(property "Reference" "#PWR3427"
 			(at 307.34 188.42 90)
 			(hide yes)
 			(show_name no)
@@ -13040,7 +13163,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3327")
+					(reference "#PWR3427")
 					(unit 1)
 				)
 			)
@@ -13150,7 +13273,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "488b5a70-c585-4f04-bfb5-cefd937c6ff7")
-		(property "Reference" "#PWR3328"
+		(property "Reference" "#PWR3428"
 			(at 313.69 74.12 0)
 			(hide yes)
 			(show_name no)
@@ -13210,7 +13333,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3328")
+					(reference "#PWR3428")
 					(unit 1)
 				)
 			)
@@ -13227,7 +13350,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "4a783174-2ec0-4a01-a166-aebfa05b1cc9")
-		(property "Reference" "#PWR3329"
+		(property "Reference" "#PWR3429"
 			(at 78.74 160.48 0)
 			(hide yes)
 			(show_name no)
@@ -13287,7 +13410,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3329")
+					(reference "#PWR3429")
 					(unit 1)
 				)
 			)
@@ -13590,7 +13713,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Connector_PinHeader_1.27mm:PinHeader_2x04_P1.27mm_Vertical"
+		(property "Footprint" "CustomParts:Sullins_GRPB042VWVN_2x04_P1.27mm_Vertical"
 			(at 261.62 185.42 0)
 			(hide yes)
 			(show_name no)
@@ -13700,7 +13823,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Connector_PinHeader_1.27mm:PinHeader_2x04_P1.27mm_Vertical"
+		(property "Footprint" "CustomParts:Sullins_GRPB042VWVN_2x04_P1.27mm_Vertical"
 			(at 316.23 185.42 0)
 			(hide yes)
 			(show_name no)
@@ -14167,7 +14290,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "57b48a30-036d-42d6-b7cb-2f8ff9a495f0")
-		(property "Reference" "#PWR3330"
+		(property "Reference" "#PWR3430"
 			(at 76.2 86.82 0)
 			(hide yes)
 			(show_name no)
@@ -14227,7 +14350,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3330")
+					(reference "#PWR3430")
 					(unit 1)
 				)
 			)
@@ -14335,7 +14458,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "59e74001-6577-436e-b01a-dad2a9db7309")
-		(property "Reference" "#PWR3331"
+		(property "Reference" "#PWR3431"
 			(at 146.05 277.32 0)
 			(hide yes)
 			(show_name no)
@@ -14395,7 +14518,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3331")
+					(reference "#PWR3431")
 					(unit 1)
 				)
 			)
@@ -14412,7 +14535,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "5e978b1c-5a81-46dd-9849-703701e293f7")
-		(property "Reference" "#FLG3332"
+		(property "Reference" "#FLG3432"
 			(at 142.24 205.01 0)
 			(hide yes)
 			(show_name no)
@@ -14472,7 +14595,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#FLG3332")
+					(reference "#FLG3432")
 					(unit 1)
 				)
 			)
@@ -15157,7 +15280,7 @@
 				)
 			)
 		)
-		(property "Value" "7A"
+		(property "Value" "10A"
 			(at 55.88 60.833 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -15200,7 +15323,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C99548"
+		(property "LCSC" "C44479"
 			(at 55.88 58.42 90)
 			(hide yes)
 			(show_name no)
@@ -15362,7 +15485,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "652c7b07-c46d-4151-99cb-dffe2c77c236")
-		(property "Reference" "#PWR3333"
+		(property "Reference" "#PWR3433"
 			(at 287.02 57.61 0)
 			(hide yes)
 			(show_name no)
@@ -15422,7 +15545,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3333")
+					(reference "#PWR3433")
 					(unit 1)
 				)
 			)
@@ -15531,7 +15654,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "661426a6-c354-42cc-9864-cf7f620205a8")
-		(property "Reference" "#PWR3334"
+		(property "Reference" "#PWR3434"
 			(at 245.11 121.11 0)
 			(hide yes)
 			(show_name no)
@@ -15591,7 +15714,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3334")
+					(reference "#PWR3434")
 					(unit 1)
 				)
 			)
@@ -15700,7 +15823,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "70669a92-c29f-4a22-a42b-914c8da8f2e9")
-		(property "Reference" "#PWR3335"
+		(property "Reference" "#PWR3435"
 			(at 116.84 277.32 0)
 			(hide yes)
 			(show_name no)
@@ -15760,7 +15883,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3335")
+					(reference "#PWR3435")
 					(unit 1)
 				)
 			)
@@ -15777,7 +15900,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "70ac1806-a4f0-49f5-81bb-a7a914640ce3")
-		(property "Reference" "#PWR3336"
+		(property "Reference" "#PWR3436"
 			(at 359.41 67.77 0)
 			(hide yes)
 			(show_name no)
@@ -15837,7 +15960,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3336")
+					(reference "#PWR3436")
 					(unit 1)
 				)
 			)
@@ -15854,7 +15977,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "7215d8e4-7dec-4813-b714-6479633f4348")
-		(property "Reference" "#PWR3337"
+		(property "Reference" "#PWR3437"
 			(at 327.66 188.42 90)
 			(hide yes)
 			(show_name no)
@@ -15914,7 +16037,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3337")
+					(reference "#PWR3437")
 					(unit 1)
 				)
 			)
@@ -15931,7 +16054,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "773a8610-e9ce-474a-a15d-e6aa8eb6102b")
-		(property "Reference" "#PWR3338"
+		(property "Reference" "#PWR3438"
 			(at 30.48 215.09 0)
 			(hide yes)
 			(show_name no)
@@ -15991,7 +16114,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3338")
+					(reference "#PWR3438")
 					(unit 1)
 				)
 			)
@@ -16306,7 +16429,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "7cb09ede-7145-4cf6-a293-ec9b81552646")
-		(property "Reference" "#PWR3339"
+		(property "Reference" "#PWR3439"
 			(at 326.39 74.12 0)
 			(hide yes)
 			(show_name no)
@@ -16366,7 +16489,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3339")
+					(reference "#PWR3439")
 					(unit 1)
 				)
 			)
@@ -16476,7 +16599,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "8382e0ee-9de9-4a5b-a384-1b9d76ad4c87")
-		(property "Reference" "#PWR3340"
+		(property "Reference" "#PWR3440"
 			(at 337.82 139.7 0)
 			(hide yes)
 			(show_name no)
@@ -16536,7 +16659,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3340")
+					(reference "#PWR3440")
 					(unit 1)
 				)
 			)
@@ -16553,7 +16676,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "8409fc6e-9cd7-4d77-bb48-65b4e8a0b550")
-		(property "Reference" "#FLG3341"
+		(property "Reference" "#FLG3441"
 			(at 185.42 52.61 0)
 			(hide yes)
 			(show_name no)
@@ -16613,7 +16736,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#FLG3341")
+					(reference "#FLG3441")
 					(unit 1)
 				)
 			)
@@ -16630,7 +16753,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "847fdff6-1cc7-4b83-bd60-7abc16210314")
-		(property "Reference" "#PWR3342"
+		(property "Reference" "#PWR3442"
 			(at 175.26 277.32 0)
 			(hide yes)
 			(show_name no)
@@ -16690,7 +16813,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3342")
+					(reference "#PWR3442")
 					(unit 1)
 				)
 			)
@@ -16707,7 +16830,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "85c324bc-25da-4ced-bb43-8191983c3b04")
-		(property "Reference" "#PWR3343"
+		(property "Reference" "#PWR3443"
 			(at 339.09 74.12 0)
 			(hide yes)
 			(show_name no)
@@ -16767,7 +16890,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3343")
+					(reference "#PWR3443")
 					(unit 1)
 				)
 			)
@@ -16785,7 +16908,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "8cef693b-8e18-4c3a-83b1-96bc619e3e66")
-		(property "Reference" "#PWR3344"
+		(property "Reference" "#PWR3444"
 			(at 237.49 46.99 0)
 			(hide yes)
 			(show_name no)
@@ -16845,7 +16968,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3344")
+					(reference "#PWR3444")
 					(unit 1)
 				)
 			)
@@ -16954,7 +17077,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "8daaeaed-9be8-4184-b011-13f2394c3197")
-		(property "Reference" "#PWR3345"
+		(property "Reference" "#PWR3445"
 			(at 186.69 259.54 0)
 			(hide yes)
 			(show_name no)
@@ -17014,7 +17137,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3345")
+					(reference "#PWR3445")
 					(unit 1)
 				)
 			)
@@ -17031,7 +17154,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "8dd188ec-af4b-49f6-8249-2e412229408d")
-		(property "Reference" "#PWR3346"
+		(property "Reference" "#PWR3446"
 			(at 114.3 155.4 0)
 			(hide yes)
 			(show_name no)
@@ -17091,7 +17214,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3346")
+					(reference "#PWR3446")
 					(unit 1)
 				)
 			)
@@ -17108,7 +17231,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "8f5211aa-713a-4f91-9448-6481c7412abb")
-		(property "Reference" "#PWR3347"
+		(property "Reference" "#PWR3447"
 			(at 45.72 226.52 0)
 			(hide yes)
 			(show_name no)
@@ -17168,7 +17291,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3347")
+					(reference "#PWR3447")
 					(unit 1)
 				)
 			)
@@ -17381,7 +17504,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "9a6b518a-1a84-4ae7-93a4-a42b1efac8a1")
-		(property "Reference" "#PWR3348"
+		(property "Reference" "#PWR3448"
 			(at 128.27 259.54 0)
 			(hide yes)
 			(show_name no)
@@ -17441,7 +17564,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3348")
+					(reference "#PWR3448")
 					(unit 1)
 				)
 			)
@@ -17550,7 +17673,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "a2582aed-5309-4231-bd9c-b270b262435d")
-		(property "Reference" "#PWR3349"
+		(property "Reference" "#PWR3449"
 			(at 273.05 185.88 90)
 			(hide yes)
 			(show_name no)
@@ -17610,7 +17733,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3349")
+					(reference "#PWR3449")
 					(unit 1)
 				)
 			)
@@ -17725,7 +17848,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "a32b2b86-d87d-46cf-93c3-9d3d38a33212")
-		(property "Reference" "#PWR3350"
+		(property "Reference" "#PWR3450"
 			(at 38.1 160.48 0)
 			(hide yes)
 			(show_name no)
@@ -17785,7 +17908,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3350")
+					(reference "#PWR3450")
 					(unit 1)
 				)
 			)
@@ -17986,7 +18109,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "ab82642a-74d3-4ff2-bf04-65574b2ab9a6")
-		(property "Reference" "#PWR3351"
+		(property "Reference" "#PWR3451"
 			(at 172.72 145.24 0)
 			(hide yes)
 			(show_name no)
@@ -18046,7 +18169,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3351")
+					(reference "#PWR3451")
 					(unit 1)
 				)
 			)
@@ -18329,7 +18452,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "afd2f68a-947b-48a6-81de-f7130d00e068")
-		(property "Reference" "#PWR3352"
+		(property "Reference" "#PWR3452"
 			(at 273.05 190.96 90)
 			(hide yes)
 			(show_name no)
@@ -18389,7 +18512,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3352")
+					(reference "#PWR3452")
 					(unit 1)
 				)
 			)
@@ -18482,7 +18605,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "b083d3a6-63eb-401b-8bf9-7777920fbdd5")
-		(property "Reference" "#PWR3353"
+		(property "Reference" "#PWR3453"
 			(at 116.84 248.11 0)
 			(hide yes)
 			(show_name no)
@@ -18542,7 +18665,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3353")
+					(reference "#PWR3453")
 					(unit 1)
 				)
 			)
@@ -18867,7 +18990,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "b66b1dba-a1bd-49e4-aa71-6b9addeeb015")
-		(property "Reference" "#PWR3354"
+		(property "Reference" "#PWR3454"
 			(at 157.48 259.54 0)
 			(hide yes)
 			(show_name no)
@@ -18927,7 +19050,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3354")
+					(reference "#PWR3454")
 					(unit 1)
 				)
 			)
@@ -18944,7 +19067,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "b6a3789c-9028-4f14-a524-6075e2dc5200")
-		(property "Reference" "#PWR3355"
+		(property "Reference" "#PWR3455"
 			(at 299.72 74.12 0)
 			(hide yes)
 			(show_name no)
@@ -19004,7 +19127,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3355")
+					(reference "#PWR3455")
 					(unit 1)
 				)
 			)
@@ -19114,7 +19237,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "c211871e-03cf-4bcd-b5d8-df9159a4ad26")
-		(property "Reference" "#PWR3356"
+		(property "Reference" "#PWR3456"
 			(at 116.84 220.98 0)
 			(hide yes)
 			(show_name no)
@@ -19174,7 +19297,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3356")
+					(reference "#PWR3456")
 					(unit 1)
 				)
 			)
@@ -19191,7 +19314,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "c2caee22-4eba-4f10-a15b-8ce6e347b75c")
-		(property "Reference" "#PWR3357"
+		(property "Reference" "#PWR3457"
 			(at 252.73 185.88 90)
 			(hide yes)
 			(show_name no)
@@ -19251,7 +19374,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3357")
+					(reference "#PWR3457")
 					(unit 1)
 				)
 			)
@@ -19453,7 +19576,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "ca0b83ac-0853-4b8d-9265-8a81db308328")
-		(property "Reference" "#PWR3358"
+		(property "Reference" "#PWR3458"
 			(at 309.88 213.82 0)
 			(hide yes)
 			(show_name no)
@@ -19513,7 +19636,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3358")
+					(reference "#PWR3458")
 					(unit 1)
 				)
 			)
@@ -19530,7 +19653,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "cb2e153d-6475-4c2c-ac3e-f01d6223172d")
-		(property "Reference" "#PWR3359"
+		(property "Reference" "#PWR3459"
 			(at 215.9 259.54 0)
 			(hide yes)
 			(show_name no)
@@ -19590,7 +19713,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3359")
+					(reference "#PWR3459")
 					(unit 1)
 				)
 			)
@@ -19607,7 +19730,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "d25bfa8e-d1d6-450a-8127-8fe0d3634e4a")
-		(property "Reference" "#PWR3360"
+		(property "Reference" "#PWR3460"
 			(at 327.66 190.96 90)
 			(hide yes)
 			(show_name no)
@@ -19667,7 +19790,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3360")
+					(reference "#PWR3460")
 					(unit 1)
 				)
 			)
@@ -19684,7 +19807,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "d4a74296-2562-4d16-bb87-3bf777aebcd8")
-		(property "Reference" "#FLG3361"
+		(property "Reference" "#FLG3461"
 			(at 323.85 208.82 0)
 			(hide yes)
 			(show_name no)
@@ -19744,7 +19867,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#FLG3361")
+					(reference "#FLG3461")
 					(unit 1)
 				)
 			)
@@ -19761,7 +19884,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "d5c48d40-6c77-407a-96b6-f3d69eab5b5b")
-		(property "Reference" "#PWR3362"
+		(property "Reference" "#PWR3462"
 			(at 273.05 188.42 90)
 			(hide yes)
 			(show_name no)
@@ -19821,7 +19944,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3362")
+					(reference "#PWR3462")
 					(unit 1)
 				)
 			)
@@ -19839,7 +19962,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "d7072589-bd7b-4266-975b-72a97f018159")
-		(property "Reference" "#PWR3363"
+		(property "Reference" "#PWR3463"
 			(at 69.85 223.52 0)
 			(hide yes)
 			(show_name no)
@@ -19899,7 +20022,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3363")
+					(reference "#PWR3463")
 					(unit 1)
 				)
 			)
@@ -19916,7 +20039,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "da4ed137-8aea-446d-a757-aac4cb9a8c64")
-		(property "Reference" "#FLG3364"
+		(property "Reference" "#FLG3464"
 			(at 262.89 208.82 0)
 			(hide yes)
 			(show_name no)
@@ -19976,7 +20099,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#FLG3364")
+					(reference "#FLG3464")
 					(unit 1)
 				)
 			)
@@ -19993,7 +20116,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "dbdaa315-a3dd-42d3-8cb7-b49211674bf6")
-		(property "Reference" "#FLG3365"
+		(property "Reference" "#FLG3465"
 			(at 297.18 52.61 0)
 			(hide yes)
 			(show_name no)
@@ -20053,7 +20176,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#FLG3365")
+					(reference "#FLG3465")
 					(unit 1)
 				)
 			)
@@ -20070,7 +20193,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "dc04044c-ca2e-41b7-9cbd-3e1015beaf8a")
-		(property "Reference" "#PWR3366"
+		(property "Reference" "#PWR3466"
 			(at 307.34 190.96 90)
 			(hide yes)
 			(show_name no)
@@ -20130,7 +20253,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3366")
+					(reference "#PWR3466")
 					(unit 1)
 				)
 			)
@@ -20332,7 +20455,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "e5d60735-8c65-46d0-8206-26a6b763384f")
-		(property "Reference" "#PWR3367"
+		(property "Reference" "#PWR3467"
 			(at 248.92 213.82 0)
 			(hide yes)
 			(show_name no)
@@ -20392,7 +20515,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3367")
+					(reference "#PWR3467")
 					(unit 1)
 				)
 			)
@@ -20864,7 +20987,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "eeab07a4-f61e-4937-9531-4e981dd2a0f1")
-		(property "Reference" "#PWR3368"
+		(property "Reference" "#PWR3468"
 			(at 187.96 222.71 0)
 			(hide yes)
 			(show_name no)
@@ -20924,7 +21047,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3368")
+					(reference "#PWR3468")
 					(unit 1)
 				)
 			)
@@ -20941,7 +21064,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "f14deb97-1d66-433e-a829-f118a0b1c675")
-		(property "Reference" "#PWR3369"
+		(property "Reference" "#PWR3469"
 			(at 165.1 201.12 0)
 			(hide yes)
 			(show_name no)
@@ -21001,7 +21124,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3369")
+					(reference "#PWR3469")
 					(unit 1)
 				)
 			)
@@ -21019,7 +21142,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "f4846eed-3b5b-4347-8559-fb0370e5b1c2")
-		(property "Reference" "#PWR3370"
+		(property "Reference" "#PWR3470"
 			(at 243.84 77.47 0)
 			(hide yes)
 			(show_name no)
@@ -21079,7 +21202,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3370")
+					(reference "#PWR3470")
 					(unit 1)
 				)
 			)
@@ -21096,7 +21219,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "fa4cf552-75aa-4b51-9588-a88c808236a6")
-		(property "Reference" "#FLG3371"
+		(property "Reference" "#FLG3471"
 			(at 293.37 208.82 0)
 			(hide yes)
 			(show_name no)
@@ -21156,7 +21279,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#FLG3371")
+					(reference "#FLG3471")
 					(unit 1)
 				)
 			)
@@ -21323,7 +21446,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "fe89bd68-3d26-4a84-8cfb-dfe97e66868d")
-		(property "Reference" "#PWR3372"
+		(property "Reference" "#PWR3472"
 			(at 165.1 222.71 0)
 			(hide yes)
 			(show_name no)
@@ -21383,7 +21506,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3372")
+					(reference "#PWR3472")
 					(unit 1)
 				)
 			)
@@ -22199,7 +22322,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "055d78fc-d077-4550-9961-6c0d969d3ac2")
-		(property "Reference" "#PWR3373"
+		(property "Reference" "#PWR3473"
 			(at 54.61 131.27 0)
 			(hide yes)
 			(show_name no)
@@ -22259,7 +22382,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3373")
+					(reference "#PWR3473")
 					(unit 1)
 				)
 			)
@@ -22298,7 +22421,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "7f95a4de-37ce-4034-920c-4ab02faa7d7b")
-		(property "Reference" "#PWR3374"
+		(property "Reference" "#PWR3474"
 			(at 72.39 131.27 0)
 			(hide yes)
 			(show_name no)
@@ -22358,7 +22481,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3374")
+					(reference "#PWR3474")
 					(unit 1)
 				)
 			)
@@ -22485,7 +22608,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "7139da8a-5da1-4e2a-8443-5d719d945923")
-		(property "Reference" "#PWR3375"
+		(property "Reference" "#PWR3475"
 			(at 106.68 131.27 0)
 			(hide yes)
 			(show_name no)
@@ -22545,7 +22668,7 @@
 		(instances
 			(project "Controller Board S31"
 				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
-					(reference "#PWR3375")
+					(reference "#PWR3475")
 					(unit 1)
 				)
 			)
@@ -22780,5 +22903,738 @@
 			(type default)
 		)
 		(uuid "aa949db3-e89c-4c22-98f7-6c2cf426656d")
+	)
+	(rectangle
+		(start 236.22 223.52)
+		(end 347.98 264.16)
+		(stroke
+			(width 0.635)
+			(type solid)
+		)
+		(fill
+			(type none)
+		)
+		(uuid "a18815b9-a1df-4477-b146-51d8432fabf8")
+	)
+	(text "Test pads on top"
+		(exclude_from_sim no)
+		(at 238.22 228.02 0)
+		(effects
+			(font
+				(size 2.54 2.54)
+				(thickness 1.016)
+				(bold yes)
+			)
+			(justify left)
+		)
+		(uuid "71e0b52d-fca7-4ea8-b28f-2dce94e75947")
+	)
+	(symbol
+		(lib_id "Connector:TestPoint")
+		(at 257.81 241.3 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "e8ef479e-a3aa-4da0-86ba-4f83204b0d83")
+		(property "Reference" "TP10"
+			(at 260.35 237.998 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "VM"
+			(at 260.35 240.03 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "TestPoint:TestPoint_Pad_D1.0mm"
+			(at 257.81 241.3 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 257.81 241.3 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "test point"
+			(at 257.81 241.3 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "05d7a2cb-0783-4801-8ff3-bbc061de45d5")
+		)
+		(instances
+			(project "Controller Board S31"
+				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
+					(reference "TP10")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 247.65 241.3)
+			(xy 257.81 241.3)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "416af0ff-44d8-414e-a37e-62e8c5feda40")
+	)
+	(wire
+		(pts
+			(xy 247.65 241.3)
+			(xy 247.65 240.03)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "ee303c0f-f0ed-4b73-8afb-77d70a7a2207")
+	)
+	(symbol
+		(lib_id "power:VD")
+		(at 247.65 240.03 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "351ee649-7622-437f-88a0-2009255f5fe7")
+		(property "Reference" "#PWR3476"
+			(at 247.65 243.03 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "V_M"
+			(at 247.65 236.43 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 247.65 240.03 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 247.65 240.03 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"VD\""
+			(at 247.65 240.03 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "935243a1-4024-4be6-81f5-7f17043f221d")
+		)
+		(instances
+			(project "Controller Board S31"
+				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
+					(reference "#PWR3476")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Connector:TestPoint")
+		(at 285.75 241.3 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "d96797e6-f872-4027-bc0b-90ff3f071b78")
+		(property "Reference" "TP11"
+			(at 288.29 237.998 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "5V"
+			(at 288.29 240.03 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "TestPoint:TestPoint_Pad_D1.0mm"
+			(at 285.75 241.3 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 285.75 241.3 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "test point"
+			(at 285.75 241.3 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "8850a47d-dd5d-4e90-a71a-fcd1b107a4be")
+		)
+		(instances
+			(project "Controller Board S31"
+				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
+					(reference "TP11")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 275.59 241.3)
+			(xy 285.75 241.3)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "a753aec0-ca26-4d5c-b989-d853e04290d8")
+	)
+	(wire
+		(pts
+			(xy 275.59 241.3)
+			(xy 275.59 240.03)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "3872c1de-277e-48d1-886b-9a83734f98e7")
+	)
+	(symbol
+		(lib_id "power:+5V")
+		(at 275.59 240.03 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "9c32171e-4f5a-4988-b9be-b556b50de25e")
+		(property "Reference" "#PWR3477"
+			(at 275.59 243.03 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "+5V_PDB"
+			(at 275.59 236.43 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 275.59 240.03 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 275.59 240.03 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"+5V\""
+			(at 275.59 240.03 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "41c7388e-00d0-4b1c-ad17-ec98f04a116f")
+		)
+		(instances
+			(project "Controller Board S31"
+				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
+					(reference "#PWR3477")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Connector:TestPoint")
+		(at 313.69 241.3 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "37775452-2bc9-4774-b9ce-ecbd620614dc")
+		(property "Reference" "TP12"
+			(at 316.23 237.998 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "5VM"
+			(at 316.23 240.03 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "TestPoint:TestPoint_Pad_D1.0mm"
+			(at 313.69 241.3 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 313.69 241.3 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "test point"
+			(at 313.69 241.3 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "55bf09c7-dd41-492b-b0ff-40cd187172ed")
+		)
+		(instances
+			(project "Controller Board S31"
+				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
+					(reference "TP12")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 303.53 241.3)
+			(xy 313.69 241.3)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "3b11ec6f-ff65-40b2-a756-f3e1056e65b4")
+	)
+	(wire
+		(pts
+			(xy 303.53 241.3)
+			(xy 303.53 240.03)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "7c4fb24b-fb0c-4c3c-9867-b3af75d7f0ff")
+	)
+	(symbol
+		(lib_id "power:+5V")
+		(at 303.53 240.03 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "524b0796-6149-4198-996b-6a446446f82d")
+		(property "Reference" "#PWR3478"
+			(at 303.53 243.03 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "+5V_MOD_PDB"
+			(at 303.53 236.43 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 303.53 240.03 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 303.53 240.03 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"+5V\""
+			(at 303.53 240.03 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "bb003cde-8860-48f1-8da3-5358172a58eb")
+		)
+		(instances
+			(project "Controller Board S31"
+				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
+					(reference "#PWR3478")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Connector:TestPoint")
+		(at 334.01 241.3 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "7cc5ab2a-b23b-4f1f-86e9-2984c525cf98")
+		(property "Reference" "TP13"
+			(at 336.55 237.998 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "GND"
+			(at 336.55 240.03 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "TestPoint:TestPoint_THTPad_D2.0mm_Drill1.0mm"
+			(at 334.01 241.3 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 334.01 241.3 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "test point"
+			(at 334.01 241.3 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "5a6c42bf-60d0-4c8b-87b0-e58e1005b3e8")
+		)
+		(instances
+			(project "Controller Board S31"
+				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
+					(reference "TP13")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 334.01 241.3)
+			(xy 334.01 242.57)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "f8e995c7-bd59-41a6-b808-ec3893f2c24e")
+	)
+	(symbol
+		(lib_id "power:GNDPWR")
+		(at 334.01 242.57 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "cd5931b5-5b38-46c6-a637-b21daf7dafd9")
+		(property "Reference" "#PWR3479"
+			(at 334.01 245.57 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GNDPWR"
+			(at 334.01 246.97 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 334.01 242.57 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 334.01 242.57 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"GNDPWR\" , global ground"
+			(at 334.01 242.57 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "08fd0050-eced-4bbd-b626-f90b148b8a7f")
+		)
+		(instances
+			(project "Controller Board S31"
+				(path "/a7d0bfc3-312e-4bbd-9285-17fc6d48996f/0373f114-01a4-4f69-aaf7-eecfa57f46c6"
+					(reference "#PWR3479")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(text "VM: battery after the switch Q2 and the shunt. TP13 is a hole for a ground wire loop."
+		(exclude_from_sim no)
+		(at 238.76 259.08 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "2d762859-f9ce-4805-9ec1-12aee90b20f3")
 	)
 )
